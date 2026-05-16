@@ -16,6 +16,7 @@ function modal(customId, title, inputs) {
         .setRequired(input.required ?? false)
         .setPlaceholder(input.placeholder || "")
         .setValue(input.value || "")
+        .setMaxLength(input.maxLength || 4000)
     ));
   }
   return form;

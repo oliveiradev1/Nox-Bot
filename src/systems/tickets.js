@@ -13,6 +13,12 @@ const { normalizeColor, safeChannel } = require("../utils/discord");
 const { isTicketStaff } = require("../utils/permissions");
 const { logEmbed, sendLog, userLogEmbed } = require("../utils/logs");
 
+const TICKET_CHANNEL_PERMISSIONS = [
+  PermissionsBitField.Flags.ViewChannel,
+  PermissionsBitField.Flags.SendMessages,
+  PermissionsBitField.Flags.ReadMessageHistory
+];
+
 async function sendTicketPanel(interaction, config) {
   const panel = getTicketPanel(config, config.ticket.selectedPanelId);
   const channel = safeChannel(interaction.guild, panel.panelChannelId) || interaction.channel;
@@ -74,12 +80,12 @@ async function openTicket(interaction) {
   const number = String(updated.ticket.counter).padStart(4, "0");
   const overwrites = [
     { id: interaction.guild.id, deny: [PermissionsBitField.Flags.ViewChannel] },
-    { id: interaction.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory] },
+    { id: interaction.user.id, allow: TICKET_CHANNEL_PERMISSIONS },
     { id: interaction.client.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ManageChannels, PermissionsBitField.Flags.ReadMessageHistory] }
   ];
   const staffRoles = panel.staffRoleIds?.length ? panel.staffRoleIds : (panel.staffRoleId ? [panel.staffRoleId] : []);
   for (const roleId of staffRoles) {
-    overwrites.push({ id: roleId, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory] });
+    overwrites.push({ id: roleId, allow: TICKET_CHANNEL_PERMISSIONS });
   }
 
   const panelChannel = safeChannel(interaction.guild, panel.panelChannelId) || interaction.channel;
@@ -117,6 +123,8 @@ async function openTicket(interaction) {
   const embed = buildTicketEmbed(panel, "internal", config);
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:claim").setLabel("Assumir").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("ticket:addMember").setLabel("Adicionar Membro").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:transfer").setLabel("Repassar Ticket").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:close").setLabel("Fechar").setStyle(ButtonStyle.Danger)
   );
   const staffMentions = staffRoles.map(roleId => `<@&${roleId}>`).join(" ");
@@ -220,9 +228,9 @@ function cleanEmoji(value) {
 
 async function claimTicket(interaction) {
   const config = getGuildConfig(interaction.guild.id);
-  if (!isTicketStaff(interaction.member, config)) return interaction.reply({ content: "Apenas a equipe pode assumir tickets.", flags: MessageFlags.Ephemeral });
   const ticket = config.tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode assumir.", flags: MessageFlags.Ephemeral });
   saveGuildConfig(interaction.guild.id, cfg => { cfg.tickets[interaction.channel.id].claimedBy = interaction.user.id; });
   await interaction.reply(`${interaction.user} assumiu este ticket.`);
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket assumido", interaction.member || interaction.user, [
@@ -235,9 +243,10 @@ async function closeTicket(interaction, reason = "Sem motivo informado.") {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
-  if (interaction.user.id !== ticket.ownerId && !isTicketStaff(interaction.member, config)) {
+  if (interaction.user.id !== ticket.ownerId && !isTicketStaff(interaction.member, config, ticket.panelId)) {
     return interaction.reply({ content: "Voce nao pode fechar este ticket.", flags: MessageFlags.Ephemeral });
   }
+  await interaction.deferReply();
 
   const messages = await interaction.channel.messages.fetch({ limit: 100 }).catch(() => null);
   const transcript = messages
@@ -256,12 +265,20 @@ async function closeTicket(interaction, reason = "Sem motivo informado.") {
     cfg.tickets[interaction.channel.id].closeReason = reason;
   });
 
-  if (interaction.channel.permissionOverwrites?.edit) {
-    await interaction.channel.permissionOverwrites.edit(ticket.ownerId, { SendMessages: false, ViewChannel: false }).catch(() => null);
-  }
-  await interaction.reply(`Ticket fechado. Motivo: **${reason.slice(0, 120)}**\nEste canal sera apagado em 10 segundos.`);
-
   const panel = getTicketPanel(config, ticket.panelId);
+  const feedbackInTicket = await requestTicketFeedback(interaction, config, ticket);
+  await sendTicketReport(interaction, config, ticket, transcript, messages, reason);
+
+  if (interaction.channel.permissionOverwrites?.edit) {
+    await interaction.channel.permissionOverwrites.edit(ticket.ownerId, {
+      SendMessages: false,
+      ViewChannel: feedbackInTicket ? true : false
+    }).catch(() => null);
+  }
+
+  const deleteDelay = feedbackInTicket ? 120_000 : 10_000;
+  await interaction.editReply(`Ticket fechado. Motivo: **${reason.slice(0, 120)}**\nEste canal sera apagado em ${feedbackInTicket ? "2 minutos" : "10 segundos"}.`);
+
   const logChannel = safeChannel(interaction.guild, panel.logChannelId || config.logs.ticket || config.logs.basic);
   if (logChannel?.isTextBased()) {
     await logChannel.send({
@@ -275,7 +292,179 @@ async function closeTicket(interaction, reason = "Sem motivo informado.") {
     }).catch(() => null);
   }
 
-  setTimeout(() => interaction.channel.delete("Ticket fechado").catch(() => null), 10_000);
+  setTimeout(() => interaction.channel.delete("Ticket fechado").catch(() => null), deleteDelay);
+}
+
+async function addTicketMember(interaction, targetId) {
+  const config = getGuildConfig(interaction.guild.id);
+  const ticket = config.tickets[interaction.channel.id];
+  if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode adicionar membros.", flags: MessageFlags.Ephemeral });
+
+  const member = await interaction.guild.members.fetch(targetId).catch(() => null);
+  if (!member) return interaction.reply({ content: "Membro nao encontrado neste servidor.", flags: MessageFlags.Ephemeral });
+
+  await grantTicketAccess(interaction.channel, member.id);
+
+  const response = `${member} foi adicionado ao ticket por ${interaction.user}.`;
+  if (interaction.isAnySelectMenu?.()) return interaction.update({ content: response, components: [] });
+  return interaction.reply({ content: response, flags: MessageFlags.Ephemeral });
+}
+
+async function transferTicket(interaction, targetId) {
+  const config = getGuildConfig(interaction.guild.id);
+  const ticket = config.tickets[interaction.channel.id];
+  if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode repassar.", flags: MessageFlags.Ephemeral });
+
+  const member = await interaction.guild.members.fetch(targetId).catch(() => null);
+  if (!member) return interaction.reply({ content: "Administrador nao encontrado neste servidor.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(member, config, ticket.panelId)) return interaction.reply({ content: "Esse membro nao possui um cargo autorizado neste ticket.", flags: MessageFlags.Ephemeral });
+
+  saveGuildConfig(interaction.guild.id, cfg => {
+    cfg.tickets[interaction.channel.id].claimedBy = member.id;
+  });
+
+  await grantTicketAccess(interaction.channel, member.id);
+
+  if (interaction.isAnySelectMenu?.()) await interaction.update({ content: `${interaction.user} repassou este ticket para ${member}.`, components: [] });
+  else await interaction.reply(`${interaction.user} repassou este ticket para ${member}.`);
+  return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket repassado", interaction.member || interaction.user, [
+    `Ticket: ${interaction.channel}`,
+    `Novo responsavel: ${member}`,
+    `Horario: <t:${Math.floor(Date.now() / 1000)}:T>`
+  ], config.menuColor));
+}
+
+async function grantTicketAccess(channel, memberId) {
+  if (channel.members?.add) {
+    await channel.members.add(memberId).catch(() => null);
+    return;
+  }
+
+  if (channel.permissionOverwrites?.edit) {
+    await channel.permissionOverwrites.edit(memberId, {
+      ViewChannel: true,
+      SendMessages: true,
+      ReadMessageHistory: true
+    }).catch(() => null);
+  }
+}
+
+async function requestTicketFeedback(interaction, config, ticket) {
+  if (config.feedback?.enabled === false) return false;
+  const owner = await interaction.client.users.fetch(ticket.ownerId).catch(() => null);
+  if (!owner) return false;
+
+  const row = feedbackRatingRow(interaction.guild.id, interaction.channel.id);
+  const embed = new EmbedBuilder()
+    .setTitle("Feedback do Atendimento")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription(config.feedback?.message || "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento?")
+    .setFooter({ text: "Clique em uma estrela para avaliar." })
+    .setTimestamp();
+
+  const dm = await owner.send({ embeds: [embed], components: [row] }).catch(() => null);
+  if (dm) return false;
+
+  const fallback = new EmbedBuilder()
+    .setTitle("Feedback do Atendimento")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription(config.feedback?.fallbackMessage || "Opa, sou Nox Assistente.\n\nVi que sua DM esta fechada. Gostaria de fazer um feedback do atendimento por aqui?")
+    .setFooter({ text: "Clique em uma estrela para avaliar antes do canal ser apagado." })
+    .setTimestamp();
+  await interaction.channel.send({ content: `<@${ticket.ownerId}>`, embeds: [fallback], components: [row] }).catch(() => null);
+  return true;
+}
+
+function feedbackRatingRow(guildId, channelId) {
+  return new ActionRowBuilder().addComponents(
+    [1, 2, 3, 4, 5].map(rating => new ButtonBuilder()
+      .setCustomId(`feedback:rate:${guildId}:${channelId}:${rating}`)
+      .setLabel(String(rating))
+      .setEmoji("\u2b50")
+      .setStyle(ButtonStyle.Secondary))
+  );
+}
+
+async function sendTicketReport(interaction, config, ticket, transcript, messages, reason) {
+  if (config.reports?.enabled === false || !config.reports?.channelId) return;
+  const channel = safeChannel(interaction.guild, config.reports.channelId);
+  if (!channel?.isTextBased?.()) return;
+
+  const report = buildTicketReport(interaction, ticket, messages, reason);
+  const embed = new EmbedBuilder()
+    .setTitle("Relatorio de Ticket")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription(report.summary)
+    .setTimestamp();
+
+  await channel.send({
+    embeds: [embed],
+    files: [
+      { attachment: Buffer.from(report.text, "utf8"), name: `${interaction.channel.name}-relatorio.txt` },
+      { attachment: Buffer.from(transcript, "utf8"), name: `${interaction.channel.name}-transcript.txt` }
+    ]
+  }).catch(() => null);
+}
+
+function buildTicketReport(interaction, ticket, messages, reason) {
+  const list = messages ? [...messages.values()] : [];
+  const userMessages = list.filter(msg => !msg.author.bot);
+  const botMessages = list.filter(msg => msg.author.bot);
+  const first = list[0];
+  const last = list[list.length - 1];
+  const claimed = ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Nao assumido";
+  const createdAt = ticket.createdAt ? `<t:${Math.floor(ticket.createdAt / 1000)}:F>` : "N/A";
+  const closedAt = `<t:${Math.floor(Date.now() / 1000)}:F>`;
+  const relevant = userMessages
+    .map(msg => msg.cleanContent || msg.content || "")
+    .filter(Boolean)
+    .slice(-8);
+  const summaryText = relevant.length
+    ? relevant.map((text, index) => `${index + 1}. ${text.slice(0, 220)}`).join("\n")
+    : "Nao houve mensagens de texto suficientes para resumir.";
+
+  const summary = [
+    `Ticket: ${interaction.channel}`,
+    `Dono: <@${ticket.ownerId}>`,
+    `Assumido por: ${claimed}`,
+    `Fechado por: ${interaction.user}`,
+    `Criado em: ${createdAt}`,
+    `Fechado em: ${closedAt}`,
+    `Motivo: **${reason}**`,
+    `Mensagens: **${list.length}** (${userMessages.length} usuarios / ${botMessages.length} bot)`,
+    "",
+    "**Resumo automatico**",
+    summaryText.slice(0, 1700)
+  ].join("\n");
+
+  const text = [
+    "RELATORIO DE TICKET",
+    "===================",
+    `Canal: #${interaction.channel.name} (${interaction.channel.id})`,
+    `Dono: ${ticket.ownerId}`,
+    `Assumido por: ${ticket.claimedBy || "Nao assumido"}`,
+    `Fechado por: ${interaction.user.tag} (${interaction.user.id})`,
+    `Criado em: ${ticket.createdAt ? new Date(ticket.createdAt).toISOString() : "N/A"}`,
+    `Fechado em: ${new Date().toISOString()}`,
+    `Primeira mensagem: ${first?.createdAt?.toISOString?.() || "N/A"}`,
+    `Ultima mensagem: ${last?.createdAt?.toISOString?.() || "N/A"}`,
+    `Motivo: ${reason}`,
+    `Total mensagens: ${list.length}`,
+    `Mensagens usuarios: ${userMessages.length}`,
+    `Mensagens bot: ${botMessages.length}`,
+    "",
+    "RESUMO AUTOMATICO",
+    "=================",
+    summaryText,
+    "",
+    "OBSERVACAO",
+    "==========",
+    "Resumo gerado automaticamente a partir das ultimas mensagens de texto do atendimento."
+  ].join("\n");
+
+  return { summary, text };
 }
 
 function validateTicketPanel(guild, panel, channel) {
@@ -372,7 +561,8 @@ function ticketOpenedReply(interaction, channel, config) {
 
 async function deleteTicket(interaction) {
   const config = getGuildConfig(interaction.guild.id);
-  if (!isTicketStaff(interaction.member, config)) return interaction.reply({ content: "Apenas a equipe pode deletar tickets.", flags: MessageFlags.Ephemeral });
+  const ticket = config.tickets[interaction.channel.id];
+  if (!isTicketStaff(interaction.member, config, ticket?.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode deletar.", flags: MessageFlags.Ephemeral });
   await interaction.reply("Deletando ticket em 5 segundos...");
   setTimeout(() => interaction.channel.delete("Ticket deletado").catch(() => null), 5000);
 }
@@ -381,8 +571,10 @@ module.exports = {
   claimTicket,
   closeTicket,
   deleteTicket,
+  addTicketMember,
   buildTicketEmbed,
   getTicketPanel,
   openTicket,
-  sendTicketPanel
+  sendTicketPanel,
+  transferTicket
 };

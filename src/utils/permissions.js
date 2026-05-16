@@ -1,4 +1,3 @@
-const { PermissionsBitField } = require("discord.js");
 const { getGuildConfig } = require("../database/guildStore");
 
 function hasMenuAccess(member) {
@@ -6,13 +5,13 @@ function hasMenuAccess(member) {
   return config.menuUsers.includes(member.id);
 }
 
-function isTicketStaff(member, config) {
-  return member.permissions.has(PermissionsBitField.Flags.ManageChannels) ||
-    (config.ticket.staffRoleId && member.roles.cache.has(config.ticket.staffRoleId)) ||
-    Object.values(config.ticketPanels || {}).some(panel =>
-      (panel.staffRoleIds || []).some(roleId => member.roles.cache.has(roleId)) ||
-      (panel.staffRoleId && member.roles.cache.has(panel.staffRoleId))
-    );
+function isTicketStaff(member, config, panelId = null) {
+  const panels = config.ticketPanels || {};
+  const panel = panelId ? panels[panelId] : null;
+  const roleIds = panel
+    ? [...(panel.staffRoleIds || []), panel.staffRoleId].filter(Boolean)
+    : [config.ticket.staffRoleId].filter(Boolean);
+  return roleIds.some(roleId => member.roles.cache.has(roleId));
 }
 
 module.exports = {

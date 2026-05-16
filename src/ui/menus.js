@@ -295,6 +295,55 @@ function logMenu(config, requester = null, botUser = null) {
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select), actions] };
 }
 
+function feedbackMenu(config, requester = null, botUser = null) {
+  const feedback = config.feedback || {};
+  const embed = panelHeader(config, requester, botUser)
+    .setTitle("Sistema de Feedback")
+    .setDescription([
+      requester ? `Solicitado por: ${requester}` : null,
+      "**Configuracoes**",
+      `Status: **${feedback.enabled !== false ? "Ativado" : "Desativado"}**`,
+      `Canal de feedback: ${feedback.channelId ? `<#${feedback.channelId}>` : "`nao configurado`"}`,
+      "",
+      "**Mensagem DM**",
+      feedback.message ? `\`\`\`${String(feedback.message).slice(0, 900)}\`\`\`` : "`padrao`",
+      "**Mensagem se DM estiver fechada**",
+      feedback.fallbackMessage ? `\`\`\`${String(feedback.fallbackMessage).slice(0, 900)}\`\`\`` : "`padrao`"
+    ].filter(Boolean).join("\n"));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("feedback:toggle").setLabel(feedback.enabled !== false ? "Desativar" : "Ativar").setStyle(feedback.enabled !== false ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("feedback:setChannel").setLabel("Canal Feedback").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("feedback:setMessage").setLabel("Mensagem DM").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("feedback:setFallback").setLabel("Mensagem Ticket").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("menu:back").setLabel("Voltar").setStyle(ButtonStyle.Primary)
+  );
+
+  return { embeds: [embed], components: [row] };
+}
+
+function reportsMenu(config, requester = null, botUser = null) {
+  const reports = config.reports || {};
+  const embed = panelHeader(config, requester, botUser)
+    .setTitle("Relatorios Automaticos")
+    .setDescription([
+      requester ? `Solicitado por: ${requester}` : null,
+      "**Configuracoes**",
+      `Status: **${reports.enabled !== false ? "Ativado" : "Desativado"}**`,
+      `Canal de relatorios: ${reports.channelId ? `<#${reports.channelId}>` : "`nao configurado`"}`,
+      "",
+      "Quando um ticket for fechado, o bot envia um resumo com dono, responsavel, horarios, motivo, quantidade de mensagens e arquivo `.txt` com os detalhes."
+    ].filter(Boolean).join("\n"));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("reports:toggle").setLabel(reports.enabled !== false ? "Desativar" : "Ativar").setStyle(reports.enabled !== false ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("reports:setChannel").setLabel("Canal Relatorios").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("menu:back").setLabel("Voltar").setStyle(ButtonStyle.Primary)
+  );
+
+  return { embeds: [embed], components: [row] };
+}
+
 function ticketMenu(config, requester = null, botUser = null) {
   const panels = config.ticketPanels || {};
   const embed = panelHeader(config, requester, botUser)
@@ -910,6 +959,8 @@ function navigationRow(current = "inicio") {
         { label: "Servidor", value: "servidor", default: current === "servidor" },
         { label: "Seguranca", value: "seguranca", default: current === "seguranca" },
         { label: "Ticket", value: "ticket", default: current === "ticket" },
+        { label: "Feedback", value: "feedback", default: current === "feedback" },
+        { label: "Relatorios", value: "reports", default: current === "reports" },
         { label: "Embed", value: "embed", default: current === "embed" },
         { label: "Log", value: "log", default: current === "log" }
       )
@@ -943,9 +994,11 @@ module.exports = {
   buildCustomEmbed,
   customizeMenu,
   embedMenu,
+  feedbackMenu,
   getSelectedTicketPanel,
   logMenu,
   mainMenu,
+  reportsMenu,
   securityMenu,
   securityOptionMenu,
   serverSectionMenu,

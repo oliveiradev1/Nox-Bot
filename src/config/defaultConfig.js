@@ -123,6 +123,16 @@ function defaultGuildConfig() {
       selectedPanelId: null
     },
     ticketPanels: {},
+    feedback: {
+      enabled: true,
+      channelId: null,
+      message: "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento?",
+      fallbackMessage: "Opa, sou Nox Assistente.\n\nVi que sua DM esta fechada. Gostaria de fazer um feedback do atendimento por aqui?"
+    },
+    reports: {
+      enabled: true,
+      channelId: null
+    },
     embed: {
       title: "Nox Tweaks",
       description: "Configure esta embed pelo menu.",

@@ -1,10 +1,14 @@
 const {
   ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelSelectMenuBuilder,
   ChannelType,
+  EmbedBuilder,
   MessageFlags,
   RoleSelectMenuBuilder,
-  TextInputStyle
+  TextInputStyle,
+  UserSelectMenuBuilder
 } = require("discord.js");
 const {
   buildDevDiagnostic,
@@ -19,8 +23,10 @@ const {
   buildCustomEmbed,
   customizeMenu,
   embedMenu,
+  feedbackMenu,
   logMenu,
   mainMenu,
+  reportsMenu,
   securityMenu,
   securityOptionMenu,
   serverSectionMenu,
@@ -52,10 +58,12 @@ const {
   claimTicket,
   closeTicket,
   deleteTicket,
+  addTicketMember,
   buildTicketEmbed,
   getTicketPanel,
   openTicket,
-  sendTicketPanel
+  sendTicketPanel,
+  transferTicket
 } = require("../systems/tickets");
 const {
   buildSessionEmbed,
@@ -76,13 +84,17 @@ const DEV_USER_IDS = new Set([
 async function handleInteractionCreate(interaction) {
   if (!interaction.guild) {
     if (interaction.isButton?.() && interaction.customId?.startsWith("dev:")) return handleDevButton(interaction);
+    if (interaction.isButton?.() && interaction.customId?.startsWith("feedback:rate:")) return handleFeedbackRating(interaction);
+    if (interaction.isModalSubmit?.() && interaction.customId?.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
     return;
   }
 
   try {
     if (interaction.isButton() || interaction.isAnySelectMenu()) {
-      const publicTicketAction = /^ticket:open(?:Button)?:/.test(interaction.customId) || ["ticket:claim", "ticket:close", "ticket:delete"].includes(interaction.customId);
-      if (!publicTicketAction && !hasMenuAccess(interaction.member)) {
+      const publicTicketAction = /^ticket:open(?:Button)?:/.test(interaction.customId) ||
+        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete"].includes(interaction.customId);
+      const publicFeedbackAction = interaction.customId?.startsWith("feedback:rate:");
+      if (!publicTicketAction && !publicFeedbackAction && !hasMenuAccess(interaction.member)) {
         return interaction.reply({ content: `${interaction.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce.`, flags: MessageFlags.Ephemeral });
       }
     }
@@ -117,6 +129,8 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:servidor") return interaction.update(serverMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:seguranca") return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:ticket") return interaction.update(ticketMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "menu:feedback") return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "menu:reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
 
@@ -799,6 +813,26 @@ async function handleButton(interaction) {
   if (interaction.customId === "ticket:sendPanel") return sendTicketPanel(interaction, config);
   if (/^ticket:open(?:Button)?:/.test(interaction.customId)) return openTicket(interaction);
   if (interaction.customId === "ticket:claim") return claimTicket(interaction);
+  if (interaction.customId === "ticket:addMember") {
+    const row = new ActionRowBuilder().addComponents(
+      new UserSelectMenuBuilder()
+        .setCustomId("ticket:addMemberSelect")
+        .setPlaceholder("Escolha o membro para adicionar")
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.reply({ content: "Selecione o membro que sera adicionado ao ticket.", components: [row], flags: MessageFlags.Ephemeral });
+  }
+  if (interaction.customId === "ticket:transfer") {
+    const row = new ActionRowBuilder().addComponents(
+      new UserSelectMenuBuilder()
+        .setCustomId("ticket:transferSelect")
+        .setPlaceholder("Escolha o administrador responsavel")
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.reply({ content: "Selecione o administrador que vai assumir o ticket.", components: [row], flags: MessageFlags.Ephemeral });
+  }
   if (interaction.customId === "ticket:close") {
     return interaction.showModal(modal("modal:ticketClose", "Fechar ticket", [
       { id: "reason", label: "Motivo do fechamento", style: TextInputStyle.Paragraph, required: true, value: "Resolvido" }
@@ -820,6 +854,54 @@ async function handleButton(interaction) {
     await interaction.channel.send({ embeds: [buildCustomEmbed(config)] });
     return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   }
+
+  if (interaction.customId.startsWith("feedback:rate:")) return handleFeedbackRating(interaction);
+
+  if (interaction.customId === "feedback:toggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.feedback.enabled = cfg.feedback.enabled === false;
+    });
+    return interaction.update(feedbackMenu(updated, interaction.user, interaction.client.user));
+  }
+
+  if (interaction.customId === "feedback:setChannel") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("feedback:channel")
+        .setPlaceholder("Escolha o canal de feedback")
+        .setChannelTypes(ChannelType.GuildText)
+    );
+    return interaction.update({ content: null, embeds: feedbackMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
+  }
+
+  if (interaction.customId === "feedback:setMessage") {
+    return interaction.showModal(modal("modal:feedbackMessage", "Mensagem Feedback DM", [
+      { id: "message", label: "Mensagem enviada na DM", style: TextInputStyle.Paragraph, required: true, value: config.feedback?.message || "", maxLength: 1000 }
+    ]));
+  }
+
+  if (interaction.customId === "feedback:setFallback") {
+    return interaction.showModal(modal("modal:feedbackFallback", "Mensagem Feedback Ticket", [
+      { id: "message", label: "Mensagem se DM estiver fechada", style: TextInputStyle.Paragraph, required: true, value: config.feedback?.fallbackMessage || "", maxLength: 1000 }
+    ]));
+  }
+
+  if (interaction.customId === "reports:toggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.reports.enabled = cfg.reports.enabled === false;
+    });
+    return interaction.update(reportsMenu(updated, interaction.user, interaction.client.user));
+  }
+
+  if (interaction.customId === "reports:setChannel") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("reports:channel")
+        .setPlaceholder("Escolha o canal de relatorios")
+        .setChannelTypes(ChannelType.GuildText)
+    );
+    return interaction.update({ content: null, embeds: reportsMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
+  }
 }
 
 async function handleDevButton(interaction) {
@@ -840,6 +922,50 @@ function isDevUserId(userId, guild) {
   return DEV_USER_IDS.has(userId);
 }
 
+async function handleFeedbackRating(interaction) {
+  const [, , guildId, ticketChannelId, rating] = interaction.customId.split(":");
+  return interaction.showModal(modal(`modal:feedback:${guildId}:${ticketChannelId}:${rating}`, "Feedback do atendimento", [
+    { id: "comment", label: "Comentario sobre o atendimento", style: TextInputStyle.Paragraph, required: false, maxLength: 500 },
+    { id: "suggestion", label: "Sugestao de melhoria", style: TextInputStyle.Paragraph, required: false, maxLength: 500 }
+  ]));
+}
+
+async function handleFeedbackModal(interaction) {
+  const [, , guildId, ticketChannelId, rating] = interaction.customId.split(":");
+  const guild = interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Nao encontrei o servidor desse atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
+
+  const config = getGuildConfig(guild.id);
+  const channel = config.feedback?.channelId ? guild.channels.cache.get(config.feedback.channelId) : null;
+  if (!channel?.isTextBased?.()) {
+    return interaction.reply({ content: "Feedback recebido, mas o canal de feedback ainda nao foi configurado.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const comment = interaction.fields.getTextInputValue("comment").trim();
+  const suggestion = interaction.fields.getTextInputValue("suggestion").trim();
+  const stars = "\u2b50".repeat(Math.max(1, Math.min(5, Number(rating) || 1)));
+  const ticketChannel = guild.channels.cache.get(ticketChannelId);
+  const embed = new EmbedBuilder()
+    .setTitle("Feedback de Atendimento")
+    .setColor(normalizeColor(config.menuColor))
+    .setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL({ size: 128 }) })
+    .setDescription([
+      `Usuario: ${interaction.user}`,
+      `Nota: **${stars} (${rating}/5)**`,
+      `Ticket: ${ticketChannel ? `${ticketChannel}` : `\`${ticketChannelId}\``}`,
+      "",
+      "**Comentario**",
+      comment || "`Nao informado`",
+      "",
+      "**Sugestao de melhoria**",
+      suggestion || "`Nao informado`"
+    ].join("\n"))
+    .setTimestamp();
+
+  await channel.send({ embeds: [embed] }).catch(() => null);
+  return interaction.reply({ content: "Obrigado pelo feedback. Sua avaliacao foi enviada para a equipe.", flags: MessageFlags.Ephemeral }).catch(() => null);
+}
+
 async function handleSelect(interaction) {
   const config = getGuildConfig(interaction.guild.id);
 
@@ -850,6 +976,8 @@ async function handleSelect(interaction) {
     if (area === "servidor") return interaction.update(serverMenu(config, interaction.user, interaction.client.user));
     if (area === "seguranca") return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
     if (area === "ticket") return interaction.update(ticketMenu(config, interaction.user, interaction.client.user));
+    if (area === "feedback") return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
+    if (area === "reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
     if (area === "embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
     if (area === "log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
   }
@@ -866,6 +994,14 @@ async function handleSelect(interaction) {
 
   if (/^ticket:open(?:Button)?:/.test(interaction.customId)) {
     return openTicket(interaction);
+  }
+
+  if (interaction.customId === "ticket:addMemberSelect") {
+    return addTicketMember(interaction, interaction.values[0]);
+  }
+
+  if (interaction.customId === "ticket:transferSelect") {
+    return transferTicket(interaction, interaction.values[0]);
   }
 
   if (interaction.customId === "custom:select" || interaction.customId === "custom:open") {
@@ -1103,6 +1239,20 @@ async function handleSelect(interaction) {
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user).embeds, components: [row] });
+  }
+
+  if (interaction.customId === "feedback:channel") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.feedback.channelId = interaction.values[0];
+    });
+    return interaction.update({ content: null, ...feedbackMenu(updated, interaction.user, interaction.client.user) });
+  }
+
+  if (interaction.customId === "reports:channel") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.reports.channelId = interaction.values[0];
+    });
+    return interaction.update({ content: null, ...reportsMenu(updated, interaction.user, interaction.client.user) });
   }
 
   if (interaction.customId === "server:welcomeChannelSelect") {
@@ -1352,6 +1502,20 @@ async function handleModal(interaction) {
     return closeTicket(interaction, reason);
   }
 
+  if (interaction.customId === "modal:ticketAddMember") {
+    const memberId = parseUserId(interaction.fields.getTextInputValue("member"));
+    if (!memberId) return interaction.reply({ content: "Informe um ID ou mencao valida.", flags: MessageFlags.Ephemeral });
+    return addTicketMember(interaction, memberId);
+  }
+
+  if (interaction.customId === "modal:ticketTransfer") {
+    const memberId = parseUserId(interaction.fields.getTextInputValue("member"));
+    if (!memberId) return interaction.reply({ content: "Informe um ID ou mencao valida.", flags: MessageFlags.Ephemeral });
+    return transferTicket(interaction, memberId);
+  }
+
+  if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
+
   if (!hasMenuAccess(interaction.member)) {
     return interaction.reply({ content: `${interaction.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce.`, flags: MessageFlags.Ephemeral });
   }
@@ -1384,6 +1548,22 @@ async function handleModal(interaction) {
       cfg.menuColor = color;
     });
     return interaction.update(customizeMenu(config, interaction.user, interaction.client.user));
+  }
+
+  if (interaction.customId === "modal:feedbackMessage") {
+    const message = interaction.fields.getTextInputValue("message").trim();
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.feedback.message = message || cfg.feedback.message;
+    });
+    return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
+  }
+
+  if (interaction.customId === "modal:feedbackFallback") {
+    const message = interaction.fields.getTextInputValue("message").trim();
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.feedback.fallbackMessage = message || cfg.feedback.fallbackMessage;
+    });
+    return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
   }
 
   if (interaction.customId === "modal:bot") {
@@ -1930,6 +2110,11 @@ function parseImageLinks(value) {
     .map(item => item.trim())
     .filter(item => /^https?:\/\/\S+/i.test(item))
     .slice(0, 10);
+}
+
+function parseUserId(value) {
+  const match = String(value || "").match(/\d{17,20}/);
+  return match?.[0] || null;
 }
 
 function sanitizeChannelPrefix(value) {
