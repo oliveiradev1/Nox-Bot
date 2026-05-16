@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { MongoClient } = require("mongodb");
-const { DEFAULT_PREFIX, defaultGuildConfig } = require("../config/defaultConfig");
+const { defaultGuildConfig } = require("../config/defaultConfig");
 
 const DATA_DIR = path.join(__dirname, "..", "..", "data");
 const CERTS_DIR = path.join(__dirname, "..", "..", "certs");
@@ -89,13 +89,6 @@ function mergeDefaults(base, saved) {
   return result;
 }
 
-function migrateGuildConfig(config) {
-  if (config?.prefix === "x") {
-    config.prefix = DEFAULT_PREFIX;
-  }
-  return config;
-}
-
 function buildMongoOptions() {
   const options = {
     serverSelectionTimeoutMS: 8000
@@ -154,7 +147,7 @@ async function connectMongo() {
     const docs = await mongoCollection.find({ botId: BOT_SCOPE }).toArray();
     const mongoData = {};
     for (const doc of docs) {
-      mongoData[doc._id] = migrateGuildConfig(mergeDefaults(defaultGuildConfig(), doc.config || {}));
+      mongoData[doc._id] = mergeDefaults(defaultGuildConfig(), doc.config || {});
     }
 
     cache = mergeDefaults(cache, mongoData);
@@ -223,7 +216,7 @@ function getGuildConfig(guildId) {
     writeDb(cache);
     persistGuildToMongo(key, cache[key]);
   } else {
-    const merged = migrateGuildConfig(mergeDefaults(defaultGuildConfig(), cache[key]));
+    const merged = mergeDefaults(defaultGuildConfig(), cache[key]);
     if (JSON.stringify(merged) !== JSON.stringify(cache[key])) {
       cache[key] = merged;
       writeDb(cache);
@@ -235,7 +228,7 @@ function getGuildConfig(guildId) {
 
 function saveGuildConfig(guildId, updater) {
   const key = storageKey(guildId);
-  cache[key] = migrateGuildConfig(mergeDefaults(defaultGuildConfig(), cache[key]));
+  cache[key] = mergeDefaults(defaultGuildConfig(), cache[key]);
   updater(cache[key]);
   writeDb(cache);
   persistGuildToMongo(key, cache[key]);
