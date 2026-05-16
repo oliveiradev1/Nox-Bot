@@ -797,7 +797,7 @@ async function handleButton(interaction) {
   }
 
   if (interaction.customId === "ticket:sendPanel") return sendTicketPanel(interaction, config);
-  if (interaction.customId.startsWith("ticket:open")) return openTicket(interaction);
+  if (/^ticket:open(?:Button)?:/.test(interaction.customId)) return openTicket(interaction);
   if (interaction.customId === "ticket:claim") return claimTicket(interaction);
   if (interaction.customId === "ticket:close") {
     return interaction.showModal(modal("modal:ticketClose", "Fechar ticket", [
@@ -864,7 +864,7 @@ async function handleSelect(interaction) {
     return interaction.update(callPanel(interaction.guild, updated));
   }
 
-  if (interaction.customId.startsWith("ticket:open")) {
+  if (/^ticket:open(?:Button)?:/.test(interaction.customId)) {
     return openTicket(interaction);
   }
 
