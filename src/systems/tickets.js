@@ -89,7 +89,7 @@ async function openTicket(interaction) {
   }
 
   const panelChannel = safeChannel(interaction.guild, panel.panelChannelId) || interaction.channel;
-  const ticketChannelName = buildTicketChannelName(panel, interaction.user, number, option);
+  const ticketChannelName = buildPrettyTicketChannelName(panel, interaction.user, number, option);
   let channel;
 
   if (panel.useTopic && panelChannel?.threads) {
@@ -146,6 +146,8 @@ async function openTicket(interaction) {
       if (cfg.tickets[channel.id]) cfg.tickets[channel.id].controlMessageId = controlMessage.id;
     });
   }
+  const automaticEmbed = buildTicketAutomaticMessageEmbed(panel, config);
+  if (automaticEmbed) await channel.send({ embeds: [automaticEmbed] }).catch(() => null);
   await interaction.editReply(ticketOpenedReply(interaction, channel, config));
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket aberto", interaction.member || interaction.user, [
     `Ticket: ${channel}`,
@@ -177,6 +179,7 @@ function getTicketPanel(config, panelId) {
     bannerImage: config.ticket.bannerImage || config.ticket.image,
     thumbnailImage: config.ticket.thumbnailImage || null,
     openMessage: config.ticket.openMessage,
+    automaticMessage: config.ticket.automaticMessage || defaultTicketAutomaticMessage(),
     ticketLimit: config.ticket.ticketLimit || "global"
   };
 }
@@ -226,6 +229,26 @@ function buildInternalTicketEmbed(panel, config, meta = {}) {
   if (ownerIcon) embed.setAuthor({ name: `Aberto por ${ownerName}`, iconURL: ownerIcon });
   if (claimedIcon) embed.setThumbnail(claimedIcon);
   return embed;
+}
+
+function buildTicketAutomaticMessageEmbed(panel, config) {
+  const automaticMessage = panel.automaticMessage || defaultTicketAutomaticMessage();
+  if (automaticMessage.enabled === false) return null;
+  const description = String(automaticMessage.description || "").trim();
+  if (!description) return null;
+  return new EmbedBuilder()
+    .setTitle(String(automaticMessage.title || "Assistente Virtual da Nox").slice(0, 256))
+    .setDescription(description.slice(0, 4096))
+    .setColor(normalizeColor(automaticMessage.color || panel.color || config.menuColor));
+}
+
+function defaultTicketAutomaticMessage() {
+  return {
+    enabled: true,
+    title: "Assistente Virtual da Nox",
+    description: "Ola, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+    color: "#2B6CFF"
+  };
 }
 
 function renderItems(items, fallback) {
@@ -724,6 +747,15 @@ function buildTranscript(messages, meta) {
 
 function isValidImageUrl(value) {
   return /^https?:\/\/\S+\.(png|jpe?g|gif|webp)(\?\S*)?$/i.test(String(value || "")) || /^https?:\/\/(?:cdn|media)\.discordapp\./i.test(String(value || ""));
+}
+
+function buildPrettyTicketChannelName(panel, user, number, option) {
+  const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
+  const userName = user?.globalName || user?.username || "usuario";
+  return ["\uD83D\uDCCC", cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `N\u00BA${Number(number) || number}`]
+    .filter(Boolean)
+    .join("\u30FB")
+    .slice(0, 100);
 }
 
 function buildTicketChannelName(panel, user, number, option) {

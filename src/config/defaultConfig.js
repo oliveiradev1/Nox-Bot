@@ -96,6 +96,12 @@ function defaultGuildConfig() {
       bannerImage: null,
       thumbnailImage: null,
       openMessage: "Descreva seu problema e aguarde a equipe.",
+      automaticMessage: {
+        enabled: true,
+        title: "Assistente Virtual da Nox",
+        description: "Ola, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+        color: "#2B6CFF"
+      },
       useTopic: false,
       useButton: true,
       useSelectMenu: false,

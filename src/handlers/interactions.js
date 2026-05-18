@@ -771,6 +771,17 @@ async function handleButton(interaction) {
     ]));
   }
 
+  if (interaction.customId === "ticket:automaticMessage") {
+    const panel = getTicketPanel(config, config.ticket.selectedPanelId);
+    const automaticMessage = panel.automaticMessage || defaultTicketAutomaticMessage();
+    return interaction.showModal(modal("modal:ticketAutomaticMessage", "Mensagem Automatica", [
+      { id: "enabled", label: "Ativar? sim ou nao", value: automaticMessage.enabled === false ? "nao" : "sim", maxLength: 10 },
+      { id: "title", label: "Titulo da embed", value: automaticMessage.title || "", maxLength: 256 },
+      { id: "message", label: "Mensagem automatica", style: TextInputStyle.Paragraph, required: false, value: automaticMessage.description || "", maxLength: 3000 },
+      { id: "color", label: "Cor HEX", value: automaticMessage.color || panel.color || config.menuColor, maxLength: 20 }
+    ]));
+  }
+
   if (interaction.customId === "ticket:config" || interaction.customId === "ticket:configPanel") {
     const panel = getTicketPanel(config, config.ticket.selectedPanelId);
     return interaction.showModal(modal("modal:ticketConfig", "Configurar ticket", [
@@ -1429,6 +1440,7 @@ async function handleSelect(interaction) {
         bannerImage: null,
         thumbnailImage: null,
         openMessage: "Descreva seu problema e aguarde a equipe.",
+        automaticMessage: defaultTicketAutomaticMessage(),
         useTopic: false,
         useButton: true,
         useSelectMenu: false,
@@ -1752,6 +1764,7 @@ async function handleModal(interaction) {
         bannerImage: null,
         thumbnailImage: null,
         openMessage: "Descreva seu problema e aguarde a equipe.",
+        automaticMessage: defaultTicketAutomaticMessage(),
         useTopic: false,
         useButton: true,
         useSelectMenu: false,
@@ -1932,6 +1945,27 @@ async function handleModal(interaction) {
       if (panel) panel.schedule = schedule && schedule.toLowerCase() !== "n/a" ? schedule : null;
     });
     return interaction.update(ticketManageMenu(config, config.ticket.selectedPanelId));
+  }
+
+  if (interaction.customId === "modal:ticketAutomaticMessage") {
+    const currentConfig = getGuildConfig(interaction.guild.id);
+    const enabled = interaction.fields.getTextInputValue("enabled").trim().toLowerCase();
+    const disabledAutomaticMessage = /^(nao|n.o|off|false|0|desativar|desativado)$/.test(enabled);
+    const title = embedText(interaction, interaction.fields.getTextInputValue("title"));
+    const description = embedText(interaction, interaction.fields.getTextInputValue("message"));
+    const color = normalizeColor(interaction.fields.getTextInputValue("color").trim(), currentConfig.menuColor);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
+      if (!panel) return;
+      panel.automaticMessage = {
+        enabled: !["nao", "não", "off", "false", "0", "desativar", "desativado"].includes(enabled),
+        title: title || "Assistente Virtual da Nox",
+        description: description || defaultTicketAutomaticMessage().description,
+        color
+      };
+      panel.automaticMessage.enabled = !disabledAutomaticMessage;
+    });
+    return interaction.update(ticketManageMenu(updated, updated.ticket.selectedPanelId));
   }
 
   if (interaction.customId === "modal:ticketSelectAdd" || interaction.customId === "modal:ticketSelectEdit") {
@@ -2180,6 +2214,15 @@ function formatTemplate(template, member) {
 
 function embedText(interaction, value) {
   return resolveGuildEmojiText(interaction.guild, String(value || "").trim());
+}
+
+function defaultTicketAutomaticMessage() {
+  return {
+    enabled: true,
+    title: "Assistente Virtual da Nox",
+    description: "Ola, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+    color: "#2B6CFF"
+  };
 }
 
 module.exports = {

@@ -447,6 +447,7 @@ function ticketManageMenu(config, panelId) {
       `Limite por usuario: **${panel.ticketLimit === "panel" ? "Por painel" : "Global"}**`,
       `Tickets abertos: **${countOpenTickets(config, id)}**`,
       `Horarios do ticket: **${panel.schedule || "N/A"}**`,
+      `Mensagem Automatica: **${panel.automaticMessage?.enabled === false ? "Nao" : "Sim"}**`,
       "",
       "**Observacoes**",
       "Voce pode usar topicos ou canal de texto para o ticket, tambem pode usar um botao ou menu de selecao!"
@@ -478,7 +479,11 @@ function ticketManageMenu(config, panelId) {
     closeEditorButton()
   );
 
-  return { embeds: [embed], components: [row1, row2, row3] };
+  const row4 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ticket:automaticMessage").setLabel("MensagemAutomatica").setStyle(ButtonStyle.Secondary)
+  );
+
+  return { embeds: [embed], components: [row1, row2, row3, row4] };
 }
 
 function ticketEmbedOverviewMenu(config, panelId) {
