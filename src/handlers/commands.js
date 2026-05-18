@@ -544,6 +544,7 @@ async function handleTicketChatInput(message, session) {
         panel.selectOptions.push(option);
         panel.selectedSelectOptionId = option.id;
         panel.useSelectMenu = true;
+        panel.useButton = false;
       } else {
         const option = panel.selectOptions.find(item => item.id === panel.selectedSelectOptionId);
         if (option) {

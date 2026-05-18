@@ -633,7 +633,10 @@ async function handleButton(interaction) {
   if (interaction.customId === "ticket:toggleSelect") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
-      if (panel) panel.useSelectMenu = true;
+      if (panel) {
+        panel.useSelectMenu = true;
+        panel.useButton = false;
+      }
     });
     return interaction.update(ticketSelectMenuPanel(updated, updated.ticket.selectedPanelId));
   }
@@ -643,6 +646,7 @@ async function handleButton(interaction) {
       const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
       if (panel) {
         panel.useButton = true;
+        panel.useSelectMenu = false;
         panel.button = panel.button || { label: "Abrir Ticket", description: panel.description, emoji: null, color: "Success" };
       }
     });
@@ -741,7 +745,10 @@ async function handleButton(interaction) {
   if (interaction.customId === "ticket:buttonSave") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
-      if (panel) panel.useButton = true;
+      if (panel) {
+        panel.useButton = true;
+        panel.useSelectMenu = false;
+      }
     });
     return interaction.update(ticketManageMenu(updated, updated.ticket.selectedPanelId));
   }
@@ -1911,6 +1918,7 @@ async function handleModal(interaction) {
         panel.selectOptions.push(option);
         panel.selectedSelectOptionId = option.id;
         panel.useSelectMenu = true;
+        panel.useButton = false;
       } else {
         const option = panel.selectOptions.find(item => item.id === panel.selectedSelectOptionId);
         if (option) {
