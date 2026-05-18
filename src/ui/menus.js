@@ -7,6 +7,8 @@ const {
 } = require("discord.js");
 const { normalizeColor } = require("../utils/discord");
 
+const EMBED_SEPARATOR_LINE = "\u2500".repeat(42);
+
 function mainMenu(config, requester, botUser) {
   const embed = panelHeader(config, requester, botUser);
 
@@ -616,7 +618,7 @@ function renderHeading(value) {
 
 function renderTicketSeparator(item) {
   const spacing = item.size === "grande" ? "\n\n" : "\n";
-  return item.line ? `----------------------------------------${spacing}` : spacing;
+  return item.line ? `${EMBED_SEPARATOR_LINE}${spacing}` : spacing;
 }
 
 function ticketSelectMenuPanel(config, panelId) {

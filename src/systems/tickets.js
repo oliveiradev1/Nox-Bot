@@ -18,6 +18,7 @@ const TICKET_CHANNEL_PERMISSIONS = [
   PermissionsBitField.Flags.SendMessages,
   PermissionsBitField.Flags.ReadMessageHistory
 ];
+const EMBED_SEPARATOR_LINE = "\u2500".repeat(42);
 
 async function sendTicketPanel(interaction, config) {
   const panel = getTicketPanel(config, config.ticket.selectedPanelId);
@@ -216,7 +217,7 @@ function buildInternalTicketEmbed(panel, config, meta = {}) {
     `**Pedido por:** ${ticket.ownerId ? `<@${ticket.ownerId}>` : "`N/A`"}`,
     option ? `**Opcao selecionada:** \`${option.title || "Opcao"}\`` : null,
     "",
-    "----------------------------------------",
+    EMBED_SEPARATOR_LINE,
     "",
     message
   ];
@@ -274,7 +275,7 @@ function renderHeading(value) {
 
 function renderSeparator(item) {
   const spacing = item.size === "grande" ? "\n\n" : "\n";
-  return item.line ? `----------------------------------------${spacing}` : spacing;
+  return item.line ? `${EMBED_SEPARATOR_LINE}${spacing}` : spacing;
 }
 
 function buttonStyle(style) {

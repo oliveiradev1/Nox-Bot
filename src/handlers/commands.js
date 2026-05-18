@@ -4,9 +4,9 @@ const {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
-  PermissionsBitField
+  PermissionsBitField,
+  StringSelectMenuBuilder
 } = require("discord.js");
-const { execFileSync } = require("child_process");
 const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
 const { mainMenu } = require("../ui/menus");
 const {
@@ -238,61 +238,104 @@ async function handleDevCommand(message, config) {
   }
 
   const database = await getDatabaseStatus();
-  const lastCommit = getLastCommitInfo();
+  const panel = buildDevPanel(message.guild, config, {
+    database,
+    requester: message.author,
+    botUser: message.client.user,
+    current: "inicio"
+  });
+
+  const sent = await message.author.send(panel).catch(() => null);
+  if (!sent) {
+    const warning = await message.channel.send(`${message.author}, nao consegui te mandar DM. Ative suas mensagens privadas e mande \`dev\` de novo.`).catch(() => null);
+    if (warning) setTimeout(() => warning.delete().catch(() => null), 8000);
+  }
+}
+
+function buildDevPanel(guild, config, options = {}) {
+  const embed = buildDevHomeEmbed(guild, config, options);
+  return {
+    embeds: [embed, devSupportEmbed(guild, config)],
+    components: devPanelComponents(guild.id, options.current || "inicio")
+  };
+}
+
+function buildDevHomeEmbed(guild, config, options = {}) {
+  const database = options.database || { online: false, type: process.env.MONGO_URI ? "MongoDB" : "JSON local", pingMs: null, error: null };
+  const client = guild.client;
   const menuUsers = config.menuUsers || [];
   const uptime = formatDuration(process.uptime() * 1000);
   const memoryMb = Math.round(process.memoryUsage().rss / 1024 / 1024);
+  const invalid = findInvalidConfig(guild, config);
+  const recentErrors = getRecentErrors(3);
+  const tickets = Object.values(config.tickets || {});
+  const openTickets = tickets.filter(ticket => ticket?.open).length;
   const databaseLine = database.online
     ? `${database.type} online${database.pingMs !== null ? ` (${database.pingMs}ms)` : ""}`
     : `${database.type} offline${database.error ? `: ${database.error}` : ""}`;
 
-  const embed = new EmbedBuilder()
+  return new EmbedBuilder()
     .setTitle("Painel Dev")
     .setColor(config.menuColor || "#2B6CFF")
-    .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
+    .setThumbnail((options.botUser || client.user)?.displayAvatarURL({ size: 256 }))
+    .setDescription([
+      options.requester ? `Solicitado por: ${options.requester}` : null,
+      "Central do desenvolvedor verificado para revisar saude, permissao, tickets e configuracoes do bot.",
+      "",
+      invalid.length ? `Atencao: **${invalid.length}** ponto(s) precisam de revisao.` : "Checklist basico OK."
+    ].filter(Boolean).join("\n"))
     .addFields(
       { name: "Bot", value: [
-        `Ping WS: **${Math.round(message.client.ws.ping)}ms**`,
+        `Ping WS: **${Math.round(client.ws.ping)}ms**`,
         `Uptime: **${uptime}**`,
         `Memoria: **${memoryMb} MB**`,
-        `Servidores: **${message.client.guilds.cache.size}**`
+        `Servidores: **${client.guilds.cache.size}**`
       ].join("\n"), inline: true },
       { name: "Banco de dados", value: databaseLine, inline: true },
       { name: "Servidor", value: [
-        `Nome: **${message.guild.name}**`,
-        `Membros: **${message.guild.memberCount ?? "N/A"}**`,
-        `Canais: **${message.guild.channels.cache.size}**`
+        `Nome: **${guild.name}**`,
+        `Membros: **${guild.memberCount ?? "N/A"}**`,
+        `Canais: **${guild.channels.cache.size}**`,
+        `Tickets abertos: **${openTickets}**`
       ].join("\n"), inline: false },
       { name: "Menu", value: [
         `Membros adicionados: **${menuUsers.length}**`,
         menuUsers.length ? menuUsers.map(id => `<@${id}>`).slice(0, 20).join("\n") : "Nenhum usuario liberado."
       ].join("\n"), inline: false },
-      { name: "Ultimo commit", value: [
-        `Hash: \`${lastCommit.hash}\``,
-        `Autor: **${lastCommit.author}**`,
-        `Data: **${lastCommit.date}**`,
-        `Mensagem: ${lastCommit.message}`
+      { name: "Ambiente", value: [
+        `Node: **${process.version}**`,
+        `Plataforma: **${process.platform}**`,
+        `PID: **${process.pid}**`,
+        `Armazenamento: **${process.env.MONGO_URI ? "MongoDB" : "JSON local"}**`
       ].join("\n").slice(0, 1024), inline: false }
     )
+    .addFields({ name: "Erros recentes", value: recentErrors.length ? recentErrors.map(error => `- ${error.source}: ${error.message}`).join("\n").slice(0, 700) : "Nenhum erro registrado.", inline: false })
     .setFooter({ text: `Node ${process.version}` })
     .setTimestamp();
+}
 
-  const buttons = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`dev:diagnostic:${message.guild.id}`).setLabel("Diagnostico").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId(`dev:tickets:${message.guild.id}`).setLabel("Tickets").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`dev:permissions:${message.guild.id}`).setLabel("Permissoes").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`dev:export:${message.guild.id}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`dev:errors:${message.guild.id}`).setLabel("Ultimos Erros").setStyle(ButtonStyle.Danger)
+function devPanelComponents(guildId, current = "inicio") {
+  const select = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId(`dev:navigate:${guildId}`)
+      .setPlaceholder("Navegar no painel dev")
+      .addOptions(
+        { label: "Inicio", value: "inicio", default: current === "inicio" },
+        { label: "Diagnostico", value: "diagnostic", default: current === "diagnostic" },
+        { label: "Tickets", value: "tickets", default: current === "tickets" },
+        { label: "Permissoes", value: "permissions", default: current === "permissions" },
+        { label: "Ultimos Erros", value: "errors", default: current === "errors" },
+        { label: "Configuracoes", value: "config", default: current === "config" },
+        { label: "Exportar Config", value: "export", default: current === "export" }
+      )
   );
-  const closeRow = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`dev:close:${message.guild.id}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
+  const actions = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Atualizar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
   );
-
-  const sent = await message.author.send({ embeds: [embed, devSupportEmbed(message.guild, config)], components: [buttons, closeRow] }).catch(() => null);
-  if (!sent) {
-    const warning = await message.channel.send(`${message.author}, nao consegui te mandar DM. Ative suas mensagens privadas e mande \`dev\` de novo.`).catch(() => null);
-    if (warning) setTimeout(() => warning.delete().catch(() => null), 8000);
-  }
+  return [select, actions];
 }
 
 function devSupportEmbed(guild, config) {
@@ -400,6 +443,26 @@ function buildDevErrors(config) {
     ].join("\n")).join("\n\n").slice(0, 3500) : "Nenhum erro registrado.");
 }
 
+function buildDevConfig(guild, config) {
+  return new EmbedBuilder()
+    .setTitle("Configuracoes Dev")
+    .setColor(config.menuColor || "#2B6CFF")
+    .setDescription([
+      `Servidor: **${guild.name}** (\`${guild.id}\`)`,
+      "",
+      "**Bot**",
+      `Prefixo: \`${config.prefix}\``,
+      `Idioma: \`${config.language || "pt-br"}\``,
+      `Cor padrao: \`${config.menuColor || "#2B6CFF"}\``,
+      "",
+      "**Canais**",
+      `Relatorios: ${config.reports?.channelId ? `<#${config.reports.channelId}>` : "`nao configurado`"}`,
+      `Feedback: ${config.feedback?.channelId ? `<#${config.feedback.channelId}>` : "`nao configurado`"}`,
+      "",
+      "Use **Editar Config** para alterar esses valores por ID."
+    ].join("\n"));
+}
+
 function sanitizedConfigAttachment(config) {
   const sanitized = JSON.parse(JSON.stringify(config));
   return new AttachmentBuilder(Buffer.from(JSON.stringify(sanitized, null, 2), "utf8"), { name: "nox-guild-config.json" });
@@ -411,26 +474,6 @@ function isDevCommand(content, prefix) {
 
 function isDevUser(message) {
   return DEV_USER_IDS.has(message.author.id);
-}
-
-function getLastCommitInfo() {
-  try {
-    const output = execFileSync("git", ["log", "-1", "--pretty=format:%h%n%an%n%ad%n%s", "--date=short"], {
-      cwd: process.cwd(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 3000
-    });
-    const [hash, author, date, ...messageParts] = output.split(/\r?\n/);
-    return {
-      hash: hash || "N/A",
-      author: author || "N/A",
-      date: date || "N/A",
-      message: messageParts.join(" ") || "N/A"
-    };
-  } catch {
-    return { hash: "N/A", author: "N/A", date: "N/A", message: "Repositorio git indisponivel." };
-  }
 }
 
 function formatDuration(ms) {
@@ -801,6 +844,8 @@ function sanitizeEmojiName(value) {
 module.exports = {
   buildDevDiagnostic,
   buildDevErrors,
+  buildDevPanel,
+  buildDevConfig,
   buildDevPermissions,
   buildDevTickets,
   callPanel,

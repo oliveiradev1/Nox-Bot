@@ -7,18 +7,21 @@ const {
   EmbedBuilder,
   MessageFlags,
   RoleSelectMenuBuilder,
+  StringSelectMenuBuilder,
   TextInputStyle,
   UserSelectMenuBuilder
 } = require("discord.js");
 const {
   buildDevDiagnostic,
   buildDevErrors,
+  buildDevPanel,
+  buildDevConfig,
   buildDevPermissions,
   buildDevTickets,
   callPanel,
   sanitizedConfigAttachment
 } = require("./commands");
-const { getGuildConfig, saveGuildConfig } = require("../database/guildStore");
+const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
 const {
   buildCustomEmbed,
   customizeMenu,
@@ -84,6 +87,8 @@ const DEV_USER_IDS = new Set([
 async function handleInteractionCreate(interaction) {
   if (!interaction.guild) {
     if (interaction.isButton?.() && interaction.customId?.startsWith("dev:")) return handleDevButton(interaction);
+    if (interaction.isAnySelectMenu?.() && interaction.customId?.startsWith("dev:")) return handleDevSelect(interaction);
+    if (interaction.isModalSubmit?.() && interaction.customId?.startsWith("modal:devConfig:")) return handleDevConfigModal(interaction);
     if (interaction.isButton?.() && interaction.customId?.startsWith("feedback:rate:")) return handleFeedbackRating(interaction);
     if (interaction.isModalSubmit?.() && interaction.customId?.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
     return;
@@ -100,7 +105,9 @@ async function handleInteractionCreate(interaction) {
     }
 
     if (interaction.isButton()) return await handleButton(interaction);
+    if (interaction.isAnySelectMenu() && interaction.customId?.startsWith("dev:")) return await handleDevSelect(interaction);
     if (interaction.isAnySelectMenu()) return await handleSelect(interaction);
+    if (interaction.isModalSubmit() && interaction.customId?.startsWith("modal:devConfig:")) return await handleDevConfigModal(interaction);
     if (interaction.isModalSubmit()) return await handleModal(interaction);
   } catch (error) {
     if (isIgnorableInteractionError(error)) return null;
@@ -938,11 +945,113 @@ async function handleDevButton(interaction) {
   if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
   const config = getGuildConfig(guild.id);
   if (action === "close") return interaction.message.delete().catch(() => interaction.reply({ content: "Painel fechado." }));
-  if (action === "diagnostic") return interaction.reply({ embeds: [buildDevDiagnostic(guild, config)] });
-  if (action === "tickets") return interaction.reply({ embeds: [buildDevTickets(guild, config)] });
-  if (action === "permissions") return interaction.reply({ embeds: [buildDevPermissions(guild, config)] });
-  if (action === "errors") return interaction.reply({ embeds: [buildDevErrors(config)] });
+  if (action === "refresh" || action === "home") {
+    const database = await getDatabaseStatus();
+    return interaction.update(buildDevPanel(guild, config, {
+      database,
+      requester: interaction.user,
+      botUser: interaction.client.user,
+      current: "inicio"
+    }));
+  }
+  if (action === "diagnostic") return interaction.update(devViewPayload(guild, config, "diagnostic"));
+  if (action === "tickets") return interaction.update(devViewPayload(guild, config, "tickets"));
+  if (action === "permissions") return interaction.update(devViewPayload(guild, config, "permissions"));
+  if (action === "errors") return interaction.update(devViewPayload(guild, config, "errors"));
+  if (action === "config") return interaction.update(devViewPayload(guild, config, "config"));
+  if (action === "editConfig") {
+    return interaction.showModal(modal(`modal:devConfig:${guild.id}`, "Configuracoes Dev", [
+      { id: "prefix", label: "Prefixo", value: config.prefix || "!", maxLength: 5 },
+      { id: "language", label: "Idioma", value: config.language || "pt-br", maxLength: 10 },
+      { id: "color", label: "Cor HEX padrao", value: config.menuColor || "#2B6CFF", maxLength: 20 },
+      { id: "reports", label: "ID canal relatorios", value: config.reports?.channelId || "", required: false, maxLength: 25 },
+      { id: "feedback", label: "ID canal feedback", value: config.feedback?.channelId || "", required: false, maxLength: 25 }
+    ]));
+  }
   if (action === "export") return interaction.reply({ content: "Config sanitizada do servidor.", files: [sanitizedConfigAttachment(config)] });
+}
+
+async function handleDevSelect(interaction) {
+  const [, , guildId] = interaction.customId.split(":");
+  const guild = interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Servidor nao encontrado no cache do bot." });
+  if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
+  const config = getGuildConfig(guild.id);
+  const action = interaction.values?.[0] || "inicio";
+  if (action === "inicio") {
+    const database = await getDatabaseStatus();
+    return interaction.update(buildDevPanel(guild, config, {
+      database,
+      requester: interaction.user,
+      botUser: interaction.client.user,
+      current: "inicio"
+    }));
+  }
+  if (action === "export") return interaction.reply({ content: "Config sanitizada do servidor.", files: [sanitizedConfigAttachment(config)] });
+  return interaction.update(devViewPayload(guild, config, action));
+}
+
+async function handleDevConfigModal(interaction) {
+  const [, , guildId] = interaction.customId.split(":");
+  const guild = interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Servidor nao encontrado no cache do bot." });
+  if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
+
+  const prefix = interaction.fields.getTextInputValue("prefix").trim();
+  const language = interaction.fields.getTextInputValue("language").trim();
+  const color = interaction.fields.getTextInputValue("color").trim();
+  const reports = interaction.fields.getTextInputValue("reports").trim();
+  const feedback = interaction.fields.getTextInputValue("feedback").trim();
+  const updated = saveGuildConfig(guild.id, cfg => {
+    if (prefix) cfg.prefix = prefix.slice(0, 5);
+    if (language) cfg.language = language.slice(0, 10);
+    cfg.menuColor = normalizeColor(color, cfg.menuColor || "#2B6CFF");
+    cfg.reports = cfg.reports || {};
+    cfg.feedback = cfg.feedback || {};
+    cfg.reports.channelId = /^\d{17,20}$/.test(reports) ? reports : null;
+    cfg.feedback.channelId = /^\d{17,20}$/.test(feedback) ? feedback : null;
+  });
+
+  return interaction.update(devViewPayload(guild, updated, "config"));
+}
+
+function devViewPayload(guild, config, action) {
+  const embeds = {
+    diagnostic: [buildDevDiagnostic(guild, config)],
+    tickets: [buildDevTickets(guild, config)],
+    permissions: [buildDevPermissions(guild, config)],
+    errors: [buildDevErrors(config)],
+    config: [buildDevConfig(guild, config)]
+  }[action] || [buildDevDiagnostic(guild, config)];
+
+  return {
+    embeds,
+    components: devPanelViewComponents(guild.id, action)
+  };
+}
+
+function devPanelViewComponents(guildId, current) {
+  const select = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId(`dev:navigate:${guildId}`)
+      .setPlaceholder("Navegar no painel dev")
+      .addOptions(
+        { label: "Inicio", value: "inicio", default: current === "inicio" },
+        { label: "Diagnostico", value: "diagnostic", default: current === "diagnostic" },
+        { label: "Tickets", value: "tickets", default: current === "tickets" },
+        { label: "Permissoes", value: "permissions", default: current === "permissions" },
+        { label: "Ultimos Erros", value: "errors", default: current === "errors" },
+        { label: "Configuracoes", value: "config", default: current === "config" },
+        { label: "Exportar Config", value: "export", default: current === "export" }
+      )
+  );
+  const actions = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Inicio").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
+  );
+  return [select, actions];
 }
 
 function isDevUserId(userId, guild) {
