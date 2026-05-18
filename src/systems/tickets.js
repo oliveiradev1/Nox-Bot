@@ -89,11 +89,12 @@ async function openTicket(interaction) {
   }
 
   const panelChannel = safeChannel(interaction.guild, panel.panelChannelId) || interaction.channel;
+  const ticketChannelName = buildTicketChannelName(panel, interaction.user, number, option);
   let channel;
 
   if (panel.useTopic && panelChannel?.threads) {
     channel = await panelChannel.threads.create({
-      name: `${sanitizeChannelPrefix(panel.channelPrefix || "ticket")}-${number}`,
+      name: ticketChannelName,
       type: ChannelType.PrivateThread,
       autoArchiveDuration: 1440,
       invitable: false,
@@ -104,23 +105,34 @@ async function openTicket(interaction) {
 
   if (!channel) {
     channel = await interaction.guild.channels.create({
-      name: `${sanitizeChannelPrefix(panel.channelPrefix || "ticket")}-${number}`,
+      name: ticketChannelName,
       type: ChannelType.GuildText,
       parent: panel.categoryId || interaction.channel?.parentId || undefined,
       permissionOverwrites: overwrites,
       topic: `Ticket de ${interaction.user.tag} (${interaction.user.id})`
-    }).catch(error => ({ error }));
+    }).catch(() => interaction.guild.channels.create({
+      name: buildSafeTicketChannelName(panel, interaction.user, number, option),
+      type: ChannelType.GuildText,
+      parent: panel.categoryId || interaction.channel?.parentId || undefined,
+      permissionOverwrites: overwrites,
+      topic: `Ticket de ${interaction.user.tag} (${interaction.user.id})`
+    }).catch(error => ({ error })));
   }
 
   if (channel?.error) {
     return interaction.editReply({ content: `Nao consegui abrir o ticket: ${channel.error.message}` });
   }
 
+  const ticketData = { ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
   saveGuildConfig(interaction.guild.id, cfg => {
-    cfg.tickets[channel.id] = { ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
+    cfg.tickets[channel.id] = ticketData;
   });
 
-  const embed = buildTicketEmbed(panel, "internal", config);
+  const embed = buildInternalTicketEmbed(panel, config, {
+    ticket: ticketData,
+    owner: interaction.member || interaction.user,
+    option
+  });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:claim").setLabel("Assumir").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("ticket:addMember").setLabel("Adicionar Membro").setStyle(ButtonStyle.Secondary),
@@ -128,7 +140,12 @@ async function openTicket(interaction) {
     new ButtonBuilder().setCustomId("ticket:close").setLabel("Fechar").setStyle(ButtonStyle.Danger)
   );
   const staffMentions = staffRoles.map(roleId => `<@&${roleId}>`).join(" ");
-  await channel.send({ content: `${interaction.user}${staffMentions ? ` ${staffMentions}` : ""}`, embeds: [embed], components: [row] }).catch(() => null);
+  const controlMessage = await channel.send({ content: `${interaction.user}${staffMentions ? ` ${staffMentions}` : ""}`, embeds: [embed], components: [row] }).catch(() => null);
+  if (controlMessage?.id) {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      if (cfg.tickets[channel.id]) cfg.tickets[channel.id].controlMessageId = controlMessage.id;
+    });
+  }
   await interaction.editReply(ticketOpenedReply(interaction, channel, config));
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket aberto", interaction.member || interaction.user, [
     `Ticket: ${channel}`,
@@ -178,6 +195,36 @@ function buildTicketEmbed(panel, kind, config) {
   else if (thumbnail) embed.setThumbnail(thumbnail);
   if (banner && kind === "panel") embed.setImage(banner);
   if (gallery?.images?.[0]) embed.setImage(gallery.images[0]);
+  return embed;
+}
+
+function buildInternalTicketEmbed(panel, config, meta = {}) {
+  const ticket = meta.ticket || {};
+  const owner = meta.owner || null;
+  const claimedBy = meta.claimedBy || null;
+  const option = meta.option || null;
+  const ownerName = owner?.displayName || owner?.globalName || owner?.username || "usuario";
+  const ownerIcon = owner?.displayAvatarURL?.({ size: 128 }) || null;
+  const claimedIcon = claimedBy?.displayAvatarURL?.({ size: 128 }) || ownerIcon;
+  const data = panel.internalEmbed || {};
+  const message = panel.openMessage || renderItems(data.items || [], "Descreva seu problema e aguarde a equipe.");
+  const lines = [
+    `**Assumido por:** ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "`Ninguem`"}`,
+    `**Pedido por:** ${ticket.ownerId ? `<@${ticket.ownerId}>` : "`N/A`"}`,
+    option ? `**Opcao selecionada:** \`${option.title || "Opcao"}\`` : null,
+    "",
+    "----------------------------------------",
+    "",
+    message
+  ];
+
+  const embed = new EmbedBuilder()
+    .setTitle(`Ticket - ${ownerName}`)
+    .setDescription(lines.filter(line => line !== null).join("\n"))
+    .setColor(normalizeColor(data.color || panel.color || config.menuColor));
+
+  if (ownerIcon) embed.setAuthor({ name: `Aberto por ${ownerName}`, iconURL: ownerIcon });
+  if (claimedIcon) embed.setThumbnail(claimedIcon);
   return embed;
 }
 
@@ -231,7 +278,8 @@ async function claimTicket(interaction) {
   const ticket = config.tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
   if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode assumir.", flags: MessageFlags.Ephemeral });
-  saveGuildConfig(interaction.guild.id, cfg => { cfg.tickets[interaction.channel.id].claimedBy = interaction.user.id; });
+  const updated = saveGuildConfig(interaction.guild.id, cfg => { cfg.tickets[interaction.channel.id].claimedBy = interaction.user.id; });
+  await updateTicketControlMessage(interaction, updated, updated.tickets[interaction.channel.id], interaction.message);
   await interaction.reply(`${interaction.user} assumiu este ticket.`);
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket assumido", interaction.member || interaction.user, [
     `Ticket: ${interaction.channel}`,
@@ -239,7 +287,7 @@ async function claimTicket(interaction) {
   ], config.menuColor));
 }
 
-async function closeTicket(interaction, reason = "Sem motivo informado.") {
+async function closeTicket(interaction, reason = "Sem motivo informado.", reportFields = {}) {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
@@ -267,7 +315,7 @@ async function closeTicket(interaction, reason = "Sem motivo informado.") {
 
   const panel = getTicketPanel(config, ticket.panelId);
   const feedbackInTicket = await requestTicketFeedback(interaction, config, ticket);
-  await sendTicketReport(interaction, config, ticket, transcript, messages, reason);
+  await sendTicketReport(interaction, config, ticket, transcript, messages, reason, reportFields);
 
   if (interaction.channel.permissionOverwrites?.edit) {
     await interaction.channel.permissionOverwrites.edit(ticket.ownerId, {
@@ -321,7 +369,7 @@ async function transferTicket(interaction, targetId) {
   if (!member) return interaction.reply({ content: "Administrador nao encontrado neste servidor.", flags: MessageFlags.Ephemeral });
   if (!isTicketStaff(member, config, ticket.panelId)) return interaction.reply({ content: "Esse membro nao possui um cargo autorizado neste ticket.", flags: MessageFlags.Ephemeral });
 
-  saveGuildConfig(interaction.guild.id, cfg => {
+  const updated = saveGuildConfig(interaction.guild.id, cfg => {
     cfg.tickets[interaction.channel.id].claimedBy = member.id;
   });
 
@@ -329,6 +377,7 @@ async function transferTicket(interaction, targetId) {
 
   if (interaction.isAnySelectMenu?.()) await interaction.update({ content: `${interaction.user} repassou este ticket para ${member}.`, components: [] });
   else await interaction.reply(`${interaction.user} repassou este ticket para ${member}.`);
+  await updateTicketControlMessage(interaction, updated, updated.tickets[interaction.channel.id]);
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket repassado", interaction.member || interaction.user, [
     `Ticket: ${interaction.channel}`,
     `Novo responsavel: ${member}`,
@@ -349,6 +398,26 @@ async function grantTicketAccess(channel, memberId) {
       ReadMessageHistory: true
     }).catch(() => null);
   }
+}
+
+async function updateTicketControlMessage(interaction, config, ticket, sourceMessage = null) {
+  if (!ticket) return;
+  const basePanel = getTicketPanel(config, ticket.panelId);
+  const option = ticket.optionId ? (basePanel.selectOptions || []).find(item => item.id === ticket.optionId) : null;
+  const panel = applyTicketOption(basePanel, option);
+  const owner = await interaction.guild.members.fetch(ticket.ownerId).catch(() => null)
+    || await interaction.client.users.fetch(ticket.ownerId).catch(() => null);
+  const claimedBy = ticket.claimedBy
+    ? await interaction.guild.members.fetch(ticket.claimedBy).catch(() => null)
+      || await interaction.client.users.fetch(ticket.claimedBy).catch(() => null)
+    : null;
+  const embed = buildInternalTicketEmbed(panel, config, { ticket, owner, claimedBy, option });
+  const message = sourceMessage?.edit
+    ? sourceMessage
+    : ticket.controlMessageId
+      ? await interaction.channel.messages.fetch(ticket.controlMessageId).catch(() => null)
+      : null;
+  if (message?.edit) await message.edit({ embeds: [embed] }).catch(() => null);
 }
 
 async function requestTicketFeedback(interaction, config, ticket) {
@@ -387,12 +456,12 @@ function feedbackRatingRow(guildId, channelId) {
   );
 }
 
-async function sendTicketReport(interaction, config, ticket, transcript, messages, reason) {
+async function sendTicketReport(interaction, config, ticket, transcript, messages, reason, reportFields = {}) {
   if (config.reports?.enabled === false || !config.reports?.channelId) return;
   const channel = safeChannel(interaction.guild, config.reports.channelId);
   if (!channel?.isTextBased?.()) return;
 
-  const report = buildTicketReport(interaction, ticket, messages, reason);
+  const report = buildTicketReport(interaction, config, ticket, messages, reason, reportFields);
   const embed = new EmbedBuilder()
     .setTitle("Relatorio de Ticket")
     .setColor(normalizeColor(config.menuColor))
@@ -408,7 +477,7 @@ async function sendTicketReport(interaction, config, ticket, transcript, message
   }).catch(() => null);
 }
 
-function buildTicketReport(interaction, ticket, messages, reason) {
+function buildTicketReport(interaction, config, ticket, messages, reason, reportFields = {}) {
   const list = messages ? [...messages.values()] : [];
   const userMessages = list.filter(msg => !msg.author.bot);
   const botMessages = list.filter(msg => msg.author.bot);
@@ -417,6 +486,21 @@ function buildTicketReport(interaction, ticket, messages, reason) {
   const claimed = ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Nao assumido";
   const createdAt = ticket.createdAt ? `<t:${Math.floor(ticket.createdAt / 1000)}:F>` : "N/A";
   const closedAt = `<t:${Math.floor(Date.now() / 1000)}:F>`;
+  const panel = getTicketPanel(config, ticket.panelId);
+  const option = ticket.optionId ? (panel.selectOptions || []).find(item => item.id === ticket.optionId) : null;
+  const ownerMention = `<@${ticket.ownerId}>`;
+  const ownerTag = list.find(msg => msg.author.id === ticket.ownerId)?.author?.tag || ticket.ownerId;
+  const technician = ticket.claimedBy ? `<@${ticket.claimedBy}> (${ticket.claimedBy})` : `${interaction.user.tag} (${interaction.user.id})`;
+  const textMessages = userMessages
+    .filter(msg => msg.author.id === ticket.ownerId)
+    .map(msg => msg.cleanContent || msg.content || "")
+    .filter(Boolean);
+  const customerReport = textMessages.slice(0, 6).map(text => `- ${text.slice(0, 260)}`).join("\n") || "Nao informado.";
+  const evidence = detectTicketEvidence(list);
+  const diagnosis = reportFields.diagnosis || "Nao informado";
+  const solution = reportFields.solution || "Nao informado";
+  const result = reportFields.result || "Nao informado";
+  const notes = reportFields.notes || "Nao informado";
   const relevant = userMessages
     .map(msg => msg.cleanContent || msg.content || "")
     .filter(Boolean)
@@ -434,37 +518,145 @@ function buildTicketReport(interaction, ticket, messages, reason) {
     `Fechado em: ${closedAt}`,
     `Motivo: **${reason}**`,
     `Mensagens: **${list.length}** (${userMessages.length} usuarios / ${botMessages.length} bot)`,
+    option ? `Categoria/Opcao: **${option.title}**` : null,
     "",
     "**Resumo automatico**",
     summaryText.slice(0, 1700)
-  ].join("\n");
+  ].filter(line => line !== null).join("\n");
 
   const text = [
-    "RELATORIO DE TICKET",
+    "NOX TWEAKS",
+    "RELATORIO DE ATENDIMENTO",
+    "",
+    `Numero do Chamado: ${interaction.channel.name} (${interaction.channel.id})`,
+    `Data: ${formatReportDate(ticket.createdAt || Date.now())}`,
+    `Tecnico Responsavel: ${technician}`,
+    "",
+    "1. IDENTIFICACAO DO ATENDIMENTO",
+    `Data do atendimento: ${formatReportDate(ticket.createdAt || Date.now())}`,
+    `Hora de encerramento: ${formatReportTime(Date.now())}`,
+    "Canal de atendimento: [x] Discord  [ ] WhatsApp  [ ] E-mail  [ ] Outro",
+    "Tipo de atendimento: [x] Suporte tecnico  [ ] Venda  [ ] Pos-venda  [ ] Reclamacao",
+    "",
+    "2. DADOS DO CLIENTE",
+    `Nome / Nick: ${ownerTag}`,
+    `Discord / Contato: ${ownerMention} (${ticket.ownerId})`,
+    "E-mail: Nao informado",
+    "Perfil do cliente: [ ] Novo  [ ] Recorrente  [ ] VIP",
+    `Produto / Plano adquirido: ${option?.title || "Nao informado"}`,
+    "Sistema Operacional: Nao informado",
+    "Processador (CPU): Nao informado",
+    "Placa de video (GPU): Nao informado",
+    "Memoria RAM: Nao informado",
+    "",
+    "3. DESCRICAO DO PROBLEMA / SOLICITACAO",
+    `Categoria: ${option?.title || "Outro"}`,
+    "Jogo / Software afetado: Nao informado",
+    "Frequencia: [ ] Sempre  [ ] As vezes  [ ] Raramente",
+    "Gravidade: [ ] Critica  [ ] Alta  [ ] Media  [ ] Baixa",
+    "Relato do cliente:",
+    customerReport,
+    "",
+    `Evidencias apresentadas: ${evidence.checks}`,
+    `Detalhes das evidencias: ${evidence.details}`,
+    "",
+    "4. DIAGNOSTICO TECNICO",
+    `Causa identificada: ${diagnosis}`,
+    `Configuracoes verificadas: ${diagnosis}`,
+    "Tweaks aplicados anteriormente: Nao informado",
+    "Conflitos / incompatibilidades: Nao informado",
+    "Ferramentas usadas: Nao informado",
+    "",
+    "5. SOLUCAO APLICADA",
+    `Tweaks / otimizacoes realizadas: ${solution}`,
+    `Configuracoes alteradas (reg, BIOS, driver): ${solution}`,
+    "Scripts / ferramentas utilizadas: Nao informado",
+    `Orientacoes passadas ao cliente: ${solution}`,
+    `Tempo de execucao: ${formatTicketDuration(ticket.createdAt, Date.now())}`,
+    "",
+    "6. RESULTADO E VALIDACAO",
+    "Problema resolvido? [ ] Sim  [ ] Parcialmente  [ ] Nao",
+    `Melhoria de performance observada: ${result}`,
+    "Feedback do cliente: Nao informado",
+    `Pontos pendentes / acompanhamento: ${result}`,
+    "Status final do chamado: [x] Encerrado  [ ] Em acompanhamento  [ ] Escalonado",
+    "",
+    "7. AVALIACAO DE SATISFACAO E OBSERVACOES",
+    "Nota do cliente (NPS): [ ] 1  [ ] 2  [ ] 3  [ ] 4  [ ] 5",
+    "Notas internas do tecnico:",
+    `Motivo do fechamento: ${reason}`,
+    notes,
+    "",
+    "Reincidencia do problema? [ ] Sim  [ ] Nao  [ ] Primeira vez",
+    "Sugestoes de melhoria: Nao informado",
+    "Encaminhamento: [x] Nenhum  [ ] Outro tecnico  [ ] Financeiro  [ ] Suporte avancado",
+    "",
+    "Assinatura do Tecnico: _______________________",
+    "Confirmacao do Cliente: _______________________",
+    "",
+    "RESUMO AUTOMATICO DO CHAT",
+    "=========================",
+    summaryText,
+    "",
+    "METADADOS DO TICKET",
     "===================",
-    `Canal: #${interaction.channel.name} (${interaction.channel.id})`,
-    `Dono: ${ticket.ownerId}`,
-    `Assumido por: ${ticket.claimedBy || "Nao assumido"}`,
-    `Fechado por: ${interaction.user.tag} (${interaction.user.id})`,
     `Criado em: ${ticket.createdAt ? new Date(ticket.createdAt).toISOString() : "N/A"}`,
     `Fechado em: ${new Date().toISOString()}`,
     `Primeira mensagem: ${first?.createdAt?.toISOString?.() || "N/A"}`,
     `Ultima mensagem: ${last?.createdAt?.toISOString?.() || "N/A"}`,
-    `Motivo: ${reason}`,
     `Total mensagens: ${list.length}`,
     `Mensagens usuarios: ${userMessages.length}`,
-    `Mensagens bot: ${botMessages.length}`,
-    "",
-    "RESUMO AUTOMATICO",
-    "=================",
-    summaryText,
-    "",
-    "OBSERVACAO",
-    "==========",
-    "Resumo gerado automaticamente a partir das ultimas mensagens de texto do atendimento."
+    `Mensagens bot: ${botMessages.length}`
   ].join("\n");
 
   return { summary, text };
+}
+
+function detectTicketEvidence(messages) {
+  const list = messages || [];
+  const attachments = list.flatMap(msg => [...(msg.attachments?.values?.() || [])]);
+  const content = list.map(msg => msg.cleanContent || msg.content || "").join(" ").toLowerCase();
+  const hasImage = attachments.some(file => /\.(png|jpe?g|gif|webp)$/i.test(file.name || file.url || ""));
+  const hasVideo = attachments.some(file => /\.(mp4|mov|webm|mkv)$/i.test(file.name || file.url || ""));
+  const hasLog = attachments.some(file => /\.(log|txt|zip|rar|7z)$/i.test(file.name || file.url || "")) || /\blog\b/.test(content);
+  const hasBenchmark = /benchmark|fps|msi afterburner|frametime|3dmark/.test(content);
+  const checks = [
+    `[${hasImage ? "x" : " "}] Print`,
+    `[${hasVideo ? "x" : " "}] Video`,
+    `[${hasLog ? "x" : " "}] Log`,
+    `[${hasBenchmark ? "x" : " "}] Benchmark`,
+    `[${!attachments.length && !hasBenchmark && !hasLog ? "x" : " "}] Nenhuma`
+  ].join("  ");
+  const details = attachments.length
+    ? attachments.map(file => file.url).slice(0, 8).join(", ")
+    : "Nao informado";
+  return { checks, details };
+}
+
+function formatReportDate(value) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(new Date(value));
+}
+
+function formatReportTime(value) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(value));
+}
+
+function formatTicketDuration(start, end) {
+  if (!start) return "Nao informado";
+  const totalMinutes = Math.max(0, Math.round((end - start) / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours) return `${hours}h ${minutes}min`;
+  return `${minutes}min`;
 }
 
 function validateTicketPanel(guild, panel, channel) {
@@ -532,6 +724,35 @@ function buildTranscript(messages, meta) {
 
 function isValidImageUrl(value) {
   return /^https?:\/\/\S+\.(png|jpe?g|gif|webp)(\?\S*)?$/i.test(String(value || "")) || /^https?:\/\/(?:cdn|media)\.discordapp\./i.test(String(value || ""));
+}
+
+function buildTicketChannelName(panel, user, number, option) {
+  const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
+  const userName = user?.globalName || user?.username || "usuario";
+  return [`📌`, cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `Nº${Number(number) || number}`]
+    .filter(Boolean)
+    .join(" • ")
+    .slice(0, 100);
+}
+
+function buildSafeTicketChannelName(panel, user, number, option) {
+  const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
+  const userName = user?.globalName || user?.username || "usuario";
+  return [
+    "ticket",
+    sanitizeChannelPrefix(choiceName),
+    sanitizeChannelPrefix(userName),
+    `n-${Number(number) || number}`
+  ].filter(Boolean).join("-").slice(0, 100);
+}
+
+function cleanTicketNamePart(value) {
+  return String(value || "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[<>#@:]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 32);
 }
 
 function sanitizeChannelPrefix(value) {

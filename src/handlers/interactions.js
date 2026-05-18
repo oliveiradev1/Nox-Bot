@@ -43,7 +43,7 @@ const {
   ticketMenu
 } = require("../ui/menus");
 const { modal } = require("../ui/modals");
-const { hasMenuAccess } = require("../utils/permissions");
+const { hasMenuAccess, isTicketStaff } = require("../utils/permissions");
 const { normalizeColor, resolveGuildEmojiText, yesNo } = require("../utils/discord");
 const { logEmbed, sendLog, userLogEmbed } = require("../utils/logs");
 const { updateBotPresence } = require("../utils/presence");
@@ -841,8 +841,17 @@ async function handleButton(interaction) {
     return interaction.reply({ content: "Selecione o administrador que vai assumir o ticket.", components: [row], flags: MessageFlags.Ephemeral });
   }
   if (interaction.customId === "ticket:close") {
+    const ticket = config.tickets?.[interaction.channel.id];
+    if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+    if (!isTicketStaff(interaction.member, config, ticket.panelId)) {
+      return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode fechar com relatorio.", flags: MessageFlags.Ephemeral });
+    }
     return interaction.showModal(modal("modal:ticketClose", "Fechar ticket", [
-      { id: "reason", label: "Motivo do fechamento", style: TextInputStyle.Paragraph, required: true, value: "Resolvido" }
+      { id: "reason", label: "Motivo do fechamento", style: TextInputStyle.Paragraph, required: false, value: "Resolvido", maxLength: 600 },
+      { id: "diagnosis", label: "Diagnostico tecnico", style: TextInputStyle.Paragraph, required: false, maxLength: 1000 },
+      { id: "solution", label: "Solucao aplicada", style: TextInputStyle.Paragraph, required: false, maxLength: 1000 },
+      { id: "result", label: "Resultado e validacao", style: TextInputStyle.Paragraph, required: false, maxLength: 800 },
+      { id: "notes", label: "Notas internas", style: TextInputStyle.Paragraph, required: false, maxLength: 800 }
     ]));
   }
   if (interaction.customId === "ticket:delete") return deleteTicket(interaction);
@@ -931,6 +940,11 @@ function isDevUserId(userId, guild) {
 
 async function handleFeedbackRating(interaction) {
   const [, , guildId, ticketChannelId, rating] = interaction.customId.split(":");
+  const config = getGuildConfig(guildId);
+  const ticket = config.tickets?.[ticketChannelId];
+  if (ticket?.feedbackSubmitted) {
+    return interaction.reply({ content: "Voce ja enviou seu feedback para este atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
   return interaction.showModal(modal(`modal:feedback:${guildId}:${ticketChannelId}:${rating}`, "Feedback do atendimento", [
     { id: "comment", label: "Comentario sobre o atendimento", style: TextInputStyle.Paragraph, required: false, maxLength: 500 },
     { id: "suggestion", label: "Sugestao de melhoria", style: TextInputStyle.Paragraph, required: false, maxLength: 500 }
@@ -943,6 +957,14 @@ async function handleFeedbackModal(interaction) {
   if (!guild) return interaction.reply({ content: "Nao encontrei o servidor desse atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
 
   const config = getGuildConfig(guild.id);
+  const ticket = config.tickets?.[ticketChannelId];
+  if (ticket?.feedbackSubmitted) {
+    return interaction.reply({ content: "Voce ja enviou seu feedback para este atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+  if (ticket?.ownerId && ticket.ownerId !== interaction.user.id) {
+    return interaction.reply({ content: "Apenas quem abriu o ticket pode responder este feedback.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
   const channel = config.feedback?.channelId ? guild.channels.cache.get(config.feedback.channelId) : null;
   if (!channel?.isTextBased?.()) {
     return interaction.reply({ content: "Feedback recebido, mas o canal de feedback ainda nao foi configurado.", flags: MessageFlags.Ephemeral }).catch(() => null);
@@ -970,6 +992,14 @@ async function handleFeedbackModal(interaction) {
     .setTimestamp();
 
   await channel.send({ embeds: [embed] }).catch(() => null);
+  saveGuildConfig(guild.id, cfg => {
+    const ticket = cfg.tickets?.[ticketChannelId];
+    if (!ticket) return;
+    ticket.feedbackSubmitted = true;
+    ticket.feedbackRating = Number(rating) || null;
+    ticket.feedbackSubmittedBy = interaction.user.id;
+    ticket.feedbackSubmittedAt = Date.now();
+  });
   return interaction.reply({ content: "Obrigado pelo feedback. Sua avaliacao foi enviada para a equipe.", flags: MessageFlags.Ephemeral }).catch(() => null);
 }
 
@@ -1506,7 +1536,13 @@ async function handleSelect(interaction) {
 async function handleModal(interaction) {
   if (interaction.customId === "modal:ticketClose") {
     const reason = interaction.fields.getTextInputValue("reason").trim() || "Sem motivo informado.";
-    return closeTicket(interaction, reason);
+    const reportFields = {
+      diagnosis: interaction.fields.getTextInputValue("diagnosis").trim(),
+      solution: interaction.fields.getTextInputValue("solution").trim(),
+      result: interaction.fields.getTextInputValue("result").trim(),
+      notes: interaction.fields.getTextInputValue("notes").trim()
+    };
+    return closeTicket(interaction, reason, reportFields);
   }
 
   if (interaction.customId === "modal:ticketAddMember") {
