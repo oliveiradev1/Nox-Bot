@@ -7,7 +7,7 @@ const {
 } = require("discord.js");
 const { normalizeColor } = require("../utils/discord");
 
-const EMBED_SEPARATOR_LINE = "\u2500".repeat(42);
+const EMBED_SEPARATOR_LINE = "\u2501".repeat(34);
 
 function mainMenu(config, requester, botUser) {
   const embed = panelHeader(config, requester, botUser);

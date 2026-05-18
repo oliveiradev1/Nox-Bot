@@ -18,7 +18,7 @@ const TICKET_CHANNEL_PERMISSIONS = [
   PermissionsBitField.Flags.SendMessages,
   PermissionsBitField.Flags.ReadMessageHistory
 ];
-const EMBED_SEPARATOR_LINE = "\u2500".repeat(42);
+const EMBED_SEPARATOR_LINE = "\u2501".repeat(34);
 
 async function sendTicketPanel(interaction, config) {
   const panel = getTicketPanel(config, config.ticket.selectedPanelId);
