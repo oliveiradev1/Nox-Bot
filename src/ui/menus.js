@@ -40,7 +40,9 @@ function serverMenu(config, requester = null, botUser = null) {
       { label: "Auto Cargo", value: "autorole" },
       { label: "Auto Reacoes", value: "autoreactions" },
       { label: "Reacoes por Usuarios", value: "userreactions" },
-      { label: "Auto Mensagem", value: "automessage" }
+      { label: "Auto Mensagem", value: "automessage" },
+      { label: "Limpeza de mensagens", value: "messagecleanup" },
+      { label: "Webhook de tickets", value: "siteticketwebhook" }
     );
 
   return {
@@ -86,7 +88,78 @@ function serverSectionMenu(config, section) {
       new ButtonBuilder().setCustomId("server:automessageReset").setLabel("Resetar Configuracoes").setStyle(ButtonStyle.Danger)
     ]);
   }
+  if (section === "messagecleanup") return messageCleanupMenu(config);
+  if (section === "siteticketwebhook") return siteTicketWebhookMenu(config);
   return serverMenu(config);
+}
+
+function messageCleanupMenu(config) {
+  const cleanup = config.messageCleanup || {};
+  const targets = cleanup.targets || [];
+  const embedData = cleanup.warningEmbed || {};
+  const embed = new EmbedBuilder()
+    .setTitle("Painel - Limpeza de Mensagens")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      "**Informacoes**",
+      `Status: **${cleanup.enabled ? "Ativado" : "Desativado"}**`,
+      `Canais/Categorias: **${targets.length} configurado(s)**`,
+      `Limpeza programada: **Diariamente as ${cleanup.time || "03:00"}**`,
+      "",
+      "**Embed de aviso**",
+      `Titulo: **${embedData.title || "Limpeza de mensagens"}**`,
+      `Mensagem: ${embedData.description ? `\`${String(embedData.description).slice(0, 120)}\`` : "`nao configurada`"}`,
+      "",
+      "**Observacoes**",
+      "O bot avisa os canais configurados 10 segundos antes da limpeza.",
+      "Categorias limpam todos os canais de texto dentro delas.",
+      "Mensagens com mais de 14 dias nao serao deletadas."
+    ].join("\n"));
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("server:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("server:cleanupToggle").setLabel(cleanup.enabled ? "Desativar" : "Ativar").setStyle(cleanup.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("server:cleanupTargets").setLabel("Configurar Canais").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("server:cleanupTime").setLabel("Configurar Horario").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("server:cleanupEmbed").setLabel("Configurar Embed").setStyle(ButtonStyle.Primary)
+  );
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("server:cleanupList").setLabel("Listar Canais").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("server:cleanupReset").setLabel("Resetar Tudo").setStyle(ButtonStyle.Danger)
+  );
+  return { embeds: [embed], components: [row1, row2] };
+}
+
+function siteTicketWebhookMenu(config) {
+  const webhook = config.siteTicketWebhook || {};
+  const embed = new EmbedBuilder()
+    .setTitle("Painel - Webhook de Tickets do Site")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      "**Informacoes**",
+      `Status: **${webhook.enabled ? "Ativado" : "Desativado"}**`,
+      `Canal: ${webhook.channelId ? `<#${webhook.channelId}>` : "`nao configurado`"}`,
+      `Webhook Discord: **${webhook.url ? "configurada" : "nao configurada"}**`,
+      "",
+      "**Como usar no site**",
+      "Copie a URL da webhook e use ela no backend do site quando um ticket for aberto.",
+      "A URL e sensivel: quem tiver ela consegue enviar mensagens nesse canal.",
+      "Para criar pelo bot, ele precisa da permissao `Gerenciar Webhooks` no canal.",
+      "",
+      "**Campos sugeridos na embed**",
+      "`name`, `email`, `subject`, `message`, `phone`, `ticketId`"
+    ].join("\n"));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("server:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("server:siteTicketWebhookToggle").setLabel(webhook.enabled ? "Desativar" : "Ativar").setStyle(webhook.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("server:siteTicketWebhookChannel").setLabel("Criar no Canal").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("server:siteTicketWebhookShow").setLabel("Mostrar URL").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("server:siteTicketWebhookManual").setLabel("URL Manual").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("server:siteTicketWebhookReset").setLabel("Resetar").setStyle(ButtonStyle.Danger)
+  );
+
+  return { embeds: [embed], components: [row] };
 }
 
 function welcomeMenu(config) {
@@ -269,6 +342,9 @@ function logMenu(config, requester = null, botUser = null) {
       `Mensagens apagadas -> ${channel("messageDelete")}`,
       `Mensagens atualizadas -> ${channel("messageUpdate")}`,
       "",
+      "**Boosters**",
+      `Impulsos do servidor -> ${channel("booster")}`,
+      "",
       "**Trafego de voz**",
       `Trafego de voz -> ${channel("voiceTraffic")}`
     ].filter(Boolean).join("\n"));
@@ -286,7 +362,8 @@ function logMenu(config, requester = null, botUser = null) {
       { label: "Bots Adicionados", value: "antiBot" },
       { label: "Entrada de Membros", value: "memberJoin" },
       { label: "Saida de Membros", value: "memberLeave" },
-      { label: "Membros Silenciados", value: "muteText" }
+      { label: "Membros Silenciados", value: "muteText" },
+      { label: "Boosters", value: "booster" }
     );
 
   const actions = new ActionRowBuilder().addComponents(
@@ -1005,6 +1082,7 @@ module.exports = {
   getSelectedTicketPanel,
   logMenu,
   mainMenu,
+  messageCleanupMenu,
   reportsMenu,
   securityMenu,
   securityOptionMenu,

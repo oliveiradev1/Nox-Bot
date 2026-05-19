@@ -209,6 +209,124 @@ async function handleButton(interaction) {
     return interaction.reply({ content: "Essa parte visual ja esta criada. A configuracao avancada entra na proxima etapa.", flags: MessageFlags.Ephemeral });
   }
 
+  if (interaction.customId === "server:cleanupToggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.messageCleanup.enabled = !cfg.messageCleanup.enabled;
+    });
+    await interaction.update(serverSectionMenu(updated, "messagecleanup"));
+    return sendLog(interaction.guild, "basic", userLogEmbed("Limpeza de mensagens atualizada", interaction.member || interaction.user, [
+      `Status: **${updated.messageCleanup.enabled ? "ativada" : "desativada"}**`,
+      `Horario: **${updated.messageCleanup.time || "03:00"}**`
+    ], updated.menuColor));
+  }
+
+  if (interaction.customId === "server:cleanupTargets") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("server:cleanupTargetSelect")
+        .setPlaceholder("Escolha canais e categorias")
+        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildCategory)
+        .setMinValues(1)
+        .setMaxValues(25)
+    );
+    return interaction.update({ content: null, embeds: serverSectionMenu(config, "messagecleanup").embeds, components: [row] });
+  }
+
+  if (interaction.customId === "server:cleanupTime") {
+    return interaction.showModal(modal("modal:cleanupTime", "Horario da limpeza", [
+      { id: "time", label: "Horario diario HH:MM", required: true, value: config.messageCleanup?.time || "03:00", placeholder: "03:00" }
+    ]));
+  }
+
+  if (interaction.customId === "server:cleanupEmbed") {
+    const warning = config.messageCleanup?.warningEmbed || {};
+    return interaction.showModal(modal("modal:cleanupEmbed", "Embed de aviso", [
+      { id: "title", label: "Titulo", required: true, value: warning.title || "Limpeza de mensagens" },
+      { id: "description", label: "Mensagem", style: TextInputStyle.Paragraph, required: true, value: warning.description || "Este canal sera limpo em 10 segundos." },
+      { id: "color", label: "Cor HEX", required: true, value: warning.color || config.menuColor || "#2B6CFF" },
+      { id: "image", label: "Imagem URL opcional", value: warning.image || "" },
+      { id: "footer", label: "Rodape", value: warning.footer || "Nox Tweaks" }
+    ]));
+  }
+
+  if (interaction.customId === "server:cleanupList") {
+    const targets = config.messageCleanup?.targets || [];
+    const lines = targets.map((target, index) => `${index + 1}. ${formatCleanupTarget(interaction.guild, target)}`);
+    return interaction.reply({ content: lines.length ? lines.join("\n") : "Nenhum canal ou categoria configurado.", flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.customId === "server:cleanupReset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.messageCleanup.enabled = false;
+      cfg.messageCleanup.targets = [];
+      cfg.messageCleanup.time = "03:00";
+      cfg.messageCleanup.warningEmbed = {
+        title: "Limpeza de mensagens",
+        description: "Este canal sera limpo em 10 segundos.",
+        color: "#2B6CFF",
+        image: null,
+        thumbnail: null,
+        footer: "Nox Tweaks"
+      };
+      cfg.messageCleanup.lastRunDate = null;
+    });
+    return interaction.update(serverSectionMenu(updated, "messagecleanup"));
+  }
+
+  if (interaction.customId === "server:siteTicketWebhookToggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.siteTicketWebhook.enabled = !cfg.siteTicketWebhook.enabled;
+    });
+    await interaction.update(serverSectionMenu(updated, "siteticketwebhook"));
+    return sendLog(interaction.guild, "basic", userLogEmbed("Webhook de tickets do site atualizada", interaction.member || interaction.user, [
+      `Status: **${updated.siteTicketWebhook.enabled ? "ativada" : "desativada"}**`,
+      `Canal: ${updated.siteTicketWebhook.channelId ? `<#${updated.siteTicketWebhook.channelId}>` : "`nao configurado`"}`
+    ], updated.menuColor));
+  }
+
+  if (interaction.customId === "server:siteTicketWebhookChannel") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("server:siteTicketWebhookChannelSelect")
+        .setPlaceholder("Escolha o canal para tickets do site")
+        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+    );
+    return interaction.update({ content: null, embeds: serverSectionMenu(config, "siteticketwebhook").embeds, components: [row] });
+  }
+
+  if (interaction.customId === "server:siteTicketWebhookShow") {
+    const webhook = config.siteTicketWebhook || {};
+    if (!webhook.url) {
+      return interaction.reply({ content: "Nenhuma URL configurada ainda. Clique em `Criar no Canal` ou `URL Manual`.", flags: MessageFlags.Ephemeral });
+    }
+    return interaction.reply({
+      content: [
+        "URL da webhook do Discord:",
+        `\`${webhook.url}\``,
+        "",
+        "Use essa URL no backend do site. Nao deixe essa URL publica no frontend."
+      ].join("\n"),
+      flags: MessageFlags.Ephemeral
+    });
+  }
+
+  if (interaction.customId === "server:siteTicketWebhookManual") {
+    return interaction.showModal(modal("modal:siteTicketWebhookManual", "URL da webhook Discord", [
+      { id: "url", label: "URL da webhook do Discord", required: true, value: config.siteTicketWebhook?.url || "", maxLength: 300 }
+    ]));
+  }
+
+  if (interaction.customId === "server:siteTicketWebhookReset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.siteTicketWebhook.enabled = false;
+      cfg.siteTicketWebhook.channelId = null;
+      cfg.siteTicketWebhook.url = null;
+      cfg.siteTicketWebhook.webhookId = null;
+      cfg.siteTicketWebhook.webhookToken = null;
+    });
+    return interaction.update(serverSectionMenu(updated, "siteticketwebhook"));
+  }
+
   if (interaction.customId === "server:autoroleToggle") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.autoRole.enabled = !cfg.autoRole.enabled;
@@ -1419,6 +1537,52 @@ async function handleSelect(interaction) {
     return interaction.update({ content: null, ...serverSectionMenu(updated, "welcome") });
   }
 
+  if (interaction.customId === "server:cleanupTargetSelect") {
+    const targets = interaction.values
+      .map(id => {
+        const channel = interaction.guild.channels.cache.get(id);
+        if (!channel) return null;
+        return {
+          id,
+          type: channel.type === ChannelType.GuildCategory ? "category" : "channel"
+        };
+      })
+      .filter(Boolean);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.messageCleanup.targets = targets;
+      cfg.messageCleanup.enabled = targets.length > 0 ? cfg.messageCleanup.enabled : false;
+    });
+    return interaction.update({ content: null, ...serverSectionMenu(updated, "messagecleanup") });
+  }
+
+  if (interaction.customId === "server:siteTicketWebhookChannelSelect") {
+    const channel = interaction.guild.channels.cache.get(interaction.values[0]);
+    if (!channel?.isTextBased?.() || !channel.createWebhook) {
+      return interaction.reply({ content: "Esse canal nao aceita webhooks.", flags: MessageFlags.Ephemeral });
+    }
+
+    const webhook = await channel.createWebhook({
+      name: "Tickets do Site",
+      reason: `Webhook de tickets do site criada por ${interaction.user.tag}`
+    }).catch(error => ({ error }));
+
+    if (webhook?.error) {
+      return interaction.reply({
+        content: `Nao consegui criar a webhook. Verifique se tenho permissao de Gerenciar Webhooks. Detalhe: \`${webhook.error.message}\``,
+        flags: MessageFlags.Ephemeral
+      });
+    }
+
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.siteTicketWebhook.channelId = channel.id;
+      cfg.siteTicketWebhook.url = webhook.url;
+      cfg.siteTicketWebhook.webhookId = webhook.id;
+      cfg.siteTicketWebhook.webhookToken = webhook.token;
+      cfg.siteTicketWebhook.enabled = true;
+    });
+    return interaction.update({ content: null, ...serverSectionMenu(updated, "siteticketwebhook") });
+  }
+
   if (interaction.customId.startsWith("server:autoroleSelect:")) {
     const type = interaction.customId.split(":")[2];
     const key = type === "bot" ? "botRoleId" : type === "booster" ? "boosterRoleId" : "roleId";
@@ -1587,7 +1751,8 @@ async function handleSelect(interaction) {
       memberJoin: ["memberJoin"],
       memberLeave: ["memberLeave"],
       messageDelete: ["messageDelete", "messageUpdate"],
-      voiceTraffic: ["voiceTraffic"]
+      voiceTraffic: ["voiceTraffic"],
+      booster: ["booster"]
     };
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       for (const logKey of groupMap[key] || [key]) cfg.logs[logKey] = channelId;
@@ -1785,6 +1950,46 @@ async function handleModal(interaction) {
       cfg.welcome.message = message || "Bem-vindo {member} ao {servername}!";
     });
     return interaction.update(serverSectionMenu(config, "welcome"));
+  }
+
+  if (interaction.customId === "modal:cleanupTime") {
+    const time = interaction.fields.getTextInputValue("time").trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      return interaction.reply({ content: "Horario invalido. Use o formato HH:MM, exemplo: 03:00.", flags: MessageFlags.Ephemeral });
+    }
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.messageCleanup.time = time;
+      cfg.messageCleanup.lastRunDate = null;
+    });
+    return interaction.update(serverSectionMenu(config, "messagecleanup"));
+  }
+
+  if (interaction.customId === "modal:cleanupEmbed") {
+    const currentConfig = getGuildConfig(interaction.guild.id);
+    const title = embedText(interaction, interaction.fields.getTextInputValue("title")) || "Limpeza de mensagens";
+    const description = embedText(interaction, interaction.fields.getTextInputValue("description")) || "Este canal sera limpo em 10 segundos.";
+    const color = normalizeColor(interaction.fields.getTextInputValue("color").trim(), currentConfig.menuColor);
+    const image = interaction.fields.getTextInputValue("image").trim() || null;
+    const footer = interaction.fields.getTextInputValue("footer").trim() || null;
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.messageCleanup.warningEmbed = { title, description, color, image, thumbnail: null, footer };
+    });
+    return interaction.update(serverSectionMenu(updated, "messagecleanup"));
+  }
+
+  if (interaction.customId === "modal:siteTicketWebhookManual") {
+    const url = interaction.fields.getTextInputValue("url").trim();
+    const parsed = parseDiscordWebhookUrl(url);
+    if (!parsed) {
+      return interaction.reply({ content: "URL invalida. Use uma URL de webhook do Discord.", flags: MessageFlags.Ephemeral });
+    }
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.siteTicketWebhook.url = url;
+      cfg.siteTicketWebhook.webhookId = parsed.id;
+      cfg.siteTicketWebhook.webhookToken = parsed.token;
+      cfg.siteTicketWebhook.enabled = true;
+    });
+    return interaction.update(serverSectionMenu(config, "siteticketwebhook"));
   }
 
   if (interaction.customId === "modal:autoReactionAdd") {
@@ -2312,6 +2517,20 @@ function sanitizeChannelPrefix(value) {
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 24) || "ticket";
+}
+
+function formatCleanupTarget(guild, target) {
+  const channel = guild.channels.cache.get(target.id);
+  if (!channel) return `\`${target.id}\` (nao encontrado)`;
+  if (target.type === "category" || channel.type === ChannelType.GuildCategory) {
+    return `Categoria: **${channel.name}** (\`${channel.id}\`)`;
+  }
+  return `Canal: ${channel} (\`${channel.id}\`)`;
+}
+
+function parseDiscordWebhookUrl(url) {
+  const match = String(url || "").trim().match(/^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/(\d{17,20})\/([^/\s]+)$/i);
+  return match ? { id: match[1], token: match[2] } : null;
 }
 
 function formatTemplate(template, member) {

@@ -31,7 +31,8 @@ function defaultGuildConfig() {
       memberLeave: null,
       messageDelete: null,
       messageUpdate: null,
-      voiceTraffic: null
+      voiceTraffic: null,
+      booster: null
     },
     autoRole: {
       enabled: false,
@@ -63,6 +64,27 @@ function defaultGuildConfig() {
       enabled: false,
       items: [],
       selectedItemId: null
+    },
+    messageCleanup: {
+      enabled: false,
+      targets: [],
+      time: "03:00",
+      warningEmbed: {
+        title: "Limpeza de mensagens",
+        description: "Este canal sera limpo em 10 segundos.",
+        color: "#2B6CFF",
+        image: null,
+        thumbnail: null,
+        footer: "Nox Tweaks"
+      },
+      lastRunDate: null
+    },
+    siteTicketWebhook: {
+      enabled: false,
+      channelId: null,
+      url: null,
+      webhookId: null,
+      webhookToken: null
     },
     call24h: {
       channelId: null,
