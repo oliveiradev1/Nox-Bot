@@ -151,7 +151,7 @@ async function openTicket(interaction) {
   }
   const automaticEmbed = buildTicketAutomaticMessageEmbed(panel, config);
   if (automaticEmbed) await channel.send({ embeds: [automaticEmbed] }).catch(() => null);
-  await sendSalePaymentMessage(channel, interaction, config, basePanel, option).catch(() => null);
+  await sendSalePaymentMessage(channel, interaction, config, basePanel, option, ticketData).catch(() => null);
   await interaction.editReply(ticketOpenedReply(interaction, channel, config));
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket aberto", interaction.member || interaction.user, [
     `Ticket: ${channel}`,
@@ -161,7 +161,7 @@ async function openTicket(interaction) {
   ], config.menuColor));
 }
 
-async function sendSalePaymentMessage(channel, interaction, config, panel, option = null) {
+async function sendSalePaymentMessage(channel, interaction, config, panel, option = null, ticket = null) {
   const product = findSaleProduct(config, panel, option);
   const saleCategoryId = config.sales?.channels?.saleCategoryId;
   const isSaleCategory = saleCategoryId && (panel.categoryId === saleCategoryId || option?.categoryId === saleCategoryId);
@@ -178,11 +178,35 @@ async function sendSalePaymentMessage(channel, interaction, config, panel, optio
     return;
   }
 
+  if (product.paymentMode === "budget" || product.sendQrCode === false) {
+    const embed = new EmbedBuilder()
+      .setTitle("Orcamento solicitado")
+      .setColor(normalizeColor(product.embed?.color || config.menuColor))
+      .setDescription([
+        `Produto: **${product.name}**`,
+        `Cliente: <@${ticket?.ownerId || interaction.user.id}>`,
+        "",
+        "A equipe administrativa vai definir o valor deste atendimento.",
+        "Quando o valor for informado, o bot envia o Pix neste ticket."
+      ].join("\n"));
+    if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("sales:ticketValue").setLabel("Valor").setStyle(ButtonStyle.Success)
+    );
+    await channel.send({ embeds: [embed], components: [row] }).catch(() => null);
+    return;
+  }
+
   if (pix.mode === "mercadopago") {
     await sendMercadoPagoPix(channel, interaction, config, product);
     return;
   }
 
+  await sendManualPix(channel, config, product);
+}
+
+async function sendManualPix(channel, config, product) {
+  const pix = config.sales?.pix || {};
   const embed = new EmbedBuilder()
     .setTitle("Pagamento via Pix")
     .setColor(normalizeColor(product.embed?.color || config.menuColor))
@@ -195,6 +219,31 @@ async function sendSalePaymentMessage(channel, interaction, config, panel, optio
     ].join("\n"));
   if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
   await channel.send({ embeds: [embed] }).catch(() => null);
+}
+
+async function sendSalePaymentForAmount(interaction, amount) {
+  const config = getGuildConfig(interaction.guild.id);
+  const ticket = config.tickets?.[interaction.channel.id];
+  if (!ticket?.open) return interaction.reply({ content: "Este canal nÃ£o Ã© um ticket de venda aberto.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe deste ticket pode definir o valor.", flags: MessageFlags.Ephemeral });
+  const product = config.sales?.products?.[ticket.productId];
+  if (!product) return interaction.reply({ content: "Produto nÃ£o encontrado para este ticket.", flags: MessageFlags.Ephemeral });
+  const pricedProduct = {
+    ...product,
+    price: amount,
+    name: `${product.name} - Orcamento`
+  };
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (config.sales?.pix?.mode === "mercadopago") await sendMercadoPagoPix(interaction.channel, interaction, config, pricedProduct);
+  else await sendManualPix(interaction.channel, config, pricedProduct);
+  saveGuildConfig(interaction.guild.id, cfg => {
+    if (cfg.tickets?.[interaction.channel.id]) {
+      cfg.tickets[interaction.channel.id].budgetAmount = amount;
+      cfg.tickets[interaction.channel.id].budgetSetBy = interaction.user.id;
+      cfg.tickets[interaction.channel.id].budgetSetAt = Date.now();
+    }
+  });
+  return interaction.editReply(`Valor definido: **${formatCurrency(amount)}**. O pagamento foi enviado no ticket.`);
 }
 
 async function archiveSaleTicket(interaction, config, ticket, product, reason, transcript) {
@@ -322,8 +371,8 @@ async function sendMercadoPagoPix(channel, interaction, config, product) {
     files.push(new AttachmentBuilder(buffer, { name: `pix-${payment.id}.png` }));
     embed.setImage(`attachment://pix-${payment.id}.png`);
   }
-  await channel.send({ embeds: [embed], files }).catch(() => null);
-  scheduleMercadoPagoCheck(channel, interaction.guild, config, token, payment.id, product);
+  const paymentMessage = await channel.send({ embeds: [embed], files }).catch(() => null);
+  scheduleMercadoPagoCheck(channel, interaction.guild, config, token, payment.id, product, paymentMessage?.id || null);
 }
 
 async function createMercadoPagoPayment(token, interaction, product) {
@@ -359,7 +408,7 @@ async function createMercadoPagoPayment(token, interaction, product) {
   return body;
 }
 
-function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, attempt = 0) {
+function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, paymentMessageId = null, attempt = 0) {
   if (attempt >= 40) {
     const pendingId = config.sales?.channels?.pendingChannelId;
     const pendingChannel = safeChannel(guild, pendingId);
@@ -376,7 +425,11 @@ function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, prod
         const stored = cfg.sales?.products?.[product.id];
         if (stored && Number(stored.stock || 0) > 0) stored.stock = Number(stored.stock || 0) - 1;
       });
-      await channel.send(`Pagamento aprovado para **${product.name}**.`).catch(() => null);
+      if (paymentMessageId) {
+        const message = await channel.messages.fetch(paymentMessageId).catch(() => null);
+        if (message) await message.delete().catch(() => null);
+      }
+      await channel.send({ embeds: [buildSaleConfirmationEmbed(config, product, paymentId)] }).catch(() => null);
       const approvalsId = config.sales?.channels?.approvalsChannelId;
       const approvalsChannel = safeChannel(guild, approvalsId);
       if (approvalsChannel?.isTextBased?.()) {
@@ -384,8 +437,21 @@ function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, prod
       }
       return;
     }
-    scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, attempt + 1);
+    scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, paymentMessageId, attempt + 1);
   }, 30_000);
+}
+
+function buildSaleConfirmationEmbed(config, product, paymentId = null) {
+  const data = product.confirmationEmbed || {};
+  const description = String(data.description || "Pagamento aprovado. A equipe dara continuidade ao atendimento.").replaceAll("{produto}", product.name).replaceAll("{valor}", formatCurrency(product.price)).replaceAll("{pagamento}", paymentId ? String(paymentId) : "");
+  const embed = new EmbedBuilder()
+    .setTitle(String(data.title || "Pagamento confirmado").slice(0, 256))
+    .setColor(normalizeColor(data.color || product.embed?.color || config.menuColor))
+    .setDescription(description.slice(0, 4096))
+    .setTimestamp();
+  if (data.thumbnail) embed.setThumbnail(data.thumbnail);
+  if (data.image) embed.setImage(data.image);
+  return embed;
 }
 
 async function fetchMercadoPagoPayment(token, paymentId) {
@@ -1106,6 +1172,7 @@ module.exports = {
   getTicketPanel,
   openTicket,
   reopenTicket,
+  sendSalePaymentForAmount,
   sendTicketPanel,
   transferTicket
 };
