@@ -100,7 +100,7 @@ async function handleInteractionCreate(interaction) {
         ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete"].includes(interaction.customId);
       const publicFeedbackAction = interaction.customId?.startsWith("feedback:rate:");
       if (!publicTicketAction && !publicFeedbackAction && !hasMenuAccess(interaction.member)) {
-        return interaction.reply({ content: `${interaction.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce.`, flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: `${interaction.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você.`, flags: MessageFlags.Ephemeral });
       }
     }
 
@@ -111,14 +111,14 @@ async function handleInteractionCreate(interaction) {
     if (interaction.isModalSubmit()) return await handleModal(interaction);
   } catch (error) {
     if (isIgnorableInteractionError(error)) return null;
-    console.error("Erro ao processar interacao:", error);
+    console.error("Erro ao processar interação:", error);
     recordError("interaction", error, {
       guildId: interaction.guild?.id,
       userId: interaction.user?.id,
       customId: interaction.customId || null
     });
     const detail = error?.message ? `\nDetalhe: \`${String(error.message).slice(0, 180)}\`` : "";
-    const payload = { content: `Nao consegui concluir essa acao. Verifique as permissoes e os dados enviados.${detail}`, flags: MessageFlags.Ephemeral };
+    const payload = { content: `Não consegui concluir essa ação. Verifique as permissões e os dados enviados.${detail}`, flags: MessageFlags.Ephemeral };
     if (interaction.deferred || interaction.replied) return interaction.followUp(payload).catch(() => null);
     return interaction.reply(payload).catch(() => null);
   }
@@ -145,7 +145,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("botcall:setChannel")
-        .setPlaceholder("Escolha a call 24/7")
+        .setPlaceholder("Escolhá a call 24/7")
         .setChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)
     );
     return interaction.update({ embeds: callPanel(interaction.guild, config).embeds, components: [row] });
@@ -153,11 +153,11 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "botcall:connect") {
     const result = await connectCall24h(interaction.guild);
-    if (!result.ok) return interaction.reply({ content: result.reason || "Nao consegui conectar nessa call.", flags: MessageFlags.Ephemeral });
+    if (!result.ok) return interaction.reply({ content: result.reason || "Não consegui conectar nessa call.", flags: MessageFlags.Ephemeral });
     const updated = markCall24hConnected(interaction.guild.id);
     await sendLog(interaction.guild, "basic", userLogEmbed("Bot conectado em call", interaction.member || interaction.user, [
       `Canal: ${result.channel}`,
-      `Horario: <t:${Math.floor(Date.now() / 1000)}:T>`
+      `Horário: <t:${Math.floor(Date.now() / 1000)}:T>`
     ], updated.menuColor));
     return interaction.update(callPanel(interaction.guild, updated));
   }
@@ -166,8 +166,8 @@ async function handleButton(interaction) {
     disconnectCall24h(interaction.guild.id);
     const updated = markCall24hDisconnected(interaction.guild.id);
     await sendLog(interaction.guild, "basic", userLogEmbed("Bot desconectado da call", interaction.member || interaction.user, [
-      "Acao: **desconectou o bot da call 24/7**",
-      `Horario: <t:${Math.floor(Date.now() / 1000)}:T>`
+      "Ação: **desconectou o bot da call 24/7**",
+      `Horário: <t:${Math.floor(Date.now() / 1000)}:T>`
     ], updated.menuColor));
     return interaction.update(callPanel(interaction.guild, updated));
   }
@@ -181,7 +181,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId(`log:channel:${key}`)
-        .setPlaceholder("Escolha o canal de log")
+        .setPlaceholder("Escolhá o canal de log")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -191,7 +191,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("log:channel:all")
-        .setPlaceholder("Escolha o canal para todos os logs")
+        .setPlaceholder("Escolhá o canal para todos os logs")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -206,7 +206,7 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "server:back") return interaction.update(serverMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "server:placeholder") {
-    return interaction.reply({ content: "Essa parte visual ja esta criada. A configuracao avancada entra na proxima etapa.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Essa parte visual já está criada. A configuração avançada entra na próxima etapa.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "server:cleanupToggle") {
@@ -216,7 +216,7 @@ async function handleButton(interaction) {
     await interaction.update(serverSectionMenu(updated, "messagecleanup"));
     return sendLog(interaction.guild, "basic", userLogEmbed("Limpeza de mensagens atualizada", interaction.member || interaction.user, [
       `Status: **${updated.messageCleanup.enabled ? "ativada" : "desativada"}**`,
-      `Horario: **${updated.messageCleanup.time || "03:00"}**`
+      `Horário: **${updated.messageCleanup.time || "03:00"}**`
     ], updated.menuColor));
   }
 
@@ -224,7 +224,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("server:cleanupTargetSelect")
-        .setPlaceholder("Escolha canais e categorias")
+        .setPlaceholder("Escolhá canais e categorias")
         .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildCategory)
         .setMinValues(1)
         .setMaxValues(25)
@@ -233,8 +233,8 @@ async function handleButton(interaction) {
   }
 
   if (interaction.customId === "server:cleanupTime") {
-    return interaction.showModal(modal("modal:cleanupTime", "Horario da limpeza", [
-      { id: "time", label: "Horario diario HH:MM", required: true, value: config.messageCleanup?.time || "03:00", placeholder: "03:00" }
+    return interaction.showModal(modal("modal:cleanupTime", "Horário da limpeza", [
+      { id: "time", label: "Horário diário HH:MM", required: true, value: config.messageCleanup?.time || "03:00", placeholder: "03:00" }
     ]));
   }
 
@@ -242,7 +242,7 @@ async function handleButton(interaction) {
     const warning = config.messageCleanup?.warningEmbed || {};
     return interaction.showModal(modal("modal:cleanupEmbed", "Embed de aviso", [
       { id: "title", label: "Titulo", required: true, value: warning.title || "Limpeza de mensagens" },
-      { id: "description", label: "Mensagem", style: TextInputStyle.Paragraph, required: true, value: warning.description || "Este canal sera limpo em 10 segundos." },
+      { id: "description", label: "Mensagem", style: TextInputStyle.Paragraph, required: true, value: warning.description || "Este canal será limpo em 10 segundos." },
       { id: "color", label: "Cor HEX", required: true, value: warning.color || config.menuColor || "#2B6CFF" },
       { id: "image", label: "Imagem URL opcional", value: warning.image || "" },
       { id: "footer", label: "Rodape", value: warning.footer || "Nox Tweaks" }
@@ -262,7 +262,7 @@ async function handleButton(interaction) {
       cfg.messageCleanup.time = "03:00";
       cfg.messageCleanup.warningEmbed = {
         title: "Limpeza de mensagens",
-        description: "Este canal sera limpo em 10 segundos.",
+        description: "Este canal será limpo em 10 segundos.",
         color: "#2B6CFF",
         image: null,
         thumbnail: null,
@@ -271,60 +271,6 @@ async function handleButton(interaction) {
       cfg.messageCleanup.lastRunDate = null;
     });
     return interaction.update(serverSectionMenu(updated, "messagecleanup"));
-  }
-
-  if (interaction.customId === "server:siteTicketWebhookToggle") {
-    const updated = saveGuildConfig(interaction.guild.id, cfg => {
-      cfg.siteTicketWebhook.enabled = !cfg.siteTicketWebhook.enabled;
-    });
-    await interaction.update(serverSectionMenu(updated, "siteticketwebhook"));
-    return sendLog(interaction.guild, "basic", userLogEmbed("Webhook de tickets do site atualizada", interaction.member || interaction.user, [
-      `Status: **${updated.siteTicketWebhook.enabled ? "ativada" : "desativada"}**`,
-      `Canal: ${updated.siteTicketWebhook.channelId ? `<#${updated.siteTicketWebhook.channelId}>` : "`nao configurado`"}`
-    ], updated.menuColor));
-  }
-
-  if (interaction.customId === "server:siteTicketWebhookChannel") {
-    const row = new ActionRowBuilder().addComponents(
-      new ChannelSelectMenuBuilder()
-        .setCustomId("server:siteTicketWebhookChannelSelect")
-        .setPlaceholder("Escolha o canal para tickets do site")
-        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-    );
-    return interaction.update({ content: null, embeds: serverSectionMenu(config, "siteticketwebhook").embeds, components: [row] });
-  }
-
-  if (interaction.customId === "server:siteTicketWebhookShow") {
-    const webhook = config.siteTicketWebhook || {};
-    if (!webhook.url) {
-      return interaction.reply({ content: "Nenhuma URL configurada ainda. Clique em `Criar no Canal` ou `URL Manual`.", flags: MessageFlags.Ephemeral });
-    }
-    return interaction.reply({
-      content: [
-        "URL da webhook do Discord:",
-        `\`${webhook.url}\``,
-        "",
-        "Use essa URL no backend do site. Nao deixe essa URL publica no frontend."
-      ].join("\n"),
-      flags: MessageFlags.Ephemeral
-    });
-  }
-
-  if (interaction.customId === "server:siteTicketWebhookManual") {
-    return interaction.showModal(modal("modal:siteTicketWebhookManual", "URL da webhook Discord", [
-      { id: "url", label: "URL da webhook do Discord", required: true, value: config.siteTicketWebhook?.url || "", maxLength: 300 }
-    ]));
-  }
-
-  if (interaction.customId === "server:siteTicketWebhookReset") {
-    const updated = saveGuildConfig(interaction.guild.id, cfg => {
-      cfg.siteTicketWebhook.enabled = false;
-      cfg.siteTicketWebhook.channelId = null;
-      cfg.siteTicketWebhook.url = null;
-      cfg.siteTicketWebhook.webhookId = null;
-      cfg.siteTicketWebhook.webhookToken = null;
-    });
-    return interaction.update(serverSectionMenu(updated, "siteticketwebhook"));
   }
 
   if (interaction.customId === "server:autoroleToggle") {
@@ -341,7 +287,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId("server:autoroleSelect:member")
-        .setPlaceholder("Escolha o cargo de membro")
+        .setPlaceholder("Escolhá o cargo de membro")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -353,7 +299,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId(`server:autoroleSelect:${type}`)
-        .setPlaceholder(type === "bot" ? "Escolha o cargo de bot" : "Escolha o cargo de booster")
+        .setPlaceholder(type === "bot" ? "Escolhá o cargo de bot" : "Escolhá o cargo de booster")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -384,7 +330,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("server:welcomeChannelSelect")
-        .setPlaceholder("Escolha o canal de bem-vindo")
+        .setPlaceholder("Escolhá o canal de bem-vindo")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: serverSectionMenu(config, "welcome").embeds, components: [row] });
@@ -442,7 +388,7 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "server:welcomeImage") {
     setUploadSession(interaction.guild.id, interaction.user.id, "welcomeImage");
-    return interaction.reply({ content: "Envie a imagem de boas-vindas como anexo em ate 5 minutos.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Envie a imagem de boas-vindas como anexo em até 5 minutos.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "server:welcomeClearImage") {
@@ -453,15 +399,15 @@ async function handleButton(interaction) {
   }
 
   if (interaction.customId === "server:autoreactionAdd") {
-    return interaction.showModal(modal("modal:autoReactionAdd", "Adicionar auto reacao", [
+    return interaction.showModal(modal("modal:autoReactionAdd", "Adicionar auto reação", [
       { id: "channel", label: "ID do canal ou vazio para todos" },
-      { id: "emoji", label: "Emoji(s) separados por espaco", required: true }
+      { id: "emoji", label: "Emoji(s) separados por espaço", required: true }
     ]));
   }
 
   if (interaction.customId === "server:autoreactionList") {
     const items = config.autoReactions?.items || [];
-    return interaction.reply({ content: items.length ? items.map((item, i) => `${i + 1}. Canal: ${item.channelId ? `<#${item.channelId}>` : "todos"} | Emojis: ${item.emojis.join(" ")}`).join("\n") : "Nenhuma auto reacao configurada.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: items.length ? items.map((item, i) => `${i + 1}. Canal: ${item.channelId ? `<#${item.channelId}>` : "todos"} | Emojis: ${item.emojis.join(" ")}`).join("\n") : "Nenhuma auto reação configurada.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "server:autoreactionRemove") {
@@ -473,20 +419,20 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "server:userreactionChannels") {
     return interaction.showModal(modal("modal:userReactionChannels", "Canais permitidos", [
-      { id: "channels", label: "IDs dos canais separados por virgula", style: TextInputStyle.Paragraph, value: (config.userReactions?.channels || []).join(",") }
+      { id: "channels", label: "IDs dos canais separados por vírgula", style: TextInputStyle.Paragraph, value: (config.userReactions?.channels || []).join(",") }
     ]));
   }
 
   if (interaction.customId === "server:userreactionUsers") {
-    return interaction.showModal(modal("modal:userReactionUsers", "Reacoes por usuario", [
-      { id: "user", label: "ID do usuario", required: true },
-      { id: "emojis", label: "Emoji(s) separados por espaco", required: true }
+    return interaction.showModal(modal("modal:userReactionUsers", "Reações por usuário", [
+      { id: "user", label: "ID do usuário", required: true },
+      { id: "emojis", label: "Emoji(s) separados por espaço", required: true }
     ]));
   }
 
   if (interaction.customId === "server:userreactionList") {
     const users = Object.entries(config.userReactions?.users || {});
-    return interaction.reply({ content: users.length ? users.map(([id, emojis]) => `<@${id}>: ${emojis.join(" ")}`).join("\n") : "Nenhuma reacao por usuario configurada.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: users.length ? users.map(([id, emojis]) => `<@${id}>: ${emojis.join(" ")}`).join("\n") : "Nenhuma reação por usuário configurada.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "server:automessageAdd") {
@@ -545,12 +491,12 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "custom:iconFile") {
     setUploadSession(interaction.guild.id, interaction.user.id, "avatar");
-    return interaction.reply({ content: "Envie uma imagem anexada neste canal em ate 5 minutos para virar o icon do bot.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o icon do bot.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "custom:bannerFile") {
     setUploadSession(interaction.guild.id, interaction.user.id, "banner");
-    return interaction.reply({ content: "Envie uma imagem anexada neste canal em ate 5 minutos para virar o banner do bot.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o banner do bot.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "security:back") {
@@ -562,8 +508,8 @@ async function handleButton(interaction) {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.security[key] = state === "on";
     });
-    await sendLog(interaction.guild, "security", userLogEmbed("Seguranca atualizada", interaction.member || interaction.user, [
-      `Protecao: \`${key}\``,
+    await sendLog(interaction.guild, "security", userLogEmbed("Segurança atualizada", interaction.member || interaction.user, [
+      `Proteção: \`${key}\``,
       `Status: **${state === "on" ? "on" : "off"}**`
     ], updated.menuColor));
     return interaction.update(securityOptionMenu(updated, key));
@@ -571,20 +517,20 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "security:settings") {
     return interaction.showModal(modal("modal:securitySettings", "Punições e limites", [
-      { id: "action", label: "Acao: delete, timeout, kick, ban, log", value: config.security.action || "timeout", required: true },
+      { id: "action", label: "Ação: delete, timeout, kick, ban, log", value: config.security.action || "timeout", required: true },
       { id: "spam", label: "Spam: limite,janelaSeg. Ex: 6,6", value: `${config.security.spamLimit || 6},${config.security.spamWindowSeconds || 6}`, required: true },
       { id: "timeout", label: "Timeout em segundos", value: String(config.security.timeoutSeconds || 60), required: true },
-      { id: "observe", label: "Modo observar: sim ou nao", value: config.security.observeOnly ? "sim" : "nao", required: true }
+      { id: "observe", label: "Modo observar: sim ou não", value: config.security.observeOnly ? "sim" : "nao", required: true }
     ]));
   }
 
   if (interaction.customId.startsWith("embededit:")) {
     const [, action, ownerId] = interaction.customId.split(":");
     if (interaction.user.id !== ownerId && !hasMenuAccess(interaction.member)) {
-      return interaction.reply({ content: "Apenas quem abriu o editor ou alguem com acesso ao menu pode usar isso.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Apenas quem abriu o editor ou alguém com acesso ao menu pode usar isso.", flags: MessageFlags.Ephemeral });
     }
     const session = getEmbedSession(interaction.guild.id, ownerId);
-    if (!session) return interaction.reply({ content: "Sessao de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
+    if (!session) return interaction.reply({ content: "Sessão de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
 
     if (action === "edit") {
       return interaction.showModal(modal(`modal:embedEdit:${ownerId}`, "Editar embed", [
@@ -597,11 +543,11 @@ async function handleButton(interaction) {
     }
 
     const channel = interaction.guild.channels.cache.get(session.channelId);
-    if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed nao encontrado.", flags: MessageFlags.Ephemeral });
+    if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed não encontrado.", flags: MessageFlags.Ephemeral });
 
     if (action === "update") {
       const message = await channel.messages.fetch(session.messageId).catch(() => null);
-      if (!message) return interaction.reply({ content: "Mensagem original nao encontrada.", flags: MessageFlags.Ephemeral });
+      if (!message) return interaction.reply({ content: "Mensagem original não encontrada.", flags: MessageFlags.Ephemeral });
       await message.edit({ embeds: [buildSessionEmbed(session)] }).catch(() => null);
       return interaction.update(embedBuilderPanel(session, ownerId));
     }
@@ -615,11 +561,11 @@ async function handleButton(interaction) {
   if (interaction.customId.startsWith("embedbuilder:")) {
     const [, action, ownerId] = interaction.customId.split(":");
     if (interaction.user.id !== ownerId && !hasMenuAccess(interaction.member)) {
-      return interaction.reply({ content: "Apenas quem abriu o editor ou alguem com acesso ao menu pode usar isso.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Apenas quem abriu o editor ou alguém com acesso ao menu pode usar isso.", flags: MessageFlags.Ephemeral });
     }
 
     const session = getEmbedSession(interaction.guild.id, ownerId);
-    if (!session) return interaction.reply({ content: "Sessao de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
+    if (!session) return interaction.reply({ content: "Sessão de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
 
     if (action === "preview") {
       const panel = embedBuilderPanel(session, ownerId);
@@ -631,12 +577,12 @@ async function handleButton(interaction) {
     }
 
     const channel = interaction.guild.channels.cache.get(session.channelId);
-    if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed nao encontrado.", flags: MessageFlags.Ephemeral });
+    if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed não encontrado.", flags: MessageFlags.Ephemeral });
 
     if (action === "send") {
       if (session.messageId) {
         const targetMessage = await channel.messages.fetch(session.messageId).catch(() => null);
-        if (!targetMessage) return interaction.reply({ content: "Mensagem original nao encontrada.", flags: MessageFlags.Ephemeral });
+        if (!targetMessage) return interaction.reply({ content: "Mensagem original não encontrada.", flags: MessageFlags.Ephemeral });
         await targetMessage.edit({ embeds: [buildSessionEmbed(session)], components: buildSessionComponents(session) });
         return interaction.update(embedBuilderPanel(session, ownerId));
       }
@@ -649,7 +595,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("ticket:createChannel")
-        .setPlaceholder("Escolha o canal do painel")
+        .setPlaceholder("Escolhá o canal do painel")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: ticketMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -681,7 +627,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("ticket:setCategorySelect")
-        .setPlaceholder("Escolha a categoria")
+        .setPlaceholder("Escolhá a categoria")
         .setChannelTypes(ChannelType.GuildCategory)
     );
     return interaction.update({ content: null, embeds: ticketManageMenu(config, config.ticket.selectedPanelId).embeds, components: [row] });
@@ -691,7 +637,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId("ticket:setRolesSelect")
-        .setPlaceholder("Escolha os cargos responsaveis")
+        .setPlaceholder("Escolhá os cargos responsáveis")
         .setMinValues(1)
         .setMaxValues(5)
     );
@@ -702,7 +648,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("ticket:setLogsSelect")
-        .setPlaceholder("Escolha o canal de logs")
+        .setPlaceholder("Escolhá o canal de logs")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: ticketManageMenu(config, config.ticket.selectedPanelId).embeds, components: [row] });
@@ -780,10 +726,10 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "ticket:selectAdd") {
     return promptTicketInput(interaction, "ticket:selectOption", [
-      "Envie os dados da opcao no chat para salvar.",
-      "Linha 1: titulo",
-      "Linha 2: descricao",
-      "Linha 3: emoji ou ID"
+      "Envie os dados da opção no chat para salvar.",
+      "Linhá 1: título",
+      "Linhá 2: descrição",
+      "Linhá 3: emoji ou ID"
     ].join("\n"), { mode: "add", returnTo: "selectOption" });
   }
 
@@ -802,12 +748,12 @@ async function handleButton(interaction) {
   if (interaction.customId === "ticket:selectEdit") {
     const panel = config.ticketPanels?.[config.ticket.selectedPanelId];
     const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
-    if (!option) return interaction.reply({ content: "Selecione uma opcao primeiro.", flags: MessageFlags.Ephemeral });
+    if (!option) return interaction.reply({ content: "Selecione uma opção primeiro.", flags: MessageFlags.Ephemeral });
     return promptTicketInput(interaction, "ticket:selectOption", [
-      "Envie os dados da opcao no chat para salvar.",
-      "Linha 1: titulo",
-      "Linha 2: descricao",
-      "Linha 3: emoji ou ID"
+      "Envie os dados da opção no chat para salvar.",
+      "Linhá 1: título",
+      "Linhá 2: descrição",
+      "Linhá 3: emoji ou ID"
     ].join("\n"), { mode: "edit", returnTo: "selectOption" });
   }
 
@@ -815,7 +761,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId("ticket:selectRolesSelect")
-        .setPlaceholder("Escolha cargos responsaveis desta opcao")
+        .setPlaceholder("Escolhá cargos responsáveis desta opção")
         .setMinValues(0)
         .setMaxValues(5)
     );
@@ -825,20 +771,20 @@ async function handleButton(interaction) {
   if (interaction.customId === "ticket:selectEmbed") {
     const panel = config.ticketPanels?.[config.ticket.selectedPanelId];
     const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
-    if (!option) return interaction.reply({ content: "Selecione uma opcao primeiro.", flags: MessageFlags.Ephemeral });
+    if (!option) return interaction.reply({ content: "Selecione uma opção primeiro.", flags: MessageFlags.Ephemeral });
     return promptTicketInput(interaction, "ticket:selectEmbed", [
-      "Envie a embed interna desta opcao no chat.",
-      "Linha 1: titulo",
-      "Linha 2: cor HEX",
-      "Linha 3 em diante: descricao"
+      "Envie a embed interna desta opção no chat.",
+      "Linhá 1: título",
+      "Linhá 2: cor HEX",
+      "Linhá 3 em diante: descrição"
     ].join("\n"), { returnTo: "selectOption" });
   }
 
   if (interaction.customId === "ticket:selectAdvanced") {
     const panel = config.ticketPanels?.[config.ticket.selectedPanelId];
     const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
-    if (!option) return interaction.reply({ content: "Selecione uma opcao primeiro.", flags: MessageFlags.Ephemeral });
-    return interaction.showModal(modal("modal:ticketSelectAdvanced", "Config avancada da opcao", [
+    if (!option) return interaction.reply({ content: "Selecione uma opção primeiro.", flags: MessageFlags.Ephemeral });
+    return interaction.showModal(modal("modal:ticketSelectAdvanced", "Config avançada da opção", [
       { id: "category", label: "ID categoria opcional", value: option.categoryId || "" },
       { id: "prefix", label: "Prefixo do canal", value: option.channelPrefix || "ticket" },
       { id: "staff", label: "IDs cargos staff separados por virgula", style: TextInputStyle.Paragraph, value: (option.roleIds || []).join(",") }
@@ -856,15 +802,15 @@ async function handleButton(interaction) {
   }
 
   if (interaction.customId === "ticket:buttonDescription") {
-    return promptTicketInput(interaction, "ticket:buttonField", "Envie a descricao do botao no chat para salvar.", { field: "description", returnTo: "button" });
+    return promptTicketInput(interaction, "ticket:buttonField", "Envie a descrição do botão no chat para salvar.", { field: "description", returnTo: "button" });
   }
 
   if (interaction.customId === "ticket:buttonEmoji") {
-    return promptTicketInput(interaction, "ticket:buttonField", "Envie o emoji ou ID no chat para salvar no botao.", { field: "emoji", returnTo: "button" });
+    return promptTicketInput(interaction, "ticket:buttonField", "Envie o emoji ou ID no chat para salvar no botão.", { field: "emoji", returnTo: "button" });
   }
 
   if (interaction.customId === "ticket:buttonColor") {
-    return promptTicketInput(interaction, "ticket:buttonField", "Envie a cor do botao no chat: Primary, Secondary, Success ou Danger.", { field: "color", returnTo: "button" });
+    return promptTicketInput(interaction, "ticket:buttonField", "Envie a cor do botão no chat: Primary, Secondary, Success ou Danger.", { field: "color", returnTo: "button" });
   }
 
   if (interaction.customId === "ticket:buttonSave") {
@@ -891,18 +837,18 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "ticket:schedule") {
     const panel = getTicketPanel(config, config.ticket.selectedPanelId);
-    return interaction.showModal(modal("modal:ticketSchedule", "Horarios do ticket", [
-      { id: "schedule", label: "Horario ou N/A", value: panel.schedule || "N/A" }
+    return interaction.showModal(modal("modal:ticketSchedule", "Horários do ticket", [
+      { id: "schedule", label: "Horário ou N/A", value: panel.schedule || "N/A" }
     ]));
   }
 
   if (interaction.customId === "ticket:automaticMessage") {
     const panel = getTicketPanel(config, config.ticket.selectedPanelId);
     const automaticMessage = panel.automaticMessage || defaultTicketAutomaticMessage();
-    return interaction.showModal(modal("modal:ticketAutomaticMessage", "Mensagem Automatica", [
-      { id: "enabled", label: "Ativar? sim ou nao", value: automaticMessage.enabled === false ? "nao" : "sim", maxLength: 10 },
-      { id: "title", label: "Titulo da embed", value: automaticMessage.title || "", maxLength: 256 },
-      { id: "message", label: "Mensagem automatica", style: TextInputStyle.Paragraph, required: false, value: automaticMessage.description || "", maxLength: 3000 },
+    return interaction.showModal(modal("modal:ticketAutomaticMessage", "Mensagem Automática", [
+      { id: "enabled", label: "Ativar? sim ou não", value: automaticMessage.enabled === false ? "nao" : "sim", maxLength: 10 },
+      { id: "title", label: "Título da embed", value: automaticMessage.title || "", maxLength: 256 },
+      { id: "message", label: "Mensagem automática", style: TextInputStyle.Paragraph, required: false, value: automaticMessage.description || "", maxLength: 3000 },
       { id: "color", label: "Cor HEX", value: automaticMessage.color || panel.color || config.menuColor, maxLength: 20 }
     ]));
   }
@@ -960,17 +906,17 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new UserSelectMenuBuilder()
         .setCustomId("ticket:addMemberSelect")
-        .setPlaceholder("Escolha o membro para adicionar")
+        .setPlaceholder("Escolhá o membro para adicionar")
         .setMinValues(1)
         .setMaxValues(1)
     );
-    return interaction.reply({ content: "Selecione o membro que sera adicionado ao ticket.", components: [row], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Selecione o membro que será adicionado ao ticket.", components: [row], flags: MessageFlags.Ephemeral });
   }
   if (interaction.customId === "ticket:transfer") {
     const row = new ActionRowBuilder().addComponents(
       new UserSelectMenuBuilder()
         .setCustomId("ticket:transferSelect")
-        .setPlaceholder("Escolha o administrador responsavel")
+        .setPlaceholder("Escolhá o administrador responsável")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -978,15 +924,15 @@ async function handleButton(interaction) {
   }
   if (interaction.customId === "ticket:close") {
     const ticket = config.tickets?.[interaction.channel.id];
-    if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+    if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
     if (!isTicketStaff(interaction.member, config, ticket.panelId)) {
       return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode fechar com relatorio.", flags: MessageFlags.Ephemeral });
     }
     return interaction.showModal(modal("modal:ticketClose", "Fechar ticket", [
       { id: "reason", label: "Motivo do fechamento", style: TextInputStyle.Paragraph, required: false, value: "Resolvido", maxLength: 600 },
-      { id: "diagnosis", label: "Diagnostico tecnico", style: TextInputStyle.Paragraph, required: false, maxLength: 1000 },
+      { id: "diagnosis", label: "Diagnóstico tecnico", style: TextInputStyle.Paragraph, required: false, maxLength: 1000 },
       { id: "solution", label: "Solucao aplicada", style: TextInputStyle.Paragraph, required: false, maxLength: 1000 },
-      { id: "result", label: "Resultado e validacao", style: TextInputStyle.Paragraph, required: false, maxLength: 800 },
+      { id: "result", label: "Resultado e validação", style: TextInputStyle.Paragraph, required: false, maxLength: 800 },
       { id: "notes", label: "Notas internas", style: TextInputStyle.Paragraph, required: false, maxLength: 800 }
     ]));
   }
@@ -1020,7 +966,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("feedback:channel")
-        .setPlaceholder("Escolha o canal de feedback")
+        .setPlaceholder("Escolhá o canal de feedback")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: feedbackMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1049,7 +995,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("reports:channel")
-        .setPlaceholder("Escolha o canal de relatorios")
+        .setPlaceholder("Escolhá o canal de relatórios")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: reportsMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1059,7 +1005,7 @@ async function handleButton(interaction) {
 async function handleDevButton(interaction) {
   const [, action, guildId] = interaction.customId.split(":");
   const guild = interaction.client.guilds.cache.get(guildId);
-  if (!guild) return interaction.reply({ content: "Servidor nao encontrado no cache do bot." });
+  if (!guild) return interaction.reply({ content: "Servidor não encontrado no cache do bot." });
   if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
   const config = getGuildConfig(guild.id);
   if (action === "close") return interaction.message.delete().catch(() => interaction.reply({ content: "Painel fechado." }));
@@ -1078,11 +1024,11 @@ async function handleDevButton(interaction) {
   if (action === "errors") return interaction.update(devViewPayload(guild, config, "errors"));
   if (action === "config") return interaction.update(devViewPayload(guild, config, "config"));
   if (action === "editConfig") {
-    return interaction.showModal(modal(`modal:devConfig:${guild.id}`, "Configuracoes Dev", [
+    return interaction.showModal(modal(`modal:devConfig:${guild.id}`, "Configurações Dev", [
       { id: "prefix", label: "Prefixo", value: config.prefix || "!", maxLength: 5 },
       { id: "language", label: "Idioma", value: config.language || "pt-br", maxLength: 10 },
-      { id: "color", label: "Cor HEX padrao", value: config.menuColor || "#2B6CFF", maxLength: 20 },
-      { id: "reports", label: "ID canal relatorios", value: config.reports?.channelId || "", required: false, maxLength: 25 },
+      { id: "color", label: "Cor HEX padrão", value: config.menuColor || "#2B6CFF", maxLength: 20 },
+      { id: "reports", label: "ID canal relatórios", value: config.reports?.channelId || "", required: false, maxLength: 25 },
       { id: "feedback", label: "ID canal feedback", value: config.feedback?.channelId || "", required: false, maxLength: 25 }
     ]));
   }
@@ -1092,7 +1038,7 @@ async function handleDevButton(interaction) {
 async function handleDevSelect(interaction) {
   const [, , guildId] = interaction.customId.split(":");
   const guild = interaction.client.guilds.cache.get(guildId);
-  if (!guild) return interaction.reply({ content: "Servidor nao encontrado no cache do bot." });
+  if (!guild) return interaction.reply({ content: "Servidor não encontrado no cache do bot." });
   if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
   const config = getGuildConfig(guild.id);
   const action = interaction.values?.[0] || "inicio";
@@ -1112,7 +1058,7 @@ async function handleDevSelect(interaction) {
 async function handleDevConfigModal(interaction) {
   const [, , guildId] = interaction.customId.split(":");
   const guild = interaction.client.guilds.cache.get(guildId);
-  if (!guild) return interaction.reply({ content: "Servidor nao encontrado no cache do bot." });
+  if (!guild) return interaction.reply({ content: "Servidor não encontrado no cache do bot." });
   if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
 
   const prefix = interaction.fields.getTextInputValue("prefix").trim();
@@ -1154,17 +1100,17 @@ function devPanelViewComponents(guildId, current) {
       .setCustomId(`dev:navigate:${guildId}`)
       .setPlaceholder("Navegar no painel dev")
       .addOptions(
-        { label: "Inicio", value: "inicio", default: current === "inicio" },
-        { label: "Diagnostico", value: "diagnostic", default: current === "diagnostic" },
+        { label: "Início", value: "inicio", default: current === "inicio" },
+        { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
-        { label: "Permissoes", value: "permissions", default: current === "permissions" },
-        { label: "Ultimos Erros", value: "errors", default: current === "errors" },
+        { label: "Permissões", value: "permissions", default: current === "permissions" },
+        { label: "Últimos Erros", value: "errors", default: current === "errors" },
         { label: "Configuracoes", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
   );
   const actions = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Inicio").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Início").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
@@ -1181,10 +1127,10 @@ async function handleFeedbackRating(interaction) {
   const config = getGuildConfig(guildId);
   const ticket = config.tickets?.[ticketChannelId];
   if (ticket?.feedbackSubmitted) {
-    return interaction.reply({ content: "Voce ja enviou seu feedback para este atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
+    return interaction.reply({ content: "Você já enviou seu feedback para este atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
   }
   return interaction.showModal(modal(`modal:feedback:${guildId}:${ticketChannelId}:${rating}`, "Feedback do atendimento", [
-    { id: "comment", label: "Comentario sobre o atendimento", style: TextInputStyle.Paragraph, required: false, maxLength: 500 },
+    { id: "comment", label: "Comentário sobre o atendimento", style: TextInputStyle.Paragraph, required: false, maxLength: 500 },
     { id: "suggestion", label: "Sugestao de melhoria", style: TextInputStyle.Paragraph, required: false, maxLength: 500 }
   ]));
 }
@@ -1192,12 +1138,12 @@ async function handleFeedbackRating(interaction) {
 async function handleFeedbackModal(interaction) {
   const [, , guildId, ticketChannelId, rating] = interaction.customId.split(":");
   const guild = interaction.client.guilds.cache.get(guildId);
-  if (!guild) return interaction.reply({ content: "Nao encontrei o servidor desse atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  if (!guild) return interaction.reply({ content: "Não encontrei o servidor desse atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
 
   const config = getGuildConfig(guild.id);
   const ticket = config.tickets?.[ticketChannelId];
   if (ticket?.feedbackSubmitted) {
-    return interaction.reply({ content: "Voce ja enviou seu feedback para este atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
+    return interaction.reply({ content: "Você já enviou seu feedback para este atendimento.", flags: MessageFlags.Ephemeral }).catch(() => null);
   }
   if (ticket?.ownerId && ticket.ownerId !== interaction.user.id) {
     return interaction.reply({ content: "Apenas quem abriu o ticket pode responder este feedback.", flags: MessageFlags.Ephemeral }).catch(() => null);
@@ -1205,7 +1151,7 @@ async function handleFeedbackModal(interaction) {
 
   const channel = config.feedback?.channelId ? guild.channels.cache.get(config.feedback.channelId) : null;
   if (!channel?.isTextBased?.()) {
-    return interaction.reply({ content: "Feedback recebido, mas o canal de feedback ainda nao foi configurado.", flags: MessageFlags.Ephemeral }).catch(() => null);
+    return interaction.reply({ content: "Feedback recebido, mas o canal de feedback ainda não foi configurado.", flags: MessageFlags.Ephemeral }).catch(() => null);
   }
 
   const comment = interaction.fields.getTextInputValue("comment").trim();
@@ -1217,15 +1163,15 @@ async function handleFeedbackModal(interaction) {
     .setColor(normalizeColor(config.menuColor))
     .setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL({ size: 128 }) })
     .setDescription([
-      `Usuario: ${interaction.user}`,
+      `Usuário: ${interaction.user}`,
       `Nota: **${stars} (${rating}/5)**`,
       `Ticket: ${ticketChannel ? `${ticketChannel}` : `\`${ticketChannelId}\``}`,
       "",
-      "**Comentario**",
-      comment || "`Nao informado`",
+      "**Comentário**",
+      comment || "`Não informado`",
       "",
       "**Sugestao de melhoria**",
-      suggestion || "`Nao informado`"
+      suggestion || "`Não informado`"
     ].join("\n"))
     .setTimestamp();
 
@@ -1238,7 +1184,7 @@ async function handleFeedbackModal(interaction) {
     ticket.feedbackSubmittedBy = interaction.user.id;
     ticket.feedbackSubmittedAt = Date.now();
   });
-  return interaction.reply({ content: "Obrigado pelo feedback. Sua avaliacao foi enviada para a equipe.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  return interaction.reply({ content: "Obrigado pelo feedback. Sua avaliação foi enviada para a equipe.", flags: MessageFlags.Ephemeral }).catch(() => null);
 }
 
 async function handleSelect(interaction) {
@@ -1312,11 +1258,11 @@ async function handleSelect(interaction) {
     }
     if (option === "iconFile") {
       setUploadSession(interaction.guild.id, interaction.user.id, "avatar");
-      return interaction.reply({ content: "Envie uma imagem anexada neste canal em ate 5 minutos para virar o icon do bot.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o icon do bot.", flags: MessageFlags.Ephemeral });
     }
     if (option === "bannerFile") {
       setUploadSession(interaction.guild.id, interaction.user.id, "banner");
-      return interaction.reply({ content: "Envie uma imagem anexada neste canal em ate 5 minutos para virar o banner do bot.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o banner do bot.", flags: MessageFlags.Ephemeral });
     }
   }
 
@@ -1341,7 +1287,7 @@ async function handleSelect(interaction) {
       const row = new ActionRowBuilder().addComponents(
         new ChannelSelectMenuBuilder()
           .setCustomId("ticket:createChannel")
-          .setPlaceholder("Escolha o canal do painel")
+          .setPlaceholder("Escolhá o canal do painel")
           .setChannelTypes(ChannelType.GuildText)
       );
       return interaction.update({ content: null, embeds: ticketMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1358,11 +1304,11 @@ async function handleSelect(interaction) {
     if (value === "inicio") return interaction.update(mainMenu(config, interaction.user, interaction.client.user));
     if (value === "config") {
       return interaction.showModal(modal("modal:embedConfig", "Editar embed", [
-        { id: "title", label: "Titulo", value: config.embed.title },
-        { id: "description", label: "Descricao", style: TextInputStyle.Paragraph, value: config.embed.description },
+        { id: "title", label: "Título", value: config.embed.title },
+        { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, value: config.embed.description },
         { id: "color", label: "Cor HEX", value: config.embed.color },
         { id: "image", label: "URL da imagem", value: config.embed.image || "" },
-        { id: "footer", label: "Rodape", value: config.embed.footer || "" }
+        { id: "footer", label: "Rodapé", value: config.embed.footer || "" }
       ]));
     }
     if (value === "send") {
@@ -1414,11 +1360,11 @@ async function handleSelect(interaction) {
   if (interaction.customId.startsWith("embedbuilder:select:")) {
     const ownerId = interaction.customId.split(":")[2];
     if (interaction.user.id !== ownerId && !hasMenuAccess(interaction.member)) {
-      return interaction.reply({ content: "Apenas quem abriu o editor ou alguem com acesso ao menu pode usar isso.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Apenas quem abriu o editor ou alguém com acesso ao menu pode usar isso.", flags: MessageFlags.Ephemeral });
     }
 
     const session = getEmbedSession(interaction.guild.id, ownerId);
-    if (!session) return interaction.reply({ content: "Sessao de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
+    if (!session) return interaction.reply({ content: "Sessão de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
 
     const value = interaction.values[0];
     if (["content", "images", "extras", "buttons", "fields", "back"].includes(value)) {
@@ -1447,19 +1393,19 @@ async function handleSelect(interaction) {
 
     if (value === "send") {
       const channel = interaction.guild.channels.cache.get(session.channelId);
-      if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed nao encontrado.", flags: MessageFlags.Ephemeral });
+      if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed não encontrado.", flags: MessageFlags.Ephemeral });
       await channel.send({ embeds: [buildSessionEmbed(session)], components: buildSessionComponents(session) });
       return interaction.update(embedBuilderPanel(session, ownerId));
     }
 
     if (value === "title") {
-      return interaction.showModal(modal(`modal:embedBuilder:title:${ownerId}`, "Definir Titulo", [
-        { id: "value", label: "Titulo", required: true, value: session.title || "" }
+      return interaction.showModal(modal(`modal:embedBuilder:title:${ownerId}`, "Definir Título", [
+        { id: "value", label: "Título", required: true, value: session.title || "" }
       ]));
     }
     if (value === "description") {
-      return interaction.showModal(modal(`modal:embedBuilder:description:${ownerId}`, "Definir Descricao", [
-        { id: "value", label: "Descricao", style: TextInputStyle.Paragraph, required: true, value: session.description || "" }
+      return interaction.showModal(modal(`modal:embedBuilder:description:${ownerId}`, "Definir Descrição", [
+        { id: "value", label: "Descrição", style: TextInputStyle.Paragraph, required: true, value: session.description || "" }
       ]));
     }
     if (value === "color") {
@@ -1482,9 +1428,9 @@ async function handleSelect(interaction) {
       return interaction.reply({ content: `Envie ${value === "image" ? "a imagem principal" : "a thumbnail"} como anexo.`, flags: MessageFlags.Ephemeral });
     }
     if (value === "buttonAdd") {
-      return interaction.showModal(modal(`modal:embedBuilder:button:${ownerId}`, "Adicionar Botao", [
-        { id: "label", label: "Texto do botao", required: true },
-        { id: "url", label: "URL do botao", required: true }
+      return interaction.showModal(modal(`modal:embedBuilder:button:${ownerId}`, "Adicionar Botão", [
+        { id: "label", label: "Texto do botão", required: true },
+        { id: "url", label: "URL do botão", required: true }
       ]));
     }
     if (value === "buttonClear") {
@@ -1495,7 +1441,7 @@ async function handleSelect(interaction) {
       return interaction.showModal(modal(`modal:embedBuilder:field:${ownerId}`, "Adicionar Field", [
         { id: "name", label: "Nome", required: true },
         { id: "value", label: "Valor", style: TextInputStyle.Paragraph, required: true },
-        { id: "inline", label: "Inline? sim ou nao", value: "nao" }
+        { id: "inline", label: "Inline? sim ou não", value: "nao" }
       ]));
     }
     if (value === "fieldClear") {
@@ -1510,7 +1456,7 @@ async function handleSelect(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId(`log:channel:${value}`)
-        .setPlaceholder("Escolha o canal de log")
+        .setPlaceholder("Escolhá o canal de log")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1555,34 +1501,6 @@ async function handleSelect(interaction) {
     return interaction.update({ content: null, ...serverSectionMenu(updated, "messagecleanup") });
   }
 
-  if (interaction.customId === "server:siteTicketWebhookChannelSelect") {
-    const channel = interaction.guild.channels.cache.get(interaction.values[0]);
-    if (!channel?.isTextBased?.() || !channel.createWebhook) {
-      return interaction.reply({ content: "Esse canal nao aceita webhooks.", flags: MessageFlags.Ephemeral });
-    }
-
-    const webhook = await channel.createWebhook({
-      name: "Tickets do Site",
-      reason: `Webhook de tickets do site criada por ${interaction.user.tag}`
-    }).catch(error => ({ error }));
-
-    if (webhook?.error) {
-      return interaction.reply({
-        content: `Nao consegui criar a webhook. Verifique se tenho permissao de Gerenciar Webhooks. Detalhe: \`${webhook.error.message}\``,
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
-    const updated = saveGuildConfig(interaction.guild.id, cfg => {
-      cfg.siteTicketWebhook.channelId = channel.id;
-      cfg.siteTicketWebhook.url = webhook.url;
-      cfg.siteTicketWebhook.webhookId = webhook.id;
-      cfg.siteTicketWebhook.webhookToken = webhook.token;
-      cfg.siteTicketWebhook.enabled = true;
-    });
-    return interaction.update({ content: null, ...serverSectionMenu(updated, "siteticketwebhook") });
-  }
-
   if (interaction.customId.startsWith("server:autoroleSelect:")) {
     const type = interaction.customId.split(":")[2];
     const key = type === "bot" ? "botRoleId" : type === "booster" ? "boosterRoleId" : "roleId";
@@ -1608,7 +1526,7 @@ async function handleSelect(interaction) {
 
   if (interaction.customId === "ticket:selectOptionOpen") {
     const optionId = interaction.values[0];
-    if (optionId === "none") return interaction.reply({ content: "Nenhuma opcao criada ainda.", flags: MessageFlags.Ephemeral });
+    if (optionId === "none") return interaction.reply({ content: "Nenhuma opção criada ainda.", flags: MessageFlags.Ephemeral });
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
       if (panel) panel.selectedSelectOptionId = optionId;
@@ -1643,14 +1561,14 @@ async function handleSelect(interaction) {
     }
     if (value === "separator") {
       return interaction.showModal(modal(`modal:ticketEmbedSeparator:${kind}:new`, "Adicionar Separador", [
-        { id: "type", label: "Tipo: linha ou espaco", required: true, value: "linha" },
-        { id: "spacing", label: "Espacamento: pequeno ou grande", required: true, value: "pequeno" }
+        { id: "type", label: "Tipo: linhá ou espaço", required: true, value: "linha" },
+        { id: "spacing", label: "Espaçamento: pequeno ou grande", required: true, value: "pequeno" }
       ]));
     }
     if (value === "text") {
-      return interaction.showModal(modal(`modal:ticketEmbedText:${kind}:new`, "Adicionar Texto / Secao", [
-        { id: "title", label: "Titulo", required: true },
-        { id: "description", label: "Descricao", style: TextInputStyle.Paragraph, required: true },
+      return interaction.showModal(modal(`modal:ticketEmbedText:${kind}:new`, "Adicionar Texto / Seção", [
+        { id: "title", label: "Título", required: true },
+        { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true },
         { id: "thumbnail", label: "Thumbnail URL opcional" }
       ]));
     }
@@ -1676,7 +1594,7 @@ async function handleSelect(interaction) {
     const data = panel?.[key];
     const items = normalizeTicketEmbedItems(data?.items || []);
     const item = items.find(entry => entry.id === itemId);
-    if (!item) return interaction.reply({ content: "Item nao encontrado.", flags: MessageFlags.Ephemeral });
+    if (!item) return interaction.reply({ content: "Item não encontrado.", flags: MessageFlags.Ephemeral });
     if (item.type === "gallery") {
       return interaction.showModal(modal(`modal:ticketEmbedGallery:${kind}:${itemId}`, "Editar Galeria", [
         { id: "images", label: "Links das imagens (um por linha)", style: TextInputStyle.Paragraph, required: false, value: (item.images || []).join("\n") }
@@ -1684,13 +1602,13 @@ async function handleSelect(interaction) {
     }
     if (item.type === "separator") {
       return interaction.showModal(modal(`modal:ticketEmbedSeparator:${kind}:${itemId}`, "Editar Separador", [
-        { id: "type", label: "Tipo: linha, espaco ou remover", required: true, value: item.line ? "linha" : "espaco" },
-        { id: "spacing", label: "Espacamento: pequeno ou grande", required: true, value: item.size || "pequeno" }
+        { id: "type", label: "Tipo: linha, espaço ou remover", required: true, value: item.line ? "linha" : "espaço" },
+        { id: "spacing", label: "Espaçamento: pequeno ou grande", required: true, value: item.size || "pequeno" }
       ]));
     }
-    return interaction.showModal(modal(`modal:ticketEmbedText:${kind}:${itemId}`, "Editar Texto / Secao", [
-      { id: "title", label: "Titulo", required: true, value: item.title || "" },
-      { id: "description", label: "Descricao", style: TextInputStyle.Paragraph, required: true, value: item.description || "" },
+    return interaction.showModal(modal(`modal:ticketEmbedText:${kind}:${itemId}`, "Editar Texto / Seção", [
+      { id: "title", label: "Título", required: true, value: item.title || "" },
+      { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true, value: item.description || "" },
       { id: "thumbnail", label: "Thumbnail URL opcional", value: item.thumbnail || "" }
     ]));
   }
@@ -1707,7 +1625,7 @@ async function handleSelect(interaction) {
         staffRoleIds: [],
         logChannelId: null,
         title: "Suporte Nox Tweaks",
-        description: "Clique no botao abaixo para abrir um ticket.",
+        description: "Clique no botão abaixo para abrir um ticket.",
         color: "#2B6CFF",
         image: null,
         bannerImage: null,
@@ -1720,7 +1638,7 @@ async function handleSelect(interaction) {
         ticketLimit: "global",
         button: {
           label: "Abrir Ticket",
-          description: "Uma descricao boladona sobre o ticket.",
+          description: "Uma descrição boladona sobre o ticket.",
           emoji: null,
           color: "Success"
         },
@@ -1806,8 +1724,8 @@ async function handleSelect(interaction) {
       cfg.security[key] = !cfg.security[key];
     });
     await interaction.update(securityMenu(updated));
-    return sendLog(interaction.guild, "security", userLogEmbed("Seguranca atualizada", interaction.member || interaction.user, [
-      `Protecao: \`${key}\``,
+    return sendLog(interaction.guild, "security", userLogEmbed("Segurança atualizada", interaction.member || interaction.user, [
+      `Proteção: \`${key}\``,
       `Status: **${updated.security[key] ? "on" : "off"}**`
     ], updated.menuColor));
   }
@@ -1833,20 +1751,20 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal:ticketAddMember") {
     const memberId = parseUserId(interaction.fields.getTextInputValue("member"));
-    if (!memberId) return interaction.reply({ content: "Informe um ID ou mencao valida.", flags: MessageFlags.Ephemeral });
+    if (!memberId) return interaction.reply({ content: "Informe um ID ou menção válida.", flags: MessageFlags.Ephemeral });
     return addTicketMember(interaction, memberId);
   }
 
   if (interaction.customId === "modal:ticketTransfer") {
     const memberId = parseUserId(interaction.fields.getTextInputValue("member"));
-    if (!memberId) return interaction.reply({ content: "Informe um ID ou mencao valida.", flags: MessageFlags.Ephemeral });
+    if (!memberId) return interaction.reply({ content: "Informe um ID ou menção válida.", flags: MessageFlags.Ephemeral });
     return transferTicket(interaction, memberId);
   }
 
   if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
 
   if (!hasMenuAccess(interaction.member)) {
-    return interaction.reply({ content: `${interaction.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce.`, flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: `${interaction.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você.`, flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "modal:prefix") {
@@ -1911,7 +1829,7 @@ async function handleModal(interaction) {
     const type = interaction.customId.split(":")[2];
     const channelId = interaction.fields.getTextInputValue("channel").trim();
     const channel = interaction.guild.channels.cache.get(channelId);
-    if (!channel?.isTextBased()) return interaction.reply({ content: "Canal invalido.", flags: MessageFlags.Ephemeral });
+    if (!channel?.isTextBased()) return interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       if (type === "ticket") cfg.ticket.logChannelId = channelId;
       else cfg.logs[type] = channelId;
@@ -1924,8 +1842,8 @@ async function handleModal(interaction) {
     const enabledInput = interaction.fields.getTextInputValue("enabled");
     const botsInput = interaction.fields.getTextInputValue("bots");
     const role = interaction.guild.roles.cache.get(roleId);
-    if (!role) return interaction.reply({ content: "Cargo invalido. Use o ID de um cargo do servidor.", flags: MessageFlags.Ephemeral });
-    if (role.managed) return interaction.reply({ content: "Esse cargo e gerenciado por integracao e nao pode ser usado como autocargo.", flags: MessageFlags.Ephemeral });
+    if (!role) return interaction.reply({ content: "Cargo inválido. Use o ID de um cargo do servidor.", flags: MessageFlags.Ephemeral });
+    if (role.managed) return interaction.reply({ content: "Esse cargo e gerenciado por integração e não pode ser usado como autocargo.", flags: MessageFlags.Ephemeral });
 
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.autoRole.roleId = roleId;
@@ -1955,7 +1873,7 @@ async function handleModal(interaction) {
   if (interaction.customId === "modal:cleanupTime") {
     const time = interaction.fields.getTextInputValue("time").trim();
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-      return interaction.reply({ content: "Horario invalido. Use o formato HH:MM, exemplo: 03:00.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Horário inválido. Use o formato HH:MM, exemplo: 03:00.", flags: MessageFlags.Ephemeral });
     }
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.messageCleanup.time = time;
@@ -1967,7 +1885,7 @@ async function handleModal(interaction) {
   if (interaction.customId === "modal:cleanupEmbed") {
     const currentConfig = getGuildConfig(interaction.guild.id);
     const title = embedText(interaction, interaction.fields.getTextInputValue("title")) || "Limpeza de mensagens";
-    const description = embedText(interaction, interaction.fields.getTextInputValue("description")) || "Este canal sera limpo em 10 segundos.";
+    const description = embedText(interaction, interaction.fields.getTextInputValue("description")) || "Este canal será limpo em 10 segundos.";
     const color = normalizeColor(interaction.fields.getTextInputValue("color").trim(), currentConfig.menuColor);
     const image = interaction.fields.getTextInputValue("image").trim() || null;
     const footer = interaction.fields.getTextInputValue("footer").trim() || null;
@@ -1975,21 +1893,6 @@ async function handleModal(interaction) {
       cfg.messageCleanup.warningEmbed = { title, description, color, image, thumbnail: null, footer };
     });
     return interaction.update(serverSectionMenu(updated, "messagecleanup"));
-  }
-
-  if (interaction.customId === "modal:siteTicketWebhookManual") {
-    const url = interaction.fields.getTextInputValue("url").trim();
-    const parsed = parseDiscordWebhookUrl(url);
-    if (!parsed) {
-      return interaction.reply({ content: "URL invalida. Use uma URL de webhook do Discord.", flags: MessageFlags.Ephemeral });
-    }
-    const config = saveGuildConfig(interaction.guild.id, cfg => {
-      cfg.siteTicketWebhook.url = url;
-      cfg.siteTicketWebhook.webhookId = parsed.id;
-      cfg.siteTicketWebhook.webhookToken = parsed.token;
-      cfg.siteTicketWebhook.enabled = true;
-    });
-    return interaction.update(serverSectionMenu(config, "siteticketwebhook"));
   }
 
   if (interaction.customId === "modal:autoReactionAdd") {
@@ -2015,7 +1918,7 @@ async function handleModal(interaction) {
   if (interaction.customId === "modal:userReactionUsers") {
     const userId = interaction.fields.getTextInputValue("user").trim();
     const emojis = interaction.fields.getTextInputValue("emojis").split(/\s+/).map(item => item.trim()).filter(Boolean).slice(0, 5);
-    if (!/^\d{17,20}$/.test(userId)) return interaction.reply({ content: "ID de usuario invalido.", flags: MessageFlags.Ephemeral });
+    if (!/^\d{17,20}$/.test(userId)) return interaction.reply({ content: "ID de usuário inválido.", flags: MessageFlags.Ephemeral });
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.userReactions.users = cfg.userReactions.users || {};
       cfg.userReactions.users[userId] = emojis;
@@ -2029,7 +1932,7 @@ async function handleModal(interaction) {
     const intervalMinutes = Math.max(1, Math.min(1440, Number(interaction.fields.getTextInputValue("interval").trim()) || 60));
     const mode = interaction.fields.getTextInputValue("mode").trim().toLowerCase() === "embed" ? "embed" : "normal";
     const message = interaction.fields.getTextInputValue("message").trim();
-    if (!interaction.guild.channels.cache.get(channelId)?.isTextBased?.()) return interaction.reply({ content: "Canal invalido.", flags: MessageFlags.Ephemeral });
+    if (!interaction.guild.channels.cache.get(channelId)?.isTextBased?.()) return interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.autoMessages.items = cfg.autoMessages.items || [];
       const item = { id: `auto_${Date.now()}`, channelId, intervalMinutes, mode, message, enabled: true, lastSentAt: null };
@@ -2085,7 +1988,7 @@ async function handleModal(interaction) {
         ticketLimit: "global",
         button: {
           label: "Abrir Ticket",
-          description: "Uma descricao boladona sobre o ticket.",
+          description: "Uma descrição boladona sobre o ticket.",
           emoji: null,
           color: "Success"
         },
@@ -2121,7 +2024,7 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal:ticketRename") {
     const name = interaction.fields.getTextInputValue("name").trim().slice(0, 100);
-    if (!name) return interaction.reply({ content: "Nome invalido.", flags: MessageFlags.Ephemeral });
+    if (!name) return interaction.reply({ content: "Nome inválido.", flags: MessageFlags.Ephemeral });
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       const panelId = cfg.ticket.selectedPanelId;
       if (!panelId || !cfg.ticketPanels[panelId]) return;
@@ -2202,7 +2105,7 @@ async function handleModal(interaction) {
         channelId: interaction.channelId,
         messageId: interaction.message?.id || null
       });
-      return interaction.reply({ content: "Envie ate 10 imagens/GIFs como anexo ou cole links neste canal em ate 5 minutos.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Envie até 10 imagens/GIFs como anexo ou cole links neste canal em até 5 minutos.", flags: MessageFlags.Ephemeral });
     }
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
@@ -2401,7 +2304,7 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal:embedTemplateSave") {
     const name = interaction.fields.getTextInputValue("name").trim().toLowerCase();
-    if (!name) return interaction.reply({ content: "Nome invalido.", flags: MessageFlags.Ephemeral });
+    if (!name) return interaction.reply({ content: "Nome inválido.", flags: MessageFlags.Ephemeral });
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.embed.templates = cfg.embed.templates || {};
       cfg.embed.templates[name] = {
@@ -2422,7 +2325,7 @@ async function handleModal(interaction) {
     const name = interaction.fields.getTextInputValue("name").trim().toLowerCase();
     const config = getGuildConfig(interaction.guild.id);
     const template = config.embed.templates?.[name];
-    if (!template) return interaction.reply({ content: "Template nao encontrado.", flags: MessageFlags.Ephemeral });
+    if (!template) return interaction.reply({ content: "Template não encontrado.", flags: MessageFlags.Ephemeral });
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.embed = { ...cfg.embed, ...template };
     });
@@ -2455,7 +2358,7 @@ async function handleModal(interaction) {
       if (field === "color") current.color = normalizeColor(value, current.color);
       else current[field] = value || null;
     });
-    if (!session) return interaction.reply({ content: "Sessao de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
+    if (!session) return interaction.reply({ content: "Sessão de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
     const page = field === "button" ? "buttons" : field === "field" ? "fields" : ["thumbnail", "image"].includes(field) ? "images" : ["footer", "author"].includes(field) ? "extras" : "content";
     return interaction.update(embedBuilderPanel(session, ownerId, page));
   }
@@ -2469,7 +2372,7 @@ async function handleModal(interaction) {
       current.image = interaction.fields.getTextInputValue("image").trim() || null;
       current.footer = interaction.fields.getTextInputValue("footer").trim() || null;
     });
-    if (!session) return interaction.reply({ content: "Sessao de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
+    if (!session) return interaction.reply({ content: "Sessão de embed expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
     return interaction.update(embedBuilderPanel(session, ownerId));
   }
 }
@@ -2521,16 +2424,11 @@ function sanitizeChannelPrefix(value) {
 
 function formatCleanupTarget(guild, target) {
   const channel = guild.channels.cache.get(target.id);
-  if (!channel) return `\`${target.id}\` (nao encontrado)`;
+  if (!channel) return `\`${target.id}\` (não encontrado)`;
   if (target.type === "category" || channel.type === ChannelType.GuildCategory) {
     return `Categoria: **${channel.name}** (\`${channel.id}\`)`;
   }
   return `Canal: ${channel} (\`${channel.id}\`)`;
-}
-
-function parseDiscordWebhookUrl(url) {
-  const match = String(url || "").trim().match(/^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/(\d{17,20})\/([^/\s]+)$/i);
-  return match ? { id: match[1], token: match[2] } : null;
 }
 
 function formatTemplate(template, member) {
@@ -2548,7 +2446,7 @@ function defaultTicketAutomaticMessage() {
   return {
     enabled: true,
     title: "Assistente Virtual da Nox",
-    description: "Ola, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+    description: "Olá, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
     color: "#2B6CFF"
   };
 }

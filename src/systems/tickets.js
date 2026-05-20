@@ -38,7 +38,7 @@ async function sendTicketPanel(interaction, config) {
     components.push(new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId(`ticket:open:${panel.id}`)
-        .setPlaceholder("Selecione uma opcao...")
+        .setPlaceholder("Selecione uma opção...")
         .addOptions(panel.selectOptions.slice(0, 25).map(option => ({
           label: option.title.slice(0, 100),
           value: option.id,
@@ -61,7 +61,7 @@ async function sendTicketPanel(interaction, config) {
 
   const sent = await channel.send({ embeds: [embed], components }).catch(error => ({ error }));
   if (sent?.error) {
-    return interaction.reply({ content: `Nao consegui enviar o painel: ${sent.error.message}`, flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: `Não consegui enviar o painel: ${sent.error.message}`, flags: MessageFlags.Ephemeral });
   }
   return interaction.reply({ content: `Painel enviado em ${channel}.`, flags: MessageFlags.Ephemeral });
 }
@@ -74,7 +74,7 @@ async function openTicket(interaction) {
   const option = optionId ? (basePanel.selectOptions || []).find(item => item.id === optionId) : null;
   const panel = applyTicketOption(basePanel, option);
   const existing = findExistingTicket(config, interaction.user.id, panel);
-  if (existing) return interaction.reply({ content: `Voce ja tem um ticket aberto: <#${existing[0]}>`, flags: MessageFlags.Ephemeral });
+  if (existing) return interaction.reply({ content: `Você já tem um ticket aberto: <#${existing[0]}>`, flags: MessageFlags.Ephemeral });
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   const updated = saveGuildConfig(interaction.guild.id, cfg => { cfg.ticket.counter += 1; });
@@ -121,7 +121,7 @@ async function openTicket(interaction) {
   }
 
   if (channel?.error) {
-    return interaction.editReply({ content: `Nao consegui abrir o ticket: ${channel.error.message}` });
+    return interaction.editReply({ content: `Não consegui abrir o ticket: ${channel.error.message}` });
   }
 
   const ticketData = { ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
@@ -153,8 +153,8 @@ async function openTicket(interaction) {
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket aberto", interaction.member || interaction.user, [
     `Ticket: ${channel}`,
     `Painel: **${basePanel.name || basePanel.title || "Ticket"}**`,
-    option ? `Opcao: **${option.title}**` : null,
-    `Horario: <t:${Math.floor(Date.now() / 1000)}:T>`
+    option ? `Opção: **${option.title}**` : null,
+    `Horário: <t:${Math.floor(Date.now() / 1000)}:T>`
   ], config.menuColor));
 }
 
@@ -167,7 +167,7 @@ function getTicketPanel(config, panelId) {
 
   return {
     id: "default",
-    name: "Ticket padrao",
+    name: "Ticket padrão",
     categoryId: config.ticket.categoryId,
     panelChannelId: config.ticket.panelChannelId,
     staffRoleId: config.ticket.staffRoleId,
@@ -213,9 +213,9 @@ function buildInternalTicketEmbed(panel, config, meta = {}) {
   const data = panel.internalEmbed || {};
   const message = panel.openMessage || renderItems(data.items || [], "Descreva seu problema e aguarde a equipe.");
   const lines = [
-    `**Assumido por:** ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "`Ninguem`"}`,
+    `**Assumido por:** ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "`Ninguém`"}`,
     `**Pedido por:** ${ticket.ownerId ? `<@${ticket.ownerId}>` : "`N/A`"}`,
-    option ? `**Opcao selecionada:** \`${option.title || "Opcao"}\`` : null,
+    option ? `**Opção selecionada:** \`${option.title || "Opção"}\`` : null,
     "",
     EMBED_SEPARATOR_LINE,
     "",
@@ -247,7 +247,7 @@ function defaultTicketAutomaticMessage() {
   return {
     enabled: true,
     title: "Assistente Virtual da Nox",
-    description: "Ola, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+    description: "Olá, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
     color: "#2B6CFF"
   };
 }
@@ -300,7 +300,7 @@ function cleanEmoji(value) {
 async function claimTicket(interaction) {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.tickets[interaction.channel.id];
-  if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
   if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode assumir.", flags: MessageFlags.Ephemeral });
   const updated = saveGuildConfig(interaction.guild.id, cfg => { cfg.tickets[interaction.channel.id].claimedBy = interaction.user.id; });
   await updateTicketControlMessage(interaction, updated, updated.tickets[interaction.channel.id], interaction.message);
@@ -314,9 +314,9 @@ async function claimTicket(interaction) {
 async function closeTicket(interaction, reason = "Sem motivo informado.", reportFields = {}) {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.tickets[interaction.channel.id];
-  if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
   if (interaction.user.id !== ticket.ownerId && !isTicketStaff(interaction.member, config, ticket.panelId)) {
-    return interaction.reply({ content: "Voce nao pode fechar este ticket.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Você não pode fechar este ticket.", flags: MessageFlags.Ephemeral });
   }
   await interaction.deferReply();
 
@@ -328,7 +328,7 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
       reason,
       ticket
     })
-    : "Nao foi possivel gerar transcript.";
+    : "Não foi poss?vel gerar transcript.";
 
   saveGuildConfig(interaction.guild.id, cfg => {
     cfg.tickets[interaction.channel.id].open = false;
@@ -349,7 +349,7 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
   }
 
   const deleteDelay = feedbackInTicket ? 120_000 : 10_000;
-  await interaction.editReply(`Ticket fechado. Motivo: **${reason.slice(0, 120)}**\nEste canal sera apagado em ${feedbackInTicket ? "2 minutos" : "10 segundos"}.`);
+  await interaction.editReply(`Ticket fechado. Motivo: **${reason.slice(0, 120)}**\nEste canal será apagado em ${feedbackInTicket ? "2 minutos" : "10 segundos"}.`);
 
   const logChannel = safeChannel(interaction.guild, panel.logChannelId || config.logs.ticket || config.logs.basic);
   if (logChannel?.isTextBased()) {
@@ -370,11 +370,11 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
 async function addTicketMember(interaction, targetId) {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.tickets[interaction.channel.id];
-  if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
   if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode adicionar membros.", flags: MessageFlags.Ephemeral });
 
   const member = await interaction.guild.members.fetch(targetId).catch(() => null);
-  if (!member) return interaction.reply({ content: "Membro nao encontrado neste servidor.", flags: MessageFlags.Ephemeral });
+  if (!member) return interaction.reply({ content: "Membro não encontrado neste servidor.", flags: MessageFlags.Ephemeral });
 
   await grantTicketAccess(interaction.channel, member.id);
 
@@ -386,12 +386,12 @@ async function addTicketMember(interaction, targetId) {
 async function transferTicket(interaction, targetId) {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.tickets[interaction.channel.id];
-  if (!ticket?.open) return interaction.reply({ content: "Este canal nao e um ticket aberto.", flags: MessageFlags.Ephemeral });
+  if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
   if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode repassar.", flags: MessageFlags.Ephemeral });
 
   const member = await interaction.guild.members.fetch(targetId).catch(() => null);
-  if (!member) return interaction.reply({ content: "Administrador nao encontrado neste servidor.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(member, config, ticket.panelId)) return interaction.reply({ content: "Esse membro nao possui um cargo autorizado neste ticket.", flags: MessageFlags.Ephemeral });
+  if (!member) return interaction.reply({ content: "Administrador não encontrado neste servidor.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(member, config, ticket.panelId)) return interaction.reply({ content: "Esse membro não possui um cargo autorizado neste ticket.", flags: MessageFlags.Ephemeral });
 
   const updated = saveGuildConfig(interaction.guild.id, cfg => {
     cfg.tickets[interaction.channel.id].claimedBy = member.id;
@@ -404,8 +404,8 @@ async function transferTicket(interaction, targetId) {
   await updateTicketControlMessage(interaction, updated, updated.tickets[interaction.channel.id]);
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket repassado", interaction.member || interaction.user, [
     `Ticket: ${interaction.channel}`,
-    `Novo responsavel: ${member}`,
-    `Horario: <t:${Math.floor(Date.now() / 1000)}:T>`
+    `Novo responsável: ${member}`,
+    `Horário: <t:${Math.floor(Date.now() / 1000)}:T>`
   ], config.menuColor));
 }
 
@@ -463,7 +463,7 @@ async function requestTicketFeedback(interaction, config, ticket) {
   const fallback = new EmbedBuilder()
     .setTitle("Feedback do Atendimento")
     .setColor(normalizeColor(config.menuColor))
-    .setDescription(config.feedback?.fallbackMessage || "Opa, sou Nox Assistente.\n\nVi que sua DM esta fechada. Gostaria de fazer um feedback do atendimento por aqui?")
+    .setDescription(config.feedback?.fallbackMessage || "Opa, sou Nox Assistente.\n\nVi que sua DM está fechada. Gostaria de fazer um feedback do atendimento por aqui?")
     .setFooter({ text: "Clique em uma estrela para avaliar antes do canal ser apagado." })
     .setTimestamp();
   await interaction.channel.send({ content: `<@${ticket.ownerId}>`, embeds: [fallback], components: [row] }).catch(() => null);
@@ -507,7 +507,7 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
   const botMessages = list.filter(msg => msg.author.bot);
   const first = list[0];
   const last = list[list.length - 1];
-  const claimed = ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Nao assumido";
+  const claimed = ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Não assumido";
   const createdAt = ticket.createdAt ? `<t:${Math.floor(ticket.createdAt / 1000)}:F>` : "N/A";
   const closedAt = `<t:${Math.floor(Date.now() / 1000)}:F>`;
   const panel = getTicketPanel(config, ticket.panelId);
@@ -519,19 +519,19 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     .filter(msg => msg.author.id === ticket.ownerId)
     .map(msg => msg.cleanContent || msg.content || "")
     .filter(Boolean);
-  const customerReport = textMessages.slice(0, 6).map(text => `- ${text.slice(0, 260)}`).join("\n") || "Nao informado.";
+  const customerReport = textMessages.slice(0, 6).map(text => `- ${text.slice(0, 260)}`).join("\n") || "Não informado.";
   const evidence = detectTicketEvidence(list);
-  const diagnosis = reportFields.diagnosis || "Nao informado";
-  const solution = reportFields.solution || "Nao informado";
-  const result = reportFields.result || "Nao informado";
-  const notes = reportFields.notes || "Nao informado";
+  const diagnosis = reportFields.diagnosis || "Não informado";
+  const solution = reportFields.solution || "Não informado";
+  const result = reportFields.result || "Não informado";
+  const notes = reportFields.notes || "Não informado";
   const relevant = userMessages
     .map(msg => msg.cleanContent || msg.content || "")
     .filter(Boolean)
     .slice(-8);
   const summaryText = relevant.length
     ? relevant.map((text, index) => `${index + 1}. ${text.slice(0, 220)}`).join("\n")
-    : "Nao houve mensagens de texto suficientes para resumir.";
+    : "Não houve mensagens de texto suficientes para resumir.";
 
   const summary = [
     `Ticket: ${interaction.channel}`,
@@ -541,10 +541,10 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Criado em: ${createdAt}`,
     `Fechado em: ${closedAt}`,
     `Motivo: **${reason}**`,
-    `Mensagens: **${list.length}** (${userMessages.length} usuarios / ${botMessages.length} bot)`,
-    option ? `Categoria/Opcao: **${option.title}**` : null,
+    `Mensagens: **${list.length}** (${userMessages.length} usuários / ${botMessages.length} bot)`,
+    option ? `Categoria/Opção: **${option.title}**` : null,
     "",
-    "**Resumo automatico**",
+    "**Resumo autom?tico**",
     summaryText.slice(0, 1700)
   ].filter(line => line !== null).join("\n");
 
@@ -560,22 +560,22 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Data do atendimento: ${formatReportDate(ticket.createdAt || Date.now())}`,
     `Hora de encerramento: ${formatReportTime(Date.now())}`,
     "Canal de atendimento: [x] Discord  [ ] WhatsApp  [ ] E-mail  [ ] Outro",
-    "Tipo de atendimento: [x] Suporte tecnico  [ ] Venda  [ ] Pos-venda  [ ] Reclamacao",
+    "Tipo de atendimento: [x] Suporte técnico  [ ] Venda  [ ] Pós-venda  [ ] Reclamação",
     "",
     "2. DADOS DO CLIENTE",
     `Nome / Nick: ${ownerTag}`,
     `Discord / Contato: ${ownerMention} (${ticket.ownerId})`,
-    "E-mail: Nao informado",
+    "E-mail: Não informado",
     "Perfil do cliente: [ ] Novo  [ ] Recorrente  [ ] VIP",
-    `Produto / Plano adquirido: ${option?.title || "Nao informado"}`,
-    "Sistema Operacional: Nao informado",
-    "Processador (CPU): Nao informado",
-    "Placa de video (GPU): Nao informado",
-    "Memoria RAM: Nao informado",
+    `Produto / Plano adquirido: ${option?.title || "Não informado"}`,
+    "Sistema Operacional: Não informado",
+    "Processador (CPU): Não informado",
+    "Placa de video (GPU): Não informado",
+    "Memória RAM: Não informado",
     "",
     "3. DESCRICAO DO PROBLEMA / SOLICITACAO",
     `Categoria: ${option?.title || "Outro"}`,
-    "Jogo / Software afetado: Nao informado",
+    "Jogo / Software afetado: Não informado",
     "Frequencia: [ ] Sempre  [ ] As vezes  [ ] Raramente",
     "Gravidade: [ ] Critica  [ ] Alta  [ ] Media  [ ] Baixa",
     "Relato do cliente:",
@@ -586,22 +586,22 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     "",
     "4. DIAGNOSTICO TECNICO",
     `Causa identificada: ${diagnosis}`,
-    `Configuracoes verificadas: ${diagnosis}`,
-    "Tweaks aplicados anteriormente: Nao informado",
-    "Conflitos / incompatibilidades: Nao informado",
-    "Ferramentas usadas: Nao informado",
+    `Configurações verificadas: ${diagnosis}`,
+    "Tweaks aplicados anteriormente: Não informado",
+    "Conflitos / incompatibilidades: Não informado",
+    "Ferramentas usadas: Não informado",
     "",
     "5. SOLUCAO APLICADA",
-    `Tweaks / otimizacoes realizadas: ${solution}`,
-    `Configuracoes alteradas (reg, BIOS, driver): ${solution}`,
-    "Scripts / ferramentas utilizadas: Nao informado",
-    `Orientacoes passadas ao cliente: ${solution}`,
-    `Tempo de execucao: ${formatTicketDuration(ticket.createdAt, Date.now())}`,
+    `Tweaks / otimizações realizadas: ${solution}`,
+    `Configurações alteradas (reg, BIOS, driver): ${solution}`,
+    "Scripts / ferramentas utilizadas: Não informado",
+    `Orientações passadas ao cliente: ${solution}`,
+    `Tempo de execução: ${formatTicketDuration(ticket.createdAt, Date.now())}`,
     "",
     "6. RESULTADO E VALIDACAO",
-    "Problema resolvido? [ ] Sim  [ ] Parcialmente  [ ] Nao",
+    "Problema resolvido? [ ] Sim  [ ] Parcialmente  [ ] Não",
     `Melhoria de performance observada: ${result}`,
-    "Feedback do cliente: Nao informado",
+    "Feedback do cliente: Não informado",
     `Pontos pendentes / acompanhamento: ${result}`,
     "Status final do chamado: [x] Encerrado  [ ] Em acompanhamento  [ ] Escalonado",
     "",
@@ -611,12 +611,12 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Motivo do fechamento: ${reason}`,
     notes,
     "",
-    "Reincidencia do problema? [ ] Sim  [ ] Nao  [ ] Primeira vez",
-    "Sugestoes de melhoria: Nao informado",
-    "Encaminhamento: [x] Nenhum  [ ] Outro tecnico  [ ] Financeiro  [ ] Suporte avancado",
+    "Reincidência do problema? [ ] Sim  [ ] Não  [ ] Primeira vez",
+    "Sugestoes de melhoria: Não informado",
+    "Encaminhamento: [x] Nenhum  [ ] Outro tecnico  [ ] Financeiro  [ ] Suporte avançado",
     "",
     "Assinatura do Tecnico: _______________________",
-    "Confirmacao do Cliente: _______________________",
+    "Confirmação do Cliente: _______________________",
     "",
     "RESUMO AUTOMATICO DO CHAT",
     "=========================",
@@ -627,9 +627,9 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Criado em: ${ticket.createdAt ? new Date(ticket.createdAt).toISOString() : "N/A"}`,
     `Fechado em: ${new Date().toISOString()}`,
     `Primeira mensagem: ${first?.createdAt?.toISOString?.() || "N/A"}`,
-    `Ultima mensagem: ${last?.createdAt?.toISOString?.() || "N/A"}`,
+    `Última mensagem: ${last?.createdAt?.toISOString?.() || "N/A"}`,
     `Total mensagens: ${list.length}`,
-    `Mensagens usuarios: ${userMessages.length}`,
+    `Mensagens usuários: ${userMessages.length}`,
     `Mensagens bot: ${botMessages.length}`
   ].join("\n");
 
@@ -653,7 +653,7 @@ function detectTicketEvidence(messages) {
   ].join("  ");
   const details = attachments.length
     ? attachments.map(file => file.url).slice(0, 8).join(", ")
-    : "Nao informado";
+    : "Não informado";
   return { checks, details };
 }
 
@@ -675,7 +675,7 @@ function formatReportTime(value) {
 }
 
 function formatTicketDuration(start, end) {
-  if (!start) return "Nao informado";
+  if (!start) return "Não informado";
   const totalMinutes = Math.max(0, Math.round((end - start) / 60000));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -685,24 +685,24 @@ function formatTicketDuration(start, end) {
 
 function validateTicketPanel(guild, panel, channel) {
   const errors = [];
-  if (!channel?.isTextBased?.()) errors.push("canal do painel invalido ou inacessivel");
+  if (!channel?.isTextBased?.()) errors.push("canal do painel inválido ou inacessível");
   const permissions = channel?.permissionsFor?.(guild.members.me);
-  if (channel && !permissions?.has(PermissionsBitField.Flags.SendMessages)) errors.push(`sem permissao para enviar mensagens em ${channel}`);
-  if (channel && !permissions?.has(PermissionsBitField.Flags.EmbedLinks)) errors.push(`sem permissao de Enviar Links/Embeds em ${channel}`);
-  if (!panel.useButton && !(panel.useSelectMenu && panel.selectOptions?.length)) errors.push("ative botao ou menu de selecao");
-  if (panel.useSelectMenu && !panel.selectOptions?.length) errors.push("adicione pelo menos uma opcao ao menu de selecao");
+  if (channel && !permissions?.has(PermissionsBitField.Flags.SendMessages)) errors.push(`sem permissão para enviar mensagens em ${channel}`);
+  if (channel && !permissions?.has(PermissionsBitField.Flags.EmbedLinks)) errors.push(`sem permissão de Enviar Links/Embeds em ${channel}`);
+  if (!panel.useButton && !(panel.useSelectMenu && panel.selectOptions?.length)) errors.push("ative botão ou menu de seleção");
+  if (panel.useSelectMenu && !panel.selectOptions?.length) errors.push("adicione pelo menos uma opção ao menu de seleção");
 
   const staffRoles = panel.staffRoleIds?.length ? panel.staffRoleIds : (panel.staffRoleId ? [panel.staffRoleId] : []);
   const missingRoles = staffRoles.filter(roleId => !guild.roles.cache.has(roleId));
-  if (missingRoles.length) errors.push(`cargo staff nao encontrado: ${missingRoles.join(", ")}`);
-  if (panel.categoryId && !guild.channels.cache.get(panel.categoryId)) errors.push("categoria configurada nao existe");
+  if (missingRoles.length) errors.push(`cargo staff não encontrado: ${missingRoles.join(", ")}`);
+  if (panel.categoryId && !guild.channels.cache.get(panel.categoryId)) errors.push("categoria configurada não existe");
   for (const option of panel.selectOptions || []) {
-    if (option.categoryId && !guild.channels.cache.get(option.categoryId)) errors.push(`categoria da opcao "${option.title}" nao existe`);
+    if (option.categoryId && !guild.channels.cache.get(option.categoryId)) errors.push(`categoria da opção "${option.title}" não existe`);
     const optionMissingRoles = (option.roleIds || []).filter(roleId => !guild.roles.cache.has(roleId));
-    if (optionMissingRoles.length) errors.push(`cargo staff da opcao "${option.title}" nao encontrado: ${optionMissingRoles.join(", ")}`);
+    if (optionMissingRoles.length) errors.push(`cargo staff da opção "${option.title}" não encontrado: ${optionMissingRoles.join(", ")}`);
   }
-  if (panel.bannerImage && !isValidImageUrl(panel.bannerImage)) errors.push("banner tem URL invalida");
-  if (panel.thumbnailImage && !isValidImageUrl(panel.thumbnailImage)) errors.push("thumbnail tem URL invalida");
+  if (panel.bannerImage && !isValidImageUrl(panel.bannerImage)) errors.push("banner tem URL inválida");
+  if (panel.thumbnailImage && !isValidImageUrl(panel.thumbnailImage)) errors.push("thumbnail tem URL inválida");
   return errors;
 }
 

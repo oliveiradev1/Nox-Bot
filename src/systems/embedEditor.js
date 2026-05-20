@@ -104,7 +104,7 @@ function buildSessionComponents(session) {
 
 function embedEditorMessage(session, ownerId) {
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`embededit:edit:${ownerId}`).setLabel("Editar informacoes").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`embededit:edit:${ownerId}`).setLabel("Editar informações").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`embededit:update:${ownerId}`).setLabel("Atualizar mensagem").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`embededit:send:${ownerId}`).setLabel("Enviar embed").setStyle(ButtonStyle.Secondary)
   );
@@ -144,10 +144,10 @@ function embedBuilderPanel(session, ownerId, page = "main") {
 function selectPlaceholder(page) {
   const placeholders = {
     main: "Selecione o que deseja configurar",
-    content: "Configurar conteudo da embed",
+    content: "Configurar conteúdo da embed",
     images: "Configurar imagens da embed",
     extras: "Configurar extras da embed",
-    buttons: "Gerenciar botoes da embed"
+    buttons: "Gerenciar botões da embed"
   };
   return placeholders[page] || placeholders.main;
 }
@@ -155,8 +155,8 @@ function selectPlaceholder(page) {
 function selectOptions(page) {
   if (page === "content") {
     return [
-      { label: "Definir Titulo", value: "title" },
-      { label: "Definir Descricao", value: "description" },
+      { label: "Definir Título", value: "title" },
+      { label: "Definir Descrição", value: "description" },
       { label: "Definir Cor", value: "color" },
       { label: "Voltar", value: "back" }
     ];
@@ -178,8 +178,8 @@ function selectOptions(page) {
   }
   if (page === "buttons") {
     return [
-      { label: "Adicionar Botao", value: "buttonAdd" },
-      { label: "Remover Botoes", value: "buttonClear" },
+      { label: "Adicionar Botão", value: "buttonAdd" },
+      { label: "Remover Botões", value: "buttonClear" },
       { label: "Voltar", value: "back" }
     ];
   }
@@ -191,11 +191,11 @@ function selectOptions(page) {
     ];
   }
   return [
-    { label: "Configurar Embed", description: "Titulo, descricao, cor, etc.", value: "content" },
+    { label: "Configurar Embed", description: "Título, descrição, cor, etc.", value: "content" },
     { label: "Configurar Imagens", description: "Thumbnail e imagem principal", value: "images" },
     { label: "Configurar Extras", description: "Footer, author, etc.", value: "extras" },
     { label: "Gerenciar Fields", description: "Adicionar ou remover campos", value: "fields" },
-    { label: "Gerenciar Botoes", description: "Adicionar, editar ou remover botoes", value: "buttons" },
+    { label: "Gerenciar Botões", description: "Adicionar, editar ou remover botões", value: "buttons" },
     { label: "Limpar Embed", description: "Remove imagens, fields e extras", value: "clear" },
     { label: "Enviar Embed", description: "Finalizar e enviar a embed", value: "send" }
   ];

@@ -54,14 +54,14 @@ async function handleMessageCreate(message) {
     const attachment = message.attachments.first();
     const attachmentUrl = attachment ? getAttachmentImageUrl(attachment) : null;
     if (!attachmentUrl) {
-      return message.reply("Envie uma imagem anexada para aplicar essa personalizacao.").catch(() => null);
+      return message.reply("Envie uma imagem anexada para aplicar essa personalização.").catch(() => null);
     }
     if (uploadSession.type === "embedImage" || uploadSession.type === "embedThumbnail") {
       const field = uploadSession.type === "embedImage" ? "image" : "thumbnail";
       const session = updateEmbedSession(message.guild.id, message.author.id, current => {
         current[field] = attachmentUrl;
       });
-      if (!session) return message.reply("Sessao de embed expirada. Use o comando novamente.").catch(() => null);
+      if (!session) return message.reply("Sessão de embed expirada. Use o comando novamente.").catch(() => null);
       return message.reply({ content: "Imagem salva na embed.", ...embedBuilderPanel(session, message.author.id, uploadSession.page || "images") }).catch(() => null);
     }
     if (uploadSession.type === "avatar") {
@@ -80,7 +80,7 @@ async function handleMessageCreate(message) {
       await message.delete().catch(() => null);
       return message.reply({ content: "Imagem de boas-vindas salva.", ...serverSectionMenu(updated, "welcome") }).catch(() => null);
     }
-    return message.reply("Nao consegui aplicar esse arquivo. Verifique se o bot tem suporte a banner.").catch(() => null);
+    return message.reply("Não consegui aplicar esse arquivo. Verifique se o bot tem suporte a banner.").catch(() => null);
   }
 
   await runMessageSecurity(message, config);
@@ -91,7 +91,7 @@ async function handleMessageCreate(message) {
 
   if (cmd === "menu") {
     if (!hasMenuAccess(message.member)) {
-      return message.reply(`${message.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce com \`${config.prefix}perm add @usuario\`.`).catch(() => null);
+      return message.reply(`${message.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você com \`${config.prefix}perm add @usuário\`.`).catch(() => null);
     }
     return message.reply(mainMenu(config, message.author, message.client.user)).catch(() => null);
   }
@@ -102,7 +102,7 @@ async function handleMessageCreate(message) {
 
   if (cmd === "bot-call") {
     if (!hasMenuAccess(message.member)) {
-      return message.reply(`${message.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce com \`${config.prefix}perm add @usuario\`.`).catch(() => null);
+      return message.reply(`${message.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você com \`${config.prefix}perm add @usuário\`.`).catch(() => null);
     }
 
     return message.reply(callPanel(message.guild, config)).catch(() => null);
@@ -112,8 +112,8 @@ async function handleMessageCreate(message) {
     const embed = new EmbedBuilder()
       .setTitle("Nox Tweaks")
       .setDescription([
-        "Acesse o site oficial da Nox Tweaks pelo botao abaixo.",
-        "Produtos, suporte e novidades ficam centralizados por la."
+        "Acesse o site oficial da Nox Tweaks pelo botão abaixo.",
+        "Produtos, suporte e novidades ficam centralizados por l?."
       ].join("\n"))
       .setColor(config.menuColor)
       .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
@@ -132,17 +132,17 @@ async function handleMessageCreate(message) {
 
   if (cmd === "addemoji") {
     if (!hasMenuAccess(message.member)) {
-      return message.reply(`${message.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce com \`${config.prefix}perm add @usuario\`.`).catch(() => null);
+      return message.reply(`${message.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você com \`${config.prefix}perm add @usuário\`.`).catch(() => null);
     }
 
     if (!message.member.permissions.has(PermissionsBitField.Flags.ManageGuildExpressions)) {
-      return message.reply("Voce precisa da permissao Gerenciar Expressoes para adicionar emojis.").catch(() => null);
+      return message.reply("Você precisa da permissão Gerenciar Express?es para adicionar emojis.").catch(() => null);
     }
 
     const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
     const emojiInputs = collectEmojiInputs(message, args.slice(1)).slice(0, 10);
     if (!emojiInputs.length) {
-      return message.reply(`Use: \`${config.prefix}addemoji <emoji_ou_url...> [nome]\` ou envie ate 10 imagens anexadas.`).catch(() => null);
+      return message.reply(`Use: \`${config.prefix}addemoji <emoji_ou_url...> [nome]\` ou envie até 10 imagens anexadas.`).catch(() => null);
     }
 
     const singleCustomName = emojiInputs.length === 1 ? args[2] : null;
@@ -165,7 +165,7 @@ async function handleMessageCreate(message) {
 
   if (cmd === "embed") {
     if (!hasMenuAccess(message.member)) {
-      return message.reply(`${message.member}, voce nao tem acesso ao painel. Peca para alguem que tenha permissao liberar voce com \`${config.prefix}perm add @usuario\`.`).catch(() => null);
+      return message.reply(`${message.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você com \`${config.prefix}perm add @usuário\`.`).catch(() => null);
     }
 
     const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
@@ -189,7 +189,7 @@ async function handleMessageCreate(message) {
     const targetMessage = await findMessageById(message.guild, messageId);
     const targetEmbed = targetMessage?.embeds?.[0];
     if (!targetMessage || !targetEmbed) {
-      return message.reply("Nao encontrei uma mensagem com embed nos canais que consigo acessar.").catch(() => null);
+      return message.reply("Não encontrei uma mensagem com embed nos canais que consigo acessar.").catch(() => null);
     }
 
     const session = createEmbedSession(message.guild.id, message.author.id, targetMessage.channel.id, targetMessage.id, targetEmbed);
@@ -198,7 +198,7 @@ async function handleMessageCreate(message) {
 
   if (cmd === "perm") {
     if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator) && message.guild.ownerId !== message.author.id) {
-      return message.reply("Apenas administradores podem gerenciar permissoes do menu.").catch(() => null);
+      return message.reply("Apenas administradores podem gerenciar permissões do menu.").catch(() => null);
     }
 
     const user = message.mentions.users.first();
@@ -217,11 +217,11 @@ async function handleMessageCreate(message) {
     }
 
     if (subcommand === "list") {
-      const list = config.menuUsers.map(id => `<@${id}>`).join("\n") || "Nenhum usuario liberado.";
-      return message.reply({ embeds: [guildEmbed(message.guild, "Usuarios com acesso ao menu", list)] }).catch(() => null);
+      const list = config.menuUsers.map(id => `<@${id}>`).join("\n") || "Nenhum usuário liberado.";
+      return message.reply({ embeds: [guildEmbed(message.guild, "Usuários com acesso ao menu", list)] }).catch(() => null);
     }
 
-    return message.reply(`Use: \`${config.prefix}perm add @usuario\`, \`${config.prefix}perm remove @usuario\` ou \`${config.prefix}perm list\`.`).catch(() => null);
+    return message.reply(`Use: \`${config.prefix}perm add @usuário\`, \`${config.prefix}perm remove @usuário\` ou \`${config.prefix}perm list\`.`).catch(() => null);
   }
 }
 
@@ -232,7 +232,7 @@ async function handleDevCommand(message, config) {
     await message.author.send([
       "Comando dev negado.",
       `ID que o bot recebeu: \`${message.author.id}\``,
-      "Esse ID nao esta na lista interna de devs autorizados."
+      "Esse ID não está na lista interna de devs autorizados."
     ].join("\n")).catch(() => null);
     return;
   }
@@ -247,7 +247,7 @@ async function handleDevCommand(message, config) {
 
   const sent = await message.author.send(panel).catch(() => null);
   if (!sent) {
-    const warning = await message.channel.send(`${message.author}, nao consegui te mandar DM. Ative suas mensagens privadas e mande \`dev\` de novo.`).catch(() => null);
+    const warning = await message.channel.send(`${message.author}, não consegui te mandar DM. Ative suas mensagens privadas e mande \`dev\` de novo.`).catch(() => null);
     if (warning) setTimeout(() => warning.delete().catch(() => null), 8000);
   }
 }
@@ -280,15 +280,15 @@ function buildDevHomeEmbed(guild, config, options = {}) {
     .setThumbnail((options.botUser || client.user)?.displayAvatarURL({ size: 256 }))
     .setDescription([
       options.requester ? `Solicitado por: ${options.requester}` : null,
-      "Central do desenvolvedor verificado para revisar saude, permissao, tickets e configuracoes do bot.",
+      "Central do desenvolvedor verificado para revisar sa?de, permissão, tickets e configurações do bot.",
       "",
-      invalid.length ? `Atencao: **${invalid.length}** ponto(s) precisam de revisao.` : "Checklist basico OK."
+      invalid.length ? `Atenção: **${invalid.length}** ponto(s) precisam de revisão.` : "Checklist básico OK."
     ].filter(Boolean).join("\n"))
     .addFields(
       { name: "Bot", value: [
         `Ping WS: **${Math.round(client.ws.ping)}ms**`,
         `Uptime: **${uptime}**`,
-        `Memoria: **${memoryMb} MB**`,
+        `Memória: **${memoryMb} MB**`,
         `Servidores: **${client.guilds.cache.size}**`
       ].join("\n"), inline: true },
       { name: "Banco de dados", value: databaseLine, inline: true },
@@ -300,7 +300,7 @@ function buildDevHomeEmbed(guild, config, options = {}) {
       ].join("\n"), inline: false },
       { name: "Menu", value: [
         `Membros adicionados: **${menuUsers.length}**`,
-        menuUsers.length ? menuUsers.map(id => `<@${id}>`).slice(0, 20).join("\n") : "Nenhum usuario liberado."
+        menuUsers.length ? menuUsers.map(id => `<@${id}>`).slice(0, 20).join("\n") : "Nenhum usuário liberado."
       ].join("\n"), inline: false },
       { name: "Ambiente", value: [
         `Node: **${process.version}**`,
@@ -320,11 +320,11 @@ function devPanelComponents(guildId, current = "inicio") {
       .setCustomId(`dev:navigate:${guildId}`)
       .setPlaceholder("Navegar no painel dev")
       .addOptions(
-        { label: "Inicio", value: "inicio", default: current === "inicio" },
-        { label: "Diagnostico", value: "diagnostic", default: current === "diagnostic" },
+        { label: "Início", value: "inicio", default: current === "inicio" },
+        { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
-        { label: "Permissoes", value: "permissions", default: current === "permissions" },
-        { label: "Ultimos Erros", value: "errors", default: current === "errors" },
+        { label: "Permissões", value: "permissions", default: current === "permissions" },
+        { label: "Últimos Erros", value: "errors", default: current === "errors" },
         { label: "Configuracoes", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
@@ -350,9 +350,9 @@ function devSupportEmbed(guild, config) {
       `Tickets: **${openTickets}** abertos / **${closedTickets}** fechados`,
       `Paineis de ticket: **${Object.keys(config.ticketPanels || {}).length}**`,
       `Logs configurados: **${Object.values(config.logs || {}).filter(Boolean).length}**`,
-      `Seguranca: **${config.security?.enabled ? "ativada" : "desativada"}**`,
+      `Segurança: **${config.security?.enabled ? "ativada" : "desativada"}**`,
       `Problemas encontrados: **${invalid.length}**`,
-      invalid.length ? invalid.slice(0, 8).map(item => `- ${item}`).join("\n") : "Checklist basico OK."
+      invalid.length ? invalid.slice(0, 8).map(item => `- ${item}`).join("\n") : "Checklist básico OK."
     ].join("\n"));
 }
 
@@ -376,18 +376,18 @@ function buildDevDiagnostic(guild, config) {
   const invalid = findInvalidConfig(guild, config);
   const errors = getRecentErrors(5);
   return new EmbedBuilder()
-    .setTitle("Diagnostico Dev")
+    .setTitle("Diagnóstico Dev")
     .setColor(config.menuColor || "#2B6CFF")
     .setDescription([
       `Node: **${process.version}**`,
       `Plataforma: **${process.platform}**`,
       `PID: **${process.pid}**`,
-      `Memoria RSS: **${Math.round(process.memoryUsage().rss / 1024 / 1024)} MB**`,
+      `Memória RSS: **${Math.round(process.memoryUsage().rss / 1024 / 1024)} MB**`,
       `Banco/config: **${process.env.MONGO_URI ? "MongoDB configurado" : "JSON local"}**`,
       `DISCORD_TOKEN: **${process.env.DISCORD_TOKEN ? "definido" : "faltando"}**`,
       `Devs autorizados: **${DEV_USER_IDS.size}**`,
       "",
-      "**Configs invalidas**",
+      "**Configs inválidas**",
       invalid.length ? invalid.slice(0, 12).map(item => `- ${item}`).join("\n") : "Nenhuma encontrada.",
       "",
       "**Erros recentes**",
@@ -424,7 +424,7 @@ function buildDevPermissions(guild, config) {
     "Speak"
   ];
   return new EmbedBuilder()
-    .setTitle("Permissoes do Bot")
+    .setTitle("Permissões do Bot")
     .setColor(config.menuColor || "#2B6CFF")
     .setDescription(flags.map(name => {
       const flag = PermissionsBitField.Flags[name];
@@ -435,7 +435,7 @@ function buildDevPermissions(guild, config) {
 function buildDevErrors(config) {
   const errors = getRecentErrors(10);
   return new EmbedBuilder()
-    .setTitle("Ultimos Erros")
+    .setTitle("Últimos Erros")
     .setColor(config.menuColor || "#2B6CFF")
     .setDescription(errors.length ? errors.map(error => [
       `<t:${Math.floor(error.createdAt / 1000)}:R> **${error.source}**`,
@@ -445,7 +445,7 @@ function buildDevErrors(config) {
 
 function buildDevConfig(guild, config) {
   return new EmbedBuilder()
-    .setTitle("Configuracoes Dev")
+    .setTitle("Configurações Dev")
     .setColor(config.menuColor || "#2B6CFF")
     .setDescription([
       `Servidor: **${guild.name}** (\`${guild.id}\`)`,
@@ -453,11 +453,11 @@ function buildDevConfig(guild, config) {
       "**Bot**",
       `Prefixo: \`${config.prefix}\``,
       `Idioma: \`${config.language || "pt-br"}\``,
-      `Cor padrao: \`${config.menuColor || "#2B6CFF"}\``,
+      `Cor padrão: \`${config.menuColor || "#2B6CFF"}\``,
       "",
       "**Canais**",
-      `Relatorios: ${config.reports?.channelId ? `<#${config.reports.channelId}>` : "`nao configurado`"}`,
-      `Feedback: ${config.feedback?.channelId ? `<#${config.feedback.channelId}>` : "`nao configurado`"}`,
+      `Relatórios: ${config.reports?.channelId ? `<#${config.reports.channelId}>` : "`não configurado`"}`,
+      `Feedback: ${config.feedback?.channelId ? `<#${config.feedback.channelId}>` : "`não configurado`"}`,
       "",
       "Use **Editar Config** para alterar esses valores por ID."
     ].join("\n"));
@@ -498,7 +498,7 @@ async function handleTicketChatInput(message, session) {
   ].filter(Boolean).slice(0, 10);
   const imageUrl = imageUrls[0] || null;
   let nextMenu = null;
-  let saved = "Configuracao salva.";
+  let saved = "Configuração salva.";
 
   const config = saveGuildConfig(message.guild.id, cfg => {
     const panel = cfg.ticketPanels?.[session.panelId || cfg.ticket.selectedPanelId];
@@ -627,7 +627,7 @@ async function handleTicketChatInput(message, session) {
     const origin = await channel?.messages.fetch(session.messageId).catch(() => null);
     if (origin) await origin.edit({ content: null, ...nextMenu }).catch(() => null);
   }
-  return message.channel.send({ content: `${message.author}, ${imageUrl || text ? saved : "Nao encontrei nada para salvar."}` })
+  return message.channel.send({ content: `${message.author}, ${imageUrl || text ? saved : "Não encontrei nada para salvar."}` })
     .then(reply => setTimeout(() => reply.delete().catch(() => null), 5000))
     .catch(() => null);
 }
@@ -687,13 +687,13 @@ function callPanel(guild, config) {
     .setTitle("Nox Tweaks - Painel de call 24/7")
     .setColor(config.menuColor)
     .setDescription([
-      "**Informacoes**",
+      "**Informações**",
       `Status: **${call.connected ? "Conectado" : "Desconectado"}**`,
-      `Canal: ${channel ? `${channel}` : "`nao configurado`"}`,
+      `Canal: ${channel ? `${channel}` : "`não configurado`"}`,
       `Ultima Conexao: **${uptime}**`,
       "",
-      "**Observacoes**",
-      "Apos definir uma call e conectar o bot, ele ficara conectado 24/7."
+      "**Observações**",
+      "Após definir uma call e conectar o bot, ele ficara conectado 24/7."
     ].join("\n"))
     .setThumbnail(guild.client.user.displayAvatarURL({ size: 256 }))
     .setFooter({ text: "Nox Tweaks" })
@@ -713,9 +713,9 @@ function formatDuration(totalSeconds) {
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (days) return `ha ${days} dia${days > 1 ? "s" : ""}`;
-  if (hours) return `ha ${hours} hora${hours > 1 ? "s" : ""}`;
-  if (minutes) return `ha ${minutes} minuto${minutes > 1 ? "s" : ""}`;
+  if (days) return `há ${days} dia${days > 1 ? "s" : ""}`;
+  if (hours) return `há ${hours} hora${hours > 1 ? "s" : ""}`;
+  if (minutes) return `há ${minutes} minuto${minutes > 1 ? "s" : ""}`;
   return "agora";
 }
 
@@ -737,19 +737,19 @@ function helpEmbed(message, config) {
   const categories = [
     ["Principal", [
       [`${p}help`, "Mostra esta lista."],
-      [`${p}menu`, "Abre a central de configuracao."],
+      [`${p}menu`, "Abre a central de configuração."],
       [`${p}site`, "Mostra o link oficial da Nox Tweaks."]
     ]],
     ["Administracao", [
       [`${p}bot-call`, "Abre o painel da call 24/7."],
       [`${p}embed`, "Abre o editor de embed."],
       [`${p}embed editar <id_mensagem>`, "Edita uma embed enviada pelo bot."],
-      [`${p}addemoji <emoji_ou_url...> [nome]`, "Adiciona ate 10 emojis."]
+      [`${p}addemoji <emoji_ou_url...> [nome]`, "Adiciona até 10 emojis."]
     ]],
-    ["Permissoes", [
-      [`${p}perm add @usuario`, "Libera acesso ao menu."],
-      [`${p}perm remove @usuario`, "Remove acesso ao menu."],
-      [`${p}perm list`, "Lista usuarios liberados."]
+    ["Permissões", [
+      [`${p}perm add @usuário`, "Libera acesso ao menu."],
+      [`${p}perm remove @usuário`, "Remove acesso ao menu."],
+      [`${p}perm list`, "Lista usuários liberados."]
     ]]
   ];
   const menuResources = [
@@ -758,7 +758,7 @@ function helpEmbed(message, config) {
     "Seguranca",
     "Bem-vindo",
     "Auto cargo",
-    "Auto reacoes",
+    "Auto reações",
     "Auto mensagens",
     "Personalizacao"
   ];

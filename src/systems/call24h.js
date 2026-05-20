@@ -23,8 +23,8 @@ function canJoinVoiceChannel(guild, channel) {
 async function connectCall24h(guild, options = {}) {
   const config = getGuildConfig(guild.id);
   const channel = getConfiguredVoiceChannel(guild, config);
-  if (!channel) return { ok: false, reason: "Defina uma call valida antes de conectar." };
-  if (!canJoinVoiceChannel(guild, channel)) return { ok: false, reason: "Nao tenho permissao para conectar nessa call." };
+  if (!channel) return { ok: false, reason: "Defina uma call válida antes de conectar." };
+  if (!canJoinVoiceChannel(guild, channel)) return { ok: false, reason: "Não tenho permissão para conectar nessa call." };
 
   clearReconnect(guild.id);
   const existing = getVoiceConnection(guild.id);

@@ -28,7 +28,7 @@ function registerEvents(client) {
     if (member.user.bot && config.security.enabled && config.security.antiBotJoin) {
       await member.kick("Anti bot join Nox Tweaks").catch(() => null);
       await sendLog(member.guild, "antiBot", userLogEmbed("Anti bot join", member, [
-        "Acao: **bot expulso automaticamente**"
+        "Ação: **bot expulso automáticamente**"
       ], config.menuColor));
       return;
     }
@@ -39,9 +39,9 @@ function registerEvents(client) {
       if (role) {
         await member.roles.add(role, "Autocargo Nox Tweaks")
           .then(() => sendLog(member.guild, "roleAdd", userLogEmbed("Autocargo aplicado", member, [`Cargo: ${role}`], config.menuColor)))
-          .catch(() => sendLog(member.guild, "roleAdd", userLogEmbed("Falha no autocargo", member, [
+          .catch(() => sendLog(member.guild, "roleAdd", userLogEmbed("Falhá no autocargo", member, [
             `Cargo: ${role}`,
-            "Verifique minha permissao e hierarquia."
+            "Verifique minhá permissão e hierarquia."
           ], config.menuColor)));
       }
     }
@@ -66,7 +66,7 @@ function registerEvents(client) {
     }
 
     await sendLog(member.guild, "memberJoin", userLogEmbed("Membro entrou", member, [
-      "Acao: **entrou no servidor**",
+      "Ação: **entrou no servidor**",
       `Conta criada: <t:${Math.floor(member.user.createdTimestamp / 1000)}:F>`
     ], config.menuColor));
   });
@@ -74,7 +74,7 @@ function registerEvents(client) {
   client.on("guildMemberRemove", async (member) => {
     const config = getGuildConfig(member.guild.id);
     await sendLog(member.guild, "memberLeave", userLogEmbed("Membro saiu", member, [
-      "Acao: **saiu do servidor**",
+      "Ação: **saiu do servidor**",
       member.joinedTimestamp ? `Entrou no servidor: <t:${Math.floor(member.joinedTimestamp / 1000)}:F>` : null
     ], config.menuColor));
   });
@@ -91,7 +91,7 @@ function registerEvents(client) {
       const config = getGuildConfig(oldState.guild.id);
       return sendLog(oldState.guild, "voiceTraffic", userLogEmbed("Saiu de call", oldState.member, [
         `Canal: <#${oldState.channelId}>`,
-        `Saida: <t:${Math.floor(Date.now() / 1000)}:T>`
+        `Saída: <t:${Math.floor(Date.now() / 1000)}:T>`
       ], config.menuColor));
     }
     if (oldState.channelId !== newState.channelId) {
@@ -99,7 +99,7 @@ function registerEvents(client) {
       return sendLog(newState.guild, "voiceTraffic", userLogEmbed("Moveu de call", newState.member, [
         `Antes: <#${oldState.channelId}>`,
         `Depois: <#${newState.channelId}>`,
-        `Horario: <t:${Math.floor(Date.now() / 1000)}:T>`
+        `Horário: <t:${Math.floor(Date.now() / 1000)}:T>`
       ], config.menuColor));
     }
   });
@@ -109,7 +109,7 @@ function registerEvents(client) {
     const config = getGuildConfig(message.guild.id);
     await sendLog(message.guild, "messageDelete", userLogEmbed("Mensagem apagada", message.member || message.author, [
       `Canal: ${message.channel}`,
-      `Conteudo: ${message.cleanContent ? `\`${message.cleanContent.slice(0, 900)}\`` : "`sem conteudo`"}`
+      `Conteúdo: ${message.cleanContent ? `\`${message.cleanContent.slice(0, 900)}\`` : "`sem conteúdo`"}`
     ], config.menuColor));
   });
 
@@ -230,7 +230,7 @@ function registerEvents(client) {
     }
     if (oldMember.communicationDisabledUntil && !newMember.communicationDisabledUntil) {
       await sendLog(newMember.guild, "muteText", userLogEmbed("Silenciamento removido", newMember, [
-        "Acao: **timeout removido**"
+        "Ação: **timeout removido**"
       ], config.menuColor));
     }
     if (!oldMember.premiumSince && newMember.premiumSince && config.autoRole.enabled && config.autoRole.boosterRoleId) {
@@ -239,12 +239,12 @@ function registerEvents(client) {
     }
     if (!oldMember.premiumSince && newMember.premiumSince) {
       const boosterCount = newMember.guild.premiumSubscriptionCount || 0;
-      const tier = newMember.guild.premiumTier ? `Nivel ${newMember.guild.premiumTier}` : "Sem nivel";
+      const tier = newMember.guild.premiumTier ? `Nível ${newMember.guild.premiumTier}` : "Sem nível";
       await sendLog(newMember.guild, "booster", userLogEmbed("Novo impulso no servidor", newMember, [
-        "Acao: **impulsionou o servidor**",
+        "Ação: **impulsionou o servidor**",
         `Boost desde: <t:${Math.floor(newMember.premiumSinceTimestamp / 1000)}:F>`,
         `Total de boosts: **${boosterCount}**`,
-        `Nivel do servidor: **${tier}**`
+        `Nível do servidor: **${tier}**`
       ], "#ff73c7"));
     }
   });
@@ -254,20 +254,20 @@ function registerEvents(client) {
     if (config.security.enabled && config.security.antiBan) {
       await ban.guild.members.unban(ban.user.id, "Anti ban Nox Tweaks").catch(() => null);
       await sendLog(ban.guild, "ban", userLogEmbed("Anti ban", ban.user, [
-        "Acao: **usuario desbanido automaticamente**",
+        "Ação: **usuário desbanido automáticamente**",
         "Verifique auditoria do servidor."
       ], config.menuColor));
     } else {
-      await sendLog(ban.guild, "ban", userLogEmbed("Usuario banido", ban.user, [
-        "Acao: **banido do servidor**"
+      await sendLog(ban.guild, "ban", userLogEmbed("Usuário banido", ban.user, [
+        "Ação: **banido do servidor**"
       ], config.menuColor));
     }
   });
 
   client.on("guildBanRemove", async (ban) => {
     const config = getGuildConfig(ban.guild.id);
-    await sendLog(ban.guild, "unban", userLogEmbed("Usuario desbanido", ban.user, [
-      "Acao: **desbanido do servidor**"
+    await sendLog(ban.guild, "unban", userLogEmbed("Usuário desbanido", ban.user, [
+      "Ação: **desbanido do servidor**"
     ], config.menuColor));
   });
 }
@@ -320,7 +320,7 @@ async function runMessageCleanup(guild) {
   await sendLog(guild, "basic", userLogEmbed("Limpeza de mensagens executada", guild.client.user, [
     `Canais limpos: **${channels.length}**`,
     `Mensagens deletadas: **${deletedTotal}**`,
-    `Horario: <t:${Math.floor(Date.now() / 1000)}:F>`
+    `Horário: <t:${Math.floor(Date.now() / 1000)}:F>`
   ], config.menuColor));
 }
 
@@ -348,7 +348,7 @@ function buildCleanupWarningEmbed(config) {
   const data = config.messageCleanup?.warningEmbed || {};
   const embed = logEmbed(
     data.title || "Limpeza de mensagens",
-    data.description || "Este canal sera limpo em 10 segundos.",
+    data.description || "Este canal será limpo em 10 segundos.",
     data.color || config.menuColor
   );
   if (data.image) embed.setImage(data.image);
@@ -420,7 +420,7 @@ function startAutoMessages(client) {
         const channel = guild.channels.cache.get(item.channelId);
         if (!channel?.isTextBased()) continue;
         const payload = item.mode === "embed"
-          ? { embeds: [logEmbed("Mensagem automatica", item.message, config.menuColor)] }
+          ? { embeds: [logEmbed("Mensagem automática", item.message, config.menuColor)] }
           : { content: item.message };
         const sent = await channel.send(payload).catch(() => null);
         if (sent) {
