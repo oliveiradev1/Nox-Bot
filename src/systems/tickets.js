@@ -292,10 +292,15 @@ async function sendMercadoPagoPix(channel, interaction, config, product) {
     return;
   }
 
-  const payment = await createMercadoPagoPayment(token, interaction, product).catch(() => null);
+  const payment = await createMercadoPagoPayment(token, interaction, product).catch(error => ({ error: error?.message || "erro desconhecido" }));
+  if (payment?.error) {
+    await channel.send(`Não consegui gerar o Pix do Mercado Pago agora. Motivo: \`${String(payment.error).slice(0, 180)}\``).catch(() => null);
+    return;
+  }
   const data = payment?.point_of_interaction?.transaction_data;
   if (!payment?.id || !data?.qr_code) {
-    await channel.send("Não consegui gerar o Pix do Mercado Pago agora. A equipe pode enviar o Pix manualmente.").catch(() => null);
+    const detail = payment?.status_detail || payment?.message || "resposta sem QR Code";
+    await channel.send(`Não consegui gerar o Pix do Mercado Pago agora. Motivo: \`${String(detail).slice(0, 180)}\``).catch(() => null);
     return;
   }
 
@@ -322,6 +327,8 @@ async function sendMercadoPagoPix(channel, interaction, config, product) {
 }
 
 async function createMercadoPagoPayment(token, interaction, product) {
+  const amount = Number(product.price);
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "valor do produto invalido" };
   const response = await fetch("https://api.mercadopago.com/v1/payments", {
     method: "POST",
     headers: {
@@ -330,17 +337,26 @@ async function createMercadoPagoPayment(token, interaction, product) {
       "X-Idempotency-Key": `${interaction.guild.id}-${interaction.user.id}-${Date.now()}`
     },
     body: JSON.stringify({
-      transaction_amount: Number(product.price),
+      transaction_amount: amount,
       description: product.name,
       payment_method_id: "pix",
+      external_reference: `${interaction.guild.id}:${interaction.user.id}:${product.id}`,
       payer: {
-        email: `${interaction.user.id}@discord.local`,
+        email: `${interaction.user.id}@noxdiscord.com`,
         first_name: interaction.user.username || "Discord"
       }
     })
   });
-  if (!response.ok) return null;
-  return response.json();
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const cause = Array.isArray(body.cause) ? body.cause.find(item => item?.description || item?.code) : null;
+    return {
+      error: cause?.description || body.message || body.error || `HTTP ${response.status}`,
+      status: response.status,
+      body
+    };
+  }
+  return body;
 }
 
 function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, attempt = 0) {
@@ -459,10 +475,13 @@ function buildTicketAutomaticMessageEmbed(panel, config) {
   if (automaticMessage.enabled === false) return null;
   const description = String(automaticMessage.description || "").trim();
   if (!description) return null;
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setTitle(String(automaticMessage.title || "Assistente Virtual da Nox").slice(0, 256))
     .setDescription(description.slice(0, 4096))
     .setColor(normalizeColor(automaticMessage.color || panel.color || config.menuColor));
+  if (automaticMessage.thumbnail) embed.setThumbnail(automaticMessage.thumbnail);
+  if (automaticMessage.image) embed.setImage(automaticMessage.image);
+  return embed;
 }
 
 function defaultTicketAutomaticMessage() {

@@ -43,6 +43,7 @@ const {
   serverSectionMenu,
   serverMenu,
   ticketButtonMenu,
+  ticketAutomaticMessageMenu,
   ticketEmbedConfigMenu,
   ticketEmbedOverviewMenu,
   ticketImageMenu,
@@ -225,6 +226,24 @@ async function handleButton(interaction) {
   if (interaction.customId === "sales:pixMode") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.sales.pix.mode = cfg.sales.pix.mode === "mercadopago" ? "manual" : "mercadopago";
+    });
+    return interaction.update(salesPixMenu(updated));
+  }
+
+  if (interaction.customId === "sales:pixResetAll") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.pix = {
+        mode: "manual",
+        manualKey: null,
+        manualMessage: "Envie o comprovante apos o pagamento.",
+        mercadoPagoToken: null
+      };
+      cfg.sales.managerRoleIds = [];
+      cfg.sales.channels = {
+        approvalsChannelId: null,
+        pendingChannelId: null,
+        saleCategoryId: null
+      };
     });
     return interaction.update(salesPixMenu(updated));
   }
@@ -1029,14 +1048,35 @@ async function handleButton(interaction) {
     ]));
   }
 
-  if (interaction.customId === "ticket:automaticMessage") {
+  if (interaction.customId === "ticket:automaticMessage") return interaction.update(ticketAutomaticMessageMenu(config, config.ticket.selectedPanelId));
+
+  if (interaction.customId === "ticket:automaticToggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
+      if (!panel) return;
+      panel.automaticMessage = { ...defaultTicketAutomaticMessage(), ...(panel.automaticMessage || {}) };
+      panel.automaticMessage.enabled = panel.automaticMessage.enabled === false;
+    });
+    return interaction.update(ticketAutomaticMessageMenu(updated, updated.ticket.selectedPanelId));
+  }
+
+  if (interaction.customId === "ticket:automaticReset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
+      if (panel) panel.automaticMessage = defaultTicketAutomaticMessage();
+    });
+    return interaction.update(ticketAutomaticMessageMenu(updated, updated.ticket.selectedPanelId));
+  }
+
+  if (interaction.customId === "ticket:automaticEdit") {
     const panel = getTicketPanel(config, config.ticket.selectedPanelId);
     const automaticMessage = panel.automaticMessage || defaultTicketAutomaticMessage();
-    return interaction.showModal(modal("modal:ticketAutomaticMessage", "Mensagem Automática", [
-      { id: "enabled", label: "Ativar? sim ou não", value: automaticMessage.enabled === false ? "nao" : "sim", maxLength: 10 },
-      { id: "title", label: "Título da embed", value: automaticMessage.title || "", maxLength: 256 },
-      { id: "message", label: "Mensagem automática", style: TextInputStyle.Paragraph, required: false, value: automaticMessage.description || "", maxLength: 3000 },
-      { id: "color", label: "Cor HEX", value: automaticMessage.color || panel.color || config.menuColor, maxLength: 20 }
+    return interaction.showModal(modal("modal:ticketAutomaticMessage", "Mensagem Automatica", [
+      { id: "title", label: "Titulo da embed", value: automaticMessage.title || "", maxLength: 256 },
+      { id: "message", label: "Mensagem automatica", style: TextInputStyle.Paragraph, required: false, value: automaticMessage.description || "", maxLength: 3000 },
+      { id: "color", label: "Cor HEX", value: automaticMessage.color || panel.color || config.menuColor, maxLength: 20 },
+      { id: "thumbnail", label: "Thumbnail URL opcional", value: automaticMessage.thumbnail || "", maxLength: 400 },
+      { id: "image", label: "Imagem URL opcional", value: automaticMessage.image || "", maxLength: 400 }
     ]));
   }
 
@@ -2514,23 +2554,25 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal:ticketAutomaticMessage") {
     const currentConfig = getGuildConfig(interaction.guild.id);
-    const enabled = interaction.fields.getTextInputValue("enabled").trim().toLowerCase();
-    const disabledAutomaticMessage = /^(nao|n.o|off|false|0|desativar|desativado)$/.test(enabled);
     const title = embedText(interaction, interaction.fields.getTextInputValue("title"));
     const description = embedText(interaction, interaction.fields.getTextInputValue("message"));
     const color = normalizeColor(interaction.fields.getTextInputValue("color").trim(), currentConfig.menuColor);
+    const thumbnail = interaction.fields.getTextInputValue("thumbnail").trim();
+    const image = interaction.fields.getTextInputValue("image").trim();
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
       if (!panel) return;
+      const previous = panel.automaticMessage || defaultTicketAutomaticMessage();
       panel.automaticMessage = {
-        enabled: !["nao", "não", "off", "false", "0", "desativar", "desativado"].includes(enabled),
+        enabled: previous.enabled !== false,
         title: title || "Assistente Virtual da Nox",
         description: description || defaultTicketAutomaticMessage().description,
-        color
+        color,
+        thumbnail: thumbnail || null,
+        image: image || null
       };
-      panel.automaticMessage.enabled = !disabledAutomaticMessage;
     });
-    return interaction.update(ticketManageMenu(updated, updated.ticket.selectedPanelId));
+    return interaction.update(ticketAutomaticMessageMenu(updated, updated.ticket.selectedPanelId));
   }
 
   if (interaction.customId === "modal:ticketSelectAdd" || interaction.customId === "modal:ticketSelectEdit") {

@@ -437,7 +437,7 @@ function salesPixMenu(config) {
       `Categoria venda: ${channels.saleCategoryId ? `<#${channels.saleCategoryId}>` : "`N/A`"}`,
       "",
       "**Observações**",
-      "Para resetar campos, envie em branco no formulário correspondente."
+      "Use Resetar tudo para limpar token, Pix manual, cargos e canais desta tela."
     ].join("\n"));
 
   const row1 = new ActionRowBuilder().addComponents(
@@ -448,7 +448,8 @@ function salesPixMenu(config) {
     new ButtonBuilder().setCustomId("sales:pixManual").setLabel("Pix Manual").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("sales:pixMode").setLabel(pix.mode === "mercadopago" ? "Usar Pix Manual" : "Usar Mercado Pago").setStyle(ButtonStyle.Primary)
+    new ButtonBuilder().setCustomId("sales:pixMode").setLabel(pix.mode === "mercadopago" ? "Usar Pix Manual" : "Usar Mercado Pago").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:pixResetAll").setLabel("Resetar tudo").setStyle(ButtonStyle.Danger)
   );
   return { embeds: [embed], components: [row1, row2] };
 }
@@ -770,6 +771,50 @@ function ticketManageMenu(config, panelId) {
   );
 
   return { embeds: [embed], components: [row1, row2, row3, row4] };
+}
+
+function ticketAutomaticMessageMenu(config, panelId) {
+  const panels = config.ticketPanels || {};
+  const id = panelId && panels[panelId] ? panelId : config.ticket.selectedPanelId;
+  const panel = id && panels[id] ? panels[id] : null;
+  if (!panel) return ticketManageListMenu(config);
+
+  const automaticMessage = panel.automaticMessage || defaultTicketAutomaticMessage();
+  const enabled = automaticMessage.enabled !== false;
+  const preview = new EmbedBuilder()
+    .setTitle(String(automaticMessage.title || "Assistente Virtual da Nox").slice(0, 256))
+    .setDescription(String(automaticMessage.description || defaultTicketAutomaticMessage().description).slice(0, 4096))
+    .setColor(normalizeColor(automaticMessage.color || panel.color || config.menuColor));
+  if (automaticMessage.thumbnail) preview.setThumbnail(automaticMessage.thumbnail);
+  if (automaticMessage.image) preview.setImage(automaticMessage.image);
+
+  const status = new EmbedBuilder()
+    .setTitle("MensagemAutomatica")
+    .setColor(normalizeColor(panel.color || config.menuColor))
+    .setDescription([
+      `Status: **${enabled ? "Ativada" : "Desativada"}**`,
+      `Ticket: **${panel.name || panel.title || "Ticket"}**`,
+      "",
+      "Esta embed e enviada separadamente dentro do ticket logo depois da embed interna."
+    ].join("\n"));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ticket:openManage").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("ticket:automaticToggle").setLabel(enabled ? "Desativar" : "Ativar").setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ticket:automaticEdit").setLabel("Editar Embed").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:automaticReset").setLabel("Resetar").setStyle(ButtonStyle.Secondary)
+  );
+
+  return { embeds: [status, preview], components: [row] };
+}
+
+function defaultTicketAutomaticMessage() {
+  return {
+    enabled: true,
+    title: "Assistente Virtual da Nox",
+    description: "Ola, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+    color: "#2B6CFF"
+  };
 }
 
 function ticketEmbedOverviewMenu(config, panelId) {
@@ -1323,6 +1368,7 @@ module.exports = {
   serverMenu,
   ticketManageListMenu,
   ticketManageMenu,
+  ticketAutomaticMessageMenu,
   ticketImageMenu,
   ticketOpenListMenu,
   ticketButtonMenu,
