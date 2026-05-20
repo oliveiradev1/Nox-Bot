@@ -1,5 +1,6 @@
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -72,7 +73,8 @@ async function openTicket(interaction) {
   const basePanel = getTicketPanel(config, panelId);
   const optionId = interaction.isStringSelectMenu?.() ? interaction.values?.[0] : null;
   const option = optionId ? (basePanel.selectOptions || []).find(item => item.id === optionId) : null;
-  const panel = applyTicketOption(basePanel, option);
+  const product = findSaleProduct(config, basePanel, option);
+  const panel = applySaleTicketPlacement(applyTicketOption(basePanel, option), product);
   const existing = findExistingTicket(config, interaction.user.id, panel);
   if (existing) return interaction.reply({ content: `Você já tem um ticket aberto: <#${existing[0]}>`, flags: MessageFlags.Ephemeral });
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -90,7 +92,7 @@ async function openTicket(interaction) {
   }
 
   const panelChannel = safeChannel(interaction.guild, panel.panelChannelId) || interaction.channel;
-  const ticketChannelName = buildPrettyTicketChannelName(panel, interaction.user, number, option);
+  const ticketChannelName = buildPrettyTicketChannelName(panel, interaction.user, number, option, product);
   let channel;
 
   if (panel.useTopic && panelChannel?.threads) {
@@ -112,7 +114,7 @@ async function openTicket(interaction) {
       permissionOverwrites: overwrites,
       topic: `Ticket de ${interaction.user.tag} (${interaction.user.id})`
     }).catch(() => interaction.guild.channels.create({
-      name: buildSafeTicketChannelName(panel, interaction.user, number, option),
+      name: buildSafeTicketChannelName(panel, interaction.user, number, option, product),
       type: ChannelType.GuildText,
       parent: panel.categoryId || interaction.channel?.parentId || undefined,
       permissionOverwrites: overwrites,
@@ -124,7 +126,7 @@ async function openTicket(interaction) {
     return interaction.editReply({ content: `Não consegui abrir o ticket: ${channel.error.message}` });
   }
 
-  const ticketData = { ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
+  const ticketData = { ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, productId: product?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
   saveGuildConfig(interaction.guild.id, cfg => {
     cfg.tickets[channel.id] = ticketData;
   });
@@ -149,6 +151,7 @@ async function openTicket(interaction) {
   }
   const automaticEmbed = buildTicketAutomaticMessageEmbed(panel, config);
   if (automaticEmbed) await channel.send({ embeds: [automaticEmbed] }).catch(() => null);
+  await sendSalePaymentMessage(channel, interaction, config, basePanel, option).catch(() => null);
   await interaction.editReply(ticketOpenedReply(interaction, channel, config));
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket aberto", interaction.member || interaction.user, [
     `Ticket: ${channel}`,
@@ -156,6 +159,225 @@ async function openTicket(interaction) {
     option ? `Opção: **${option.title}**` : null,
     `Horário: <t:${Math.floor(Date.now() / 1000)}:T>`
   ], config.menuColor));
+}
+
+async function sendSalePaymentMessage(channel, interaction, config, panel, option = null) {
+  const product = findSaleProduct(config, panel, option);
+  const saleCategoryId = config.sales?.channels?.saleCategoryId;
+  const isSaleCategory = saleCategoryId && (panel.categoryId === saleCategoryId || option?.categoryId === saleCategoryId);
+  if (!product && !isSaleCategory) return;
+
+  const sales = config.sales || {};
+  const pix = sales.pix || {};
+  if (sales.autoMessage?.enabled !== false && sales.autoMessage?.message) {
+    await channel.send({ embeds: [new EmbedBuilder().setTitle("Compra iniciada").setDescription(String(sales.autoMessage.message).slice(0, 4096)).setColor(normalizeColor(config.menuColor))] }).catch(() => null);
+  }
+
+  if (!product) {
+    await channel.send({ content: "Nenhum produto foi vinculado a este canal de venda. Avise a equipe." }).catch(() => null);
+    return;
+  }
+
+  if (pix.mode === "mercadopago") {
+    await sendMercadoPagoPix(channel, interaction, config, product);
+    return;
+  }
+
+  const embed = new EmbedBuilder()
+    .setTitle("Pagamento via Pix")
+    .setColor(normalizeColor(product.embed?.color || config.menuColor))
+    .setDescription([
+      `Produto: **${product.name}**`,
+      `Valor: **${formatCurrency(product.price)}**`,
+      "",
+      `Chave Pix: ${pix.manualKey ? `\`${pix.manualKey}\`` : "`não configurada`"}`,
+      pix.manualMessage || "Envie o comprovante apos o pagamento."
+    ].join("\n"));
+  if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
+  await channel.send({ embeds: [embed] }).catch(() => null);
+}
+
+async function archiveSaleTicket(interaction, config, ticket, product, reason, transcript) {
+  const logs = product.saleLogs || {};
+  await renameSaleTicketChannel(interaction.channel, ticket, product, "closed").catch(() => null);
+  if (interaction.channel.setParent && logs.closedCategoryId) {
+    await interaction.channel.setParent(logs.closedCategoryId, { lockPermissions: false }).catch(() => null);
+  }
+
+  if (interaction.channel.permissionOverwrites?.edit) {
+    await interaction.channel.permissionOverwrites.edit(ticket.ownerId, {
+      ViewChannel: false,
+      SendMessages: false
+    }).catch(() => null);
+  }
+
+  if (interaction.channel.members?.remove) {
+    await interaction.channel.members.remove(ticket.ownerId).catch(() => null);
+  }
+
+  if (interaction.channel.setLocked) await interaction.channel.setLocked(true).catch(() => null);
+  if (interaction.channel.setArchived) await interaction.channel.setArchived(true).catch(() => null);
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ticket:reopen").setLabel("Reabrir Ticket").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("ticket:delete").setLabel("Deletar").setStyle(ButtonStyle.Danger)
+  );
+  const embed = new EmbedBuilder()
+    .setTitle("Ticket de venda arquivado")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      `Produto: **${product.name}**`,
+      `Dono: <@${ticket.ownerId}>`,
+      `Motivo: **${reason.slice(0, 300)}**`,
+      "",
+      "O cliente foi removido e apenas a equipe autorizada consegue revisar este ticket. Use o botão abaixo para reabrir."
+    ].join("\n"));
+  await interaction.channel.send({
+    embeds: [embed],
+    components: [row],
+    files: [{ attachment: Buffer.from(transcript, "utf8"), name: `${interaction.channel.name}-transcript.txt` }]
+  }).catch(() => null);
+  await interaction.editReply(`Ticket de venda fechado e movido para a categoria de arquivados. Motivo: **${reason.slice(0, 120)}**`);
+}
+
+async function reopenTicket(interaction) {
+  const config = getGuildConfig(interaction.guild.id);
+  const ticket = config.tickets[interaction.channel.id];
+  if (!ticket || ticket.open) return interaction.reply({ content: "Este ticket não está fechado.", flags: MessageFlags.Ephemeral });
+  if (!isTicketStaff(interaction.member, config, ticket.panelId)) {
+    return interaction.reply({ content: "Apenas a equipe configurada pode reabrir este ticket.", flags: MessageFlags.Ephemeral });
+  }
+
+  const panel = getTicketPanel(config, ticket.panelId);
+  const product = findSaleProduct(config, panel, null);
+  const logs = product?.saleLogs || {};
+  await interaction.deferReply();
+
+  saveGuildConfig(interaction.guild.id, cfg => {
+    if (!cfg.tickets[interaction.channel.id]) return;
+    cfg.tickets[interaction.channel.id].open = true;
+    cfg.tickets[interaction.channel.id].reopenedAt = Date.now();
+    cfg.tickets[interaction.channel.id].reopenedBy = interaction.user.id;
+  });
+
+  if (interaction.channel.setArchived) await interaction.channel.setArchived(false).catch(() => null);
+  if (interaction.channel.setLocked) await interaction.channel.setLocked(false).catch(() => null);
+  if (interaction.channel.setParent && logs.openCategoryId) {
+    await interaction.channel.setParent(logs.openCategoryId, { lockPermissions: false }).catch(() => null);
+  }
+  if (product) await renameSaleTicketChannel(interaction.channel, ticket, product, "open").catch(() => null);
+  await grantTicketAccess(interaction.channel, ticket.ownerId);
+  await interaction.editReply(`Ticket reaberto e acesso devolvido para <@${ticket.ownerId}>.`);
+  return interaction.channel.send(`Ticket reaberto por ${interaction.user}. <@${ticket.ownerId}> voltou a ter acesso.`).catch(() => null);
+}
+
+function findSaleProduct(config, panel, option = null) {
+  const products = Object.values(config.sales?.products || {});
+  return products.find(product => product.salePanelId === panel.id || product.saleOptionId === option?.id) || null;
+}
+
+function applySaleTicketPlacement(panel, product = null) {
+  const logs = product?.saleLogs || {};
+  if (!product) return panel;
+  if (logs.ticketMode === "topic") {
+    return { ...panel, useTopic: true };
+  }
+  return { ...panel, categoryId: logs.openCategoryId || panel.categoryId, useTopic: false };
+}
+
+async function sendMercadoPagoPix(channel, interaction, config, product) {
+  const token = config.sales?.pix?.mercadoPagoToken;
+  if (!token) {
+    await channel.send("Token do Mercado Pago não configurado. Avise a equipe.").catch(() => null);
+    return;
+  }
+
+  const payment = await createMercadoPagoPayment(token, interaction, product).catch(() => null);
+  const data = payment?.point_of_interaction?.transaction_data;
+  if (!payment?.id || !data?.qr_code) {
+    await channel.send("Não consegui gerar o Pix do Mercado Pago agora. A equipe pode enviar o Pix manualmente.").catch(() => null);
+    return;
+  }
+
+  const embed = new EmbedBuilder()
+    .setTitle("Pix Mercado Pago")
+    .setColor(normalizeColor(product.embed?.color || config.menuColor))
+    .setDescription([
+      `Produto: **${product.name}**`,
+      `Valor: **${formatCurrency(product.price)}**`,
+      "",
+      "Use o QR Code ou o copia e cola abaixo para pagar.",
+      `\`\`\`${String(data.qr_code).slice(0, 1800)}\`\`\``
+    ].join("\n"))
+    .setFooter({ text: `Pagamento ${payment.id}` });
+
+  const files = [];
+  if (data.qr_code_base64) {
+    const buffer = Buffer.from(data.qr_code_base64, "base64");
+    files.push(new AttachmentBuilder(buffer, { name: `pix-${payment.id}.png` }));
+    embed.setImage(`attachment://pix-${payment.id}.png`);
+  }
+  await channel.send({ embeds: [embed], files }).catch(() => null);
+  scheduleMercadoPagoCheck(channel, interaction.guild, config, token, payment.id, product);
+}
+
+async function createMercadoPagoPayment(token, interaction, product) {
+  const response = await fetch("https://api.mercadopago.com/v1/payments", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "X-Idempotency-Key": `${interaction.guild.id}-${interaction.user.id}-${Date.now()}`
+    },
+    body: JSON.stringify({
+      transaction_amount: Number(product.price),
+      description: product.name,
+      payment_method_id: "pix",
+      payer: {
+        email: `${interaction.user.id}@discord.local`,
+        first_name: interaction.user.username || "Discord"
+      }
+    })
+  });
+  if (!response.ok) return null;
+  return response.json();
+}
+
+function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, attempt = 0) {
+  if (attempt >= 40) {
+    const pendingId = config.sales?.channels?.pendingChannelId;
+    const pendingChannel = safeChannel(guild, pendingId);
+    if (pendingChannel?.isTextBased?.()) {
+      pendingChannel.send(`Pagamento pendente/cancelado: **${product.name}** no ticket ${channel}. ID: \`${paymentId}\``).catch(() => null);
+    }
+    return;
+  }
+
+  setTimeout(async () => {
+    const payment = await fetchMercadoPagoPayment(token, paymentId).catch(() => null);
+    if (payment?.status === "approved") {
+      saveGuildConfig(guild.id, cfg => {
+        const stored = cfg.sales?.products?.[product.id];
+        if (stored && Number(stored.stock || 0) > 0) stored.stock = Number(stored.stock || 0) - 1;
+      });
+      await channel.send(`Pagamento aprovado para **${product.name}**.`).catch(() => null);
+      const approvalsId = config.sales?.channels?.approvalsChannelId;
+      const approvalsChannel = safeChannel(guild, approvalsId);
+      if (approvalsChannel?.isTextBased?.()) {
+        approvalsChannel.send(`Pagamento aprovado: **${product.name}** no ticket ${channel}. ID: \`${paymentId}\``).catch(() => null);
+      }
+      return;
+    }
+    scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, product, attempt + 1);
+  }, 30_000);
+}
+
+async function fetchMercadoPagoPayment(token, paymentId) {
+  const response = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!response.ok) return null;
+  return response.json();
 }
 
 function getTicketPanel(config, panelId) {
@@ -341,6 +563,12 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
   const feedbackInTicket = await requestTicketFeedback(interaction, config, ticket);
   await sendTicketReport(interaction, config, ticket, transcript, messages, reason, reportFields);
 
+  const saleProduct = findSaleProduct(config, panel, null);
+  if (saleProduct?.saleLogs?.closeMode !== "delete" && saleProduct?.saleLogs?.closedCategoryId) {
+    await archiveSaleTicket(interaction, config, ticket, saleProduct, reason, transcript);
+    return;
+  }
+
   if (interaction.channel.permissionOverwrites?.edit) {
     await interaction.channel.permissionOverwrites.edit(ticket.ownerId, {
       SendMessages: false,
@@ -351,7 +579,8 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
   const deleteDelay = feedbackInTicket ? 120_000 : 10_000;
   await interaction.editReply(`Ticket fechado. Motivo: **${reason.slice(0, 120)}**\nEste canal será apagado em ${feedbackInTicket ? "2 minutos" : "10 segundos"}.`);
 
-  const logChannel = safeChannel(interaction.guild, panel.logChannelId || config.logs.ticket || config.logs.basic);
+  const saleLogChannel = saleProduct?.saleLogs?.closeMode === "delete" ? saleProduct.saleLogs.logChannelId : null;
+  const logChannel = safeChannel(interaction.guild, saleLogChannel || panel.logChannelId || config.logs.ticket || config.logs.basic);
   if (logChannel?.isTextBased()) {
     await logChannel.send({
       embeds: [userLogEmbed("Ticket fechado", interaction.member || interaction.user, [
@@ -666,6 +895,11 @@ function formatReportDate(value) {
   }).format(new Date(value));
 }
 
+function formatCurrency(value) {
+  const amount = Number(value) || 0;
+  return amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
 function formatReportTime(value) {
   return new Intl.DateTimeFormat("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -750,7 +984,8 @@ function isValidImageUrl(value) {
   return /^https?:\/\/\S+\.(png|jpe?g|gif|webp)(\?\S*)?$/i.test(String(value || "")) || /^https?:\/\/(?:cdn|media)\.discordapp\./i.test(String(value || ""));
 }
 
-function buildPrettyTicketChannelName(panel, user, number, option) {
+function buildPrettyTicketChannelName(panel, user, number, option, product = null) {
+  if (product) return buildSaleTicketChannelName(user, product, "open");
   const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
   const userName = user?.globalName || user?.username || "usuario";
   return ["\uD83D\uDCCC", cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `N\u00BA${Number(number) || number}`]
@@ -768,7 +1003,11 @@ function buildTicketChannelName(panel, user, number, option) {
     .slice(0, 100);
 }
 
-function buildSafeTicketChannelName(panel, user, number, option) {
+function buildSafeTicketChannelName(panel, user, number, option, product = null) {
+  if (product) {
+    const userName = user?.globalName || user?.username || "usuario";
+    return ["ticket", sanitizeChannelPrefix(userName), sanitizeChannelPrefix(product.name)].filter(Boolean).join("-").slice(0, 100);
+  }
   const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
   const userName = user?.globalName || user?.username || "usuario";
   return [
@@ -796,6 +1035,24 @@ function sanitizeChannelPrefix(value) {
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 24) || "ticket";
+}
+
+function buildSaleTicketChannelName(userOrName, product, state = "open") {
+  const icon = state === "closed" ? "\uD83D\uDCC1" : "\uD83D\uDCCC";
+  const userName = typeof userOrName === "string"
+    ? userOrName
+    : userOrName?.globalName || userOrName?.username || "usuario";
+  return [icon, cleanTicketNamePart(userName), cleanTicketNamePart(product?.name || "produto")]
+    .filter(Boolean)
+    .join("\u30FB")
+    .slice(0, 100);
+}
+
+async function renameSaleTicketChannel(channel, ticket, product, state) {
+  if (!channel?.setName || !product) return;
+  const owner = await channel.client.users.fetch(ticket.ownerId).catch(() => null);
+  const userName = owner?.globalName || owner?.username || ticket.ownerId;
+  await channel.setName(buildSaleTicketChannelName(userName, product, state)).catch(() => null);
 }
 
 function ticketOpenedReply(interaction, channel, config) {
@@ -829,6 +1086,7 @@ module.exports = {
   buildTicketEmbed,
   getTicketPanel,
   openTicket,
+  reopenTicket,
   sendTicketPanel,
   transferTicket
 };

@@ -30,6 +30,14 @@ const {
   logMenu,
   mainMenu,
   reportsMenu,
+  salesAutoMessageMenu,
+  salesChannelsMenu,
+  salesLogsMenu,
+  salesMenu,
+  salesPixMenu,
+  salesProductCreateMenu,
+  salesProductListMenu,
+  salesProductManageMenu,
   securityMenu,
   securityOptionMenu,
   serverSectionMenu,
@@ -46,7 +54,7 @@ const {
   ticketMenu
 } = require("../ui/menus");
 const { modal } = require("../ui/modals");
-const { hasMenuAccess, isTicketStaff } = require("../utils/permissions");
+const { hasMenuAccess, hasSalesAccess, isTicketStaff } = require("../utils/permissions");
 const { normalizeColor, resolveGuildEmojiText, yesNo } = require("../utils/discord");
 const { logEmbed, sendLog, userLogEmbed } = require("../utils/logs");
 const { updateBotPresence } = require("../utils/presence");
@@ -65,6 +73,7 @@ const {
   buildTicketEmbed,
   getTicketPanel,
   openTicket,
+  reopenTicket,
   sendTicketPanel,
   transferTicket
 } = require("../systems/tickets");
@@ -97,9 +106,10 @@ async function handleInteractionCreate(interaction) {
   try {
     if (interaction.isButton() || interaction.isAnySelectMenu()) {
       const publicTicketAction = /^ticket:open(?:Button)?:/.test(interaction.customId) ||
-        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete"].includes(interaction.customId);
+        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete", "ticket:reopen"].includes(interaction.customId);
       const publicFeedbackAction = interaction.customId?.startsWith("feedback:rate:");
-      if (!publicTicketAction && !publicFeedbackAction && !hasMenuAccess(interaction.member)) {
+      const salesAction = interaction.customId?.startsWith("sales:");
+      if (!publicTicketAction && !publicFeedbackAction && !(salesAction ? hasSalesAccess(interaction.member) : hasMenuAccess(interaction.member))) {
         return interaction.reply({ content: `${interaction.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você.`, flags: MessageFlags.Ephemeral });
       }
     }
@@ -137,6 +147,7 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:seguranca") return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:ticket") return interaction.update(ticketMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:feedback") return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "menu:sales") return interaction.update(salesMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
@@ -174,6 +185,182 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "botcall:close") {
     return interaction.message.delete().catch(() => interaction.update({ content: "Painel fechado.", embeds: [], components: [] }));
+  }
+
+  if (interaction.customId === "sales:back") return interaction.update(salesMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "sales:autoProduct") return interaction.update(salesAutoMessageMenu(config));
+  if (interaction.customId === "sales:logsProduct") return interaction.update(salesLogsMenu(config));
+  if (interaction.customId === "sales:pix") return interaction.update(salesPixMenu(config));
+  if (interaction.customId === "sales:productList") return interaction.update(salesProductListMenu(config));
+
+  if (interaction.customId === "sales:pixChannels") {
+    return interaction.update(salesChannelsMenu(config));
+  }
+
+  if (interaction.customId === "sales:pixRoles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("sales:rolesSelect")
+        .setPlaceholder("Escolha os cargos responsáveis")
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({ content: null, embeds: salesPixMenu(config).embeds, components: [row] });
+  }
+
+  if (interaction.customId === "sales:pixMp") {
+    return interaction.showModal(modal("modal:salesPixMp", "Mercado Pago", [
+      { id: "token", label: "Token Mercado Pago", value: config.sales?.pix?.mercadoPagoToken || "", placeholder: "APP_USR-..." }
+    ]));
+  }
+
+  if (interaction.customId === "sales:pixManual") {
+    const pix = config.sales?.pix || {};
+    return interaction.showModal(modal("modal:salesPixManual", "Configurar Pix Manual", [
+      { id: "key", label: "Chave PIX ou deixar em branco para resetar", value: pix.manualKey || "", placeholder: "Ex: email@dominio.com" },
+      { id: "message", label: "Mensagem enviada após a compra", style: TextInputStyle.Paragraph, value: pix.manualMessage || "" }
+    ]));
+  }
+
+  if (interaction.customId === "sales:pixMode") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.pix.mode = cfg.sales.pix.mode === "mercadopago" ? "manual" : "mercadopago";
+    });
+    return interaction.update(salesPixMenu(updated));
+  }
+
+  if (interaction.customId === "sales:productCreateModal") {
+    return interaction.showModal(modal("modal:salesProductCreate", "Cadastro de produtos", [
+      { id: "name", label: "Informe o nome do produto", required: true },
+      { id: "description", label: "Informe a descrição do produto", style: TextInputStyle.Paragraph, placeholder: "Opcional" },
+      { id: "price", label: "Informe o valor do produto", required: true, placeholder: "0.5 | 2.0 | 20.50" }
+    ]));
+  }
+
+  if (interaction.customId === "sales:productOpen") {
+    const productId = config.sales?.selectedProductId || Object.keys(config.sales?.products || {})[0];
+    if (!productId) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    return interaction.update(salesProductManageMenu(config, productId));
+  }
+
+  if (interaction.customId === "sales:productStockAdd") {
+    const product = getSelectedSalesProduct(config);
+    if (!product) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    return interaction.showModal(modal("modal:salesProductStock", "Adicionar estoque", [
+      { id: "amount", label: "Quantidade para adicionar", required: true, value: "1" }
+    ]));
+  }
+
+  if (interaction.customId === "sales:productStockReset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (product) product.stock = 0;
+    });
+    return interaction.update(salesProductManageMenu(updated, updated.sales.selectedProductId));
+  }
+
+  if (interaction.customId === "sales:productEdit") {
+    const product = getSelectedSalesProduct(config);
+    if (!product) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    return interaction.showModal(modal("modal:salesProductEdit", "Editar produto", [
+      { id: "name", label: "Nome do produto", required: true, value: product.name || "" },
+      { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, value: product.description || "" },
+      { id: "price", label: "Valor", required: true, value: String(product.price || 0) }
+    ]));
+  }
+
+  if (interaction.customId === "sales:productPanel") {
+    const product = getSelectedSalesProduct(config);
+    const panels = Object.entries(config.ticketPanels || {});
+    if (!product) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    if (!panels.length) return interaction.reply({ content: "Crie um ticket primeiro para vincular como Canal Venda.", flags: MessageFlags.Ephemeral });
+    const select = new StringSelectMenuBuilder()
+      .setCustomId("sales:productPanelSelect")
+      .setPlaceholder("Escolha o ticket/canal de venda")
+      .addOptions(panels.slice(0, 25).map(([id, panel]) => ({
+        label: panel.name.slice(0, 100),
+        value: id,
+        description: (panel.title || "Painel de ticket").slice(0, 100),
+        default: product.salePanelId === id
+      })));
+    return interaction.update({ content: null, embeds: salesProductManageMenu(config, config.sales.selectedProductId).embeds, components: [new ActionRowBuilder().addComponents(select)] });
+  }
+
+  if (interaction.customId === "sales:productEmbed") {
+    const product = getSelectedSalesProduct(config);
+    if (!product) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    return interaction.showModal(modal("modal:salesProductEmbed", "Editar Embed do Produto", [
+      { id: "title", label: "Título", value: product.embed?.title || product.name || "" },
+      { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, value: product.embed?.description || product.description || "" },
+      { id: "color", label: "Cor HEX", value: product.embed?.color || config.menuColor || "#2B6CFF" },
+      { id: "thumbnail", label: "Thumbnail URL opcional", value: product.embed?.thumbnail || "" }
+    ]));
+  }
+
+  if (interaction.customId === "sales:productDelete") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const id = cfg.sales.selectedProductId;
+      if (id) delete cfg.sales.products[id];
+      cfg.sales.selectedProductId = Object.keys(cfg.sales.products || {})[0] || null;
+    });
+    return interaction.update(salesProductListMenu(updated));
+  }
+
+  if (interaction.customId === "sales:productSync") {
+    return interaction.reply({ content: "Produto sincronizado com as configurações atuais.", flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.customId === "sales:productSub") {
+    return interaction.reply({ content: "Sub-produtos ainda não têm fluxo próprio nesta versão.", flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.customId === "sales:logsCloseMode") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (!product) return;
+      product.saleLogs = defaultProductSaleLogs(product.saleLogs);
+      product.saleLogs.closeMode = product.saleLogs.closeMode === "delete" ? "archive" : "delete";
+    });
+    return interaction.update(salesLogsMenu(updated));
+  }
+
+  if (interaction.customId === "sales:logsTicketMode") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (!product) return;
+      product.saleLogs = defaultProductSaleLogs(product.saleLogs);
+      product.saleLogs.ticketMode = product.saleLogs.ticketMode === "topic" ? "category" : "topic";
+    });
+    return interaction.update(salesLogsMenu(updated));
+  }
+
+  if (["sales:logsOpenCategory", "sales:logsClosedCategory", "sales:logsChannel"].includes(interaction.customId)) {
+    const map = {
+      "sales:logsOpenCategory": ["openCategoryId", "Escolha a categoria de tickets abertos", ChannelType.GuildCategory],
+      "sales:logsClosedCategory": ["closedCategoryId", "Escolha a categoria de tickets fechados", ChannelType.GuildCategory],
+      "sales:logsChannel": ["logChannelId", "Escolha o canal de logs de venda", ChannelType.GuildText]
+    };
+    const [field, placeholder, type] = map[interaction.customId];
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId(`sales:logsSelect:${field}`)
+        .setPlaceholder(placeholder)
+        .setChannelTypes(type)
+    );
+    return interaction.update({ content: null, embeds: salesLogsMenu(config).embeds, components: [row] });
+  }
+
+  if (interaction.customId === "sales:autoToggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.autoMessage.enabled = cfg.sales.autoMessage.enabled === false;
+    });
+    return interaction.update(salesAutoMessageMenu(updated));
+  }
+
+  if (interaction.customId === "sales:autoEdit") {
+    return interaction.showModal(modal("modal:salesAutoMessage", "AutoMsg Venda", [
+      { id: "message", label: "Mensagem", style: TextInputStyle.Paragraph, required: true, value: config.sales?.autoMessage?.message || "" }
+    ]));
   }
 
   if (interaction.customId.startsWith("log:set:")) {
@@ -937,6 +1124,7 @@ async function handleButton(interaction) {
     ]));
   }
   if (interaction.customId === "ticket:delete") return deleteTicket(interaction);
+  if (interaction.customId === "ticket:reopen") return reopenTicket(interaction);
 
   if (interaction.customId === "embed:config") {
     return interaction.showModal(modal("modal:embedConfig", "Editar embed", [
@@ -1198,6 +1386,7 @@ async function handleSelect(interaction) {
     if (area === "seguranca") return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
     if (area === "ticket") return interaction.update(ticketMenu(config, interaction.user, interaction.client.user));
     if (area === "feedback") return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
+    if (area === "sales") return interaction.update(salesMenu(config, interaction.user, interaction.client.user));
     if (area === "reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
     if (area === "embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
     if (area === "log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
@@ -1277,6 +1466,17 @@ async function handleSelect(interaction) {
     const value = interaction.values[0];
     if (value === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
     return interaction.update(securityOptionMenu(getGuildConfig(interaction.guild.id), value));
+  }
+
+  if (interaction.customId === "sales:open") {
+    const value = interaction.values[0];
+    if (value === "inicio") return interaction.update(mainMenu(config, interaction.user, interaction.client.user));
+    if (value === "pix") return interaction.update(salesPixMenu(config));
+    if (value === "createProduct") return interaction.update(salesProductCreateMenu(config));
+    if (value === "manageProduct") {
+      if (!Object.keys(config.sales?.products || {}).length) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+      return interaction.update(salesProductListMenu(config));
+    }
   }
 
   if (interaction.customId === "ticket:open") {
@@ -1509,6 +1709,65 @@ async function handleSelect(interaction) {
       if (type === "bot") cfg.autoRole.includeBots = true;
     });
     return interaction.update({ content: null, ...serverSectionMenu(updated, "autorole") });
+  }
+
+  if (interaction.customId === "sales:rolesSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.managerRoleIds = interaction.values;
+    });
+    return interaction.update({ content: null, ...salesPixMenu(updated) });
+  }
+
+  if (interaction.customId === "sales:channelField") {
+    const field = interaction.values[0];
+    const isCategory = field === "saleCategoryId";
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId(`sales:channelSelect:${field}`)
+        .setPlaceholder(isCategory ? "Escolha a categoria de venda" : "Escolha o canal")
+        .setChannelTypes(isCategory ? ChannelType.GuildCategory : ChannelType.GuildText)
+    );
+    return interaction.update({ content: null, embeds: salesChannelsMenu(config).embeds, components: [row] });
+  }
+
+  if (interaction.customId.startsWith("sales:channelSelect:")) {
+    const field = interaction.customId.split(":")[2];
+    const allowed = new Set(["approvalsChannelId", "pendingChannelId", "saleCategoryId"]);
+    if (!allowed.has(field)) return interaction.reply({ content: "Campo inválido.", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.channels[field] = interaction.values[0];
+    });
+    return interaction.update({ content: null, ...salesChannelsMenu(updated) });
+  }
+
+  if (interaction.customId === "sales:productSelect") {
+    const productId = interaction.values[0];
+    if (productId === "none") return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.selectedProductId = productId;
+    });
+    return interaction.update(salesProductManageMenu(updated, productId));
+  }
+
+  if (interaction.customId === "sales:productPanelSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (product) product.salePanelId = interaction.values[0];
+    });
+    return interaction.update({ content: null, ...salesProductManageMenu(updated, updated.sales.selectedProductId) });
+  }
+
+  if (interaction.customId.startsWith("sales:logsSelect:")) {
+    const field = interaction.customId.split(":")[2];
+    const allowed = new Set(["openCategoryId", "closedCategoryId", "logChannelId"]);
+    if (!allowed.has(field)) return interaction.reply({ content: "Campo inválido.", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (!product) return;
+      product.saleLogs = defaultProductSaleLogs(product.saleLogs);
+      product.saleLogs[field] = interaction.values[0];
+    });
+    return interaction.update({ content: null, ...salesLogsMenu(updated) });
   }
 
   if (interaction.customId === "ticket:selectPanel") {
@@ -1763,7 +2022,7 @@ async function handleModal(interaction) {
 
   if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
 
-  if (!hasMenuAccess(interaction.member)) {
+  if (interaction.customId?.startsWith("modal:sales") ? !hasSalesAccess(interaction.member) : !hasMenuAccess(interaction.member)) {
     return interaction.reply({ content: `${interaction.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você.`, flags: MessageFlags.Ephemeral });
   }
 
@@ -1795,6 +2054,95 @@ async function handleModal(interaction) {
       cfg.menuColor = color;
     });
     return interaction.update(customizeMenu(config, interaction.user, interaction.client.user));
+  }
+
+  if (interaction.customId === "modal:salesPixMp") {
+    const token = interaction.fields.getTextInputValue("token").trim();
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.pix.mercadoPagoToken = token || null;
+      if (token) cfg.sales.pix.mode = "mercadopago";
+    });
+    return interaction.update(salesPixMenu(config));
+  }
+
+  if (interaction.customId === "modal:salesPixManual") {
+    const key = interaction.fields.getTextInputValue("key").trim();
+    const message = interaction.fields.getTextInputValue("message").trim();
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.pix.manualKey = key || null;
+      cfg.sales.pix.manualMessage = message || "Envie o comprovante apos o pagamento.";
+      if (key) cfg.sales.pix.mode = "manual";
+    });
+    return interaction.update(salesPixMenu(config));
+  }
+
+  if (interaction.customId === "modal:salesProductCreate" || interaction.customId === "modal:salesProductEdit") {
+    const name = interaction.fields.getTextInputValue("name").trim();
+    const description = interaction.fields.getTextInputValue("description").trim();
+    const price = parseMoney(interaction.fields.getTextInputValue("price"));
+    if (!name || price <= 0) return interaction.reply({ content: "Informe nome e valor válido para o produto.", flags: MessageFlags.Ephemeral });
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      if (interaction.customId === "modal:salesProductCreate") {
+        const id = `product_${Date.now()}`;
+        cfg.sales.products[id] = {
+          id,
+          name,
+          description: description || null,
+          price,
+          stock: 0,
+          salePanelId: null,
+          saleLogs: defaultProductSaleLogs(),
+          embed: {
+            title: name,
+            description: description || null,
+            color: cfg.menuColor || "#2B6CFF",
+            thumbnail: null
+          },
+          createdAt: Date.now()
+        };
+        cfg.sales.selectedProductId = id;
+      } else {
+        const product = getMutableSelectedSalesProduct(cfg);
+        if (product) {
+          product.name = name;
+          product.description = description || null;
+          product.price = price;
+          product.embed = { ...(product.embed || {}), title: product.embed?.title || name, description: product.embed?.description || description || null };
+        }
+      }
+    });
+    return interaction.update(salesProductManageMenu(config, config.sales.selectedProductId));
+  }
+
+  if (interaction.customId === "modal:salesProductStock") {
+    const amount = Math.max(0, Math.floor(Number(interaction.fields.getTextInputValue("amount").trim()) || 0));
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (product) product.stock = Math.max(0, Number(product.stock || 0) + amount);
+    });
+    return interaction.update(salesProductManageMenu(config, config.sales.selectedProductId));
+  }
+
+  if (interaction.customId === "modal:salesProductEmbed") {
+    const currentConfig = getGuildConfig(interaction.guild.id);
+    const title = interaction.fields.getTextInputValue("title").trim();
+    const description = interaction.fields.getTextInputValue("description").trim();
+    const color = normalizeColor(interaction.fields.getTextInputValue("color").trim(), currentConfig.menuColor);
+    const thumbnail = interaction.fields.getTextInputValue("thumbnail").trim();
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (product) product.embed = { title: title || product.name, description: description || product.description || null, color, thumbnail: thumbnail || null };
+    });
+    return interaction.update(salesProductManageMenu(updated, updated.sales.selectedProductId));
+  }
+
+  if (interaction.customId === "modal:salesAutoMessage") {
+    const message = interaction.fields.getTextInputValue("message").trim();
+    const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.sales.autoMessage.message = message || cfg.sales.autoMessage.message;
+      cfg.sales.autoMessage.enabled = true;
+    });
+    return interaction.update(salesAutoMessageMenu(config));
   }
 
   if (interaction.customId === "modal:feedbackMessage") {
@@ -2420,6 +2768,41 @@ function sanitizeChannelPrefix(value) {
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 24) || "ticket";
+}
+
+function parseMoney(value) {
+  const raw = String(value || "").replace(/[^\d,.-]/g, "");
+  const normalized = raw.includes(",")
+    ? raw.replace(/\./g, "").replace(",", ".")
+    : raw;
+  return Math.max(0, Number.parseFloat(normalized) || 0);
+}
+
+function getSelectedSalesProduct(config) {
+  const products = config.sales?.products || {};
+  const id = config.sales?.selectedProductId && products[config.sales.selectedProductId]
+    ? config.sales.selectedProductId
+    : Object.keys(products)[0];
+  return id ? products[id] : null;
+}
+
+function getMutableSelectedSalesProduct(config) {
+  const products = config.sales?.products || {};
+  const id = config.sales?.selectedProductId && products[config.sales.selectedProductId]
+    ? config.sales.selectedProductId
+    : Object.keys(products)[0];
+  if (id) config.sales.selectedProductId = id;
+  return id ? products[id] : null;
+}
+
+function defaultProductSaleLogs(current = {}) {
+  return {
+    closeMode: current.closeMode || "archive",
+    ticketMode: current.ticketMode || "category",
+    openCategoryId: current.openCategoryId || null,
+    closedCategoryId: current.closedCategoryId || null,
+    logChannelId: current.logChannelId || null
+  };
 }
 
 function formatCleanupTarget(guild, target) {

@@ -154,6 +154,26 @@ function defaultGuildConfig() {
       enabled: true,
       channelId: null
     },
+    sales: {
+      pix: {
+        mode: "manual",
+        manualKey: null,
+        manualMessage: "Envie o comprovante apos o pagamento.",
+        mercadoPagoToken: null
+      },
+      managerRoleIds: [],
+      channels: {
+        approvalsChannelId: null,
+        pendingChannelId: null,
+        saleCategoryId: null
+      },
+      products: {},
+      selectedProductId: null,
+      autoMessage: {
+        enabled: true,
+        message: "Pagamento iniciado. Siga as instrucoes abaixo para concluir sua compra."
+      }
+    },
     embed: {
       title: "Nox Tweaks",
       description: "Configure esta embed pelo menu.",

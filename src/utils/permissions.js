@@ -5,6 +5,13 @@ function hasMenuAccess(member) {
   return config.menuUsers.includes(member.id);
 }
 
+function hasSalesAccess(member) {
+  const config = getGuildConfig(member.guild.id);
+  if (config.menuUsers.includes(member.id)) return true;
+  const roles = config.sales?.managerRoleIds || [];
+  return roles.some(roleId => member.roles.cache.has(roleId));
+}
+
 function isTicketStaff(member, config, panelId = null) {
   const panels = config.ticketPanels || {};
   const panel = panelId ? panels[panelId] : null;
@@ -15,6 +22,7 @@ function isTicketStaff(member, config, panelId = null) {
 }
 
 module.exports = {
+  hasSalesAccess,
   hasMenuAccess,
   isTicketStaff
 };

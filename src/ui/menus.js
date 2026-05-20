@@ -389,6 +389,247 @@ function reportsMenu(config, requester = null, botUser = null) {
   return { embeds: [embed], components: [row] };
 }
 
+function salesMenu(config, requester = null, botUser = null) {
+  const sales = config.sales || {};
+  const products = Object.keys(sales.products || {});
+  const embed = panelHeader(config, requester, botUser)
+    .setTitle("Configurações - Vendas")
+    .setDescription([
+      requester ? `Solicitado por: ${requester}` : null,
+      "**Loja**",
+      `Produtos cadastrados: **${products.length}**`,
+      `Pix ativo: **${sales.pix?.mode === "mercadopago" ? "Mercado Pago" : "Manual"}**`,
+      `Cargos responsáveis: ${formatRoleIds(sales.managerRoleIds)}`,
+      "",
+      "Selecione uma opção abaixo para configurar a loja."
+    ].filter(Boolean).join("\n"));
+
+  const select = new StringSelectMenuBuilder()
+    .setCustomId("sales:open")
+    .setPlaceholder("Vendas")
+    .addOptions(
+      { label: "Voltar para o Início", value: "inicio" },
+      { label: "Pix", value: "pix" },
+      { label: "Cadastrar Produto", value: "createProduct" },
+      { label: "Gerenciar Produto", value: "manageProduct" }
+    );
+
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select)] };
+}
+
+function salesPixMenu(config) {
+  const sales = config.sales || {};
+  const pix = sales.pix || {};
+  const channels = sales.channels || {};
+  const embed = new EmbedBuilder()
+    .setTitle("Configurações - Loja")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      "**Pix**",
+      `Modo: **${pix.mode === "mercadopago" ? "Mercado Pago" : "Manual"}**`,
+      `Token Merc-Pago: ${pix.mercadoPagoToken ? "`configurado`" : "`N/A`"}`,
+      `Pix Manual: ${pix.manualKey ? "`configurado`" : "`N/A`"}`,
+      "",
+      "**Cargos e canais**",
+      `Cargos responsáveis: ${formatRoleIds(sales.managerRoleIds)}`,
+      `Canal de aprovações: ${channels.approvalsChannelId ? `<#${channels.approvalsChannelId}>` : "`N/A`"}`,
+      `Pendentes/canceladas: ${channels.pendingChannelId ? `<#${channels.pendingChannelId}>` : "`N/A`"}`,
+      `Categoria venda: ${channels.saleCategoryId ? `<#${channels.saleCategoryId}>` : "`N/A`"}`,
+      "",
+      "**Observações**",
+      "Para resetar campos, envie em branco no formulário correspondente."
+    ].join("\n"));
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:pixChannels").setLabel("Definir Canais").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:pixRoles").setLabel("Definir Cargos").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:pixMp").setLabel("Mercado Pago").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:pixManual").setLabel("Pix Manual").setStyle(ButtonStyle.Secondary)
+  );
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:pixMode").setLabel(pix.mode === "mercadopago" ? "Usar Pix Manual" : "Usar Mercado Pago").setStyle(ButtonStyle.Primary)
+  );
+  return { embeds: [embed], components: [row1, row2] };
+}
+
+function salesChannelsMenu(config) {
+  const channels = config.sales?.channels || {};
+  const embed = new EmbedBuilder()
+    .setTitle("Configurações da Loja")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      `Canal de aprovações: ${channels.approvalsChannelId ? `<#${channels.approvalsChannelId}>` : "`N/A`"}`,
+      `Compras pendentes/canceladas: ${channels.pendingChannelId ? `<#${channels.pendingChannelId}>` : "`N/A`"}`,
+      `Categoria dos canais de venda: ${channels.saleCategoryId ? `<#${channels.saleCategoryId}>` : "`N/A`"}`,
+      "",
+      "Use os seletores abaixo para escolher cada informação."
+    ].join("\n"));
+  const select = new StringSelectMenuBuilder()
+    .setCustomId("sales:channelField")
+    .setPlaceholder("Selecione o campo para configurar")
+    .addOptions(
+      { label: "Canal de aprovações", value: "approvalsChannelId" },
+      { label: "Canal pendentes/canceladas", value: "pendingChannelId" },
+      { label: "Categoria dos canais de venda", value: "saleCategoryId" }
+    );
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:pix").setLabel("Voltar").setStyle(ButtonStyle.Primary)
+  );
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select), row] };
+}
+
+function salesProductCreateMenu(config) {
+  const embed = new EmbedBuilder()
+    .setTitle("Cadastro de produtos")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      "Preencha as informações do produto pelo botão abaixo.",
+      "",
+      "**Campos**",
+      "Nome, descrição e valor."
+    ].join("\n"));
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:productCreateModal").setLabel("Cadastrar Produto").setStyle(ButtonStyle.Success)
+  );
+  return { embeds: [embed], components: [row] };
+}
+
+function salesProductListMenu(config) {
+  const products = config.sales?.products || {};
+  const entries = Object.entries(products);
+  const selectedId = config.sales?.selectedProductId && products[config.sales.selectedProductId]
+    ? config.sales.selectedProductId
+    : entries[0]?.[0];
+  const selected = selectedId ? products[selectedId] : null;
+  const embed = new EmbedBuilder()
+    .setTitle("Gerenciador de produtos - Nix")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      `Produto Atual: ${selected ? `\`${selected.name}\`` : "`Nenhum`"}`,
+      `Valor: **${selected ? formatCurrency(selected.price) : "R$ 0,00"}**`,
+      `Descrição: ${selected?.description ? `\`${selected.description.slice(0, 80)}\`` : "`-`"}`,
+      `Estoque: **${selected?.stock ?? "-"}**`,
+      `Canal Venda: ${selected?.salePanelId ? "`configurado`" : "`Não informado!`"}`
+    ].join("\n"));
+
+  const options = entries.slice(0, 25).map(([id, product]) => ({
+    label: product.name.slice(0, 100),
+    value: id,
+    description: formatCurrency(product.price).slice(0, 100),
+    default: id === selectedId
+  }));
+  if (!options.length) options.push({ label: "Nenhum produto cadastrado", value: "none", description: "Cadastre um produto primeiro.", default: true });
+
+  const select = new StringSelectMenuBuilder()
+    .setCustomId("sales:productSelect")
+    .setPlaceholder("Página 1 de 1")
+    .setDisabled(!entries.length)
+    .addOptions(options);
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:productOpen").setLabel("Abrir Produto").setStyle(ButtonStyle.Success).setDisabled(!selected)
+  );
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select), row] };
+}
+
+function salesProductManageMenu(config, productId = null) {
+  const products = config.sales?.products || {};
+  const id = productId && products[productId] ? productId : config.sales?.selectedProductId;
+  const product = id && products[id] ? products[id] : null;
+  if (!product) return salesProductListMenu(config);
+
+  const embed = new EmbedBuilder()
+    .setTitle("Gerenciador de produtos - Nix")
+    .setColor(normalizeColor(product.embed?.color || config.menuColor))
+    .setDescription([
+      `Produto Atual: \`${product.name}\``,
+      `Valor: **${formatCurrency(product.price)}**`,
+      `Descrição: ${product.description ? `\`${product.description.slice(0, 120)}\`` : "`Não informado!`"}`,
+      `Estoque: **${product.stock ?? 0}**`,
+      `Canal Venda: ${product.salePanelId ? "`configurado`" : "`Não informado!`"}`
+    ].join("\n"));
+  if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:productList").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:productStockAdd").setLabel("Adicionar estoque").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productStockReset").setLabel("Resetar Estoque").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productEdit").setLabel("Editar produto").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productPanel").setLabel("Canal Venda").setStyle(ButtonStyle.Secondary)
+  );
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:productSync").setLabel("Sincronizar").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productSub").setLabel("Sub-produtos").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productEmbed").setLabel("Editar Embed").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:autoProduct").setLabel("AutoMsg Venda").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productDelete").setLabel("Deletar produto").setStyle(ButtonStyle.Danger)
+  );
+  const row3 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:logsProduct").setLabel("Log's Venda").setStyle(ButtonStyle.Secondary)
+  );
+  return { embeds: [embed], components: [row1, row2, row3] };
+}
+
+function salesLogsMenu(config) {
+  const product = getSelectedSalesProduct(config);
+  const logs = product?.saleLogs || {};
+  const archiveMode = logs.closeMode !== "delete";
+  const embed = new EmbedBuilder()
+    .setTitle("Log's Venda")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      "**Como funciona**",
+      "Configure onde os tickets de venda são abertos e o que acontece quando eles são fechados.",
+      "",
+      "**Modo Arquivo**",
+      "O ticket abre na categoria de abertos. Quando for fechado, ele não é apagado: o bot move para a categoria de fechados, remove o cliente, deixa o canal trancado apenas para os cargos responsáveis e mostra uma opção para reabrir o ticket.",
+      "",
+      "**Modo Log normal**",
+      "O bot envia uma log detalhada no canal configurado e depois exclui o ticket, igual ao fechamento comum.",
+      "",
+      "**Configuração atual**",
+      `Produto: **${product?.name || "Nenhum"}**`,
+      `Modo fechamento: **${archiveMode ? "Arquivar em categoria" : "Log normal + apagar"}**`,
+      `Abertura: **${logs.ticketMode === "topic" ? "Tópico privado" : "Canal em categoria"}**`,
+      `Categoria abertos: ${logs.openCategoryId ? `<#${logs.openCategoryId}>` : "`N/A`"}`,
+      `Categoria fechados: ${logs.closedCategoryId ? `<#${logs.closedCategoryId}>` : "`N/A`"}`,
+      `Canal log normal: ${logs.logChannelId ? `<#${logs.logChannelId}>` : "`N/A`"}`
+    ].join("\n"));
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:productOpen").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:logsCloseMode").setLabel(archiveMode ? "Usar Log normal" : "Usar Arquivo").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:logsTicketMode").setLabel(logs.ticketMode === "topic" ? "Usar Categoria" : "Usar Tópico").setStyle(ButtonStyle.Secondary)
+  );
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:logsOpenCategory").setLabel("Categoria Abertos").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:logsClosedCategory").setLabel("Categoria Fechados").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:logsChannel").setLabel("Canal Logs").setStyle(ButtonStyle.Secondary)
+  );
+  return { embeds: [embed], components: [row1, row2] };
+}
+
+function salesAutoMessageMenu(config) {
+  const auto = config.sales?.autoMessage || {};
+  const embed = new EmbedBuilder()
+    .setTitle("AutoMsg Venda")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      `Status: **${auto.enabled === false ? "Desativado" : "Ativado"}**`,
+      "",
+      auto.message ? `\`\`\`${String(auto.message).slice(0, 900)}\`\`\`` : "`não configurada`"
+    ].join("\n"));
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("sales:productOpen").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("sales:autoToggle").setLabel(auto.enabled === false ? "Ativar" : "Desativar").setStyle(auto.enabled === false ? ButtonStyle.Success : ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId("sales:autoEdit").setLabel("Editar Mensagem").setStyle(ButtonStyle.Secondary)
+  );
+  return { embeds: [embed], components: [row] };
+}
+
 function ticketMenu(config, requester = null, botUser = null) {
   const panels = config.ticketPanels || {};
   const embed = panelHeader(config, requester, botUser)
@@ -908,6 +1149,23 @@ function formatRoles(panel) {
   return roles.length ? roles.map(roleId => `<@&${roleId}>`).join(", ") : "`N/A`";
 }
 
+function formatRoleIds(roleIds = []) {
+  return roleIds.length ? roleIds.map(roleId => `<@&${roleId}>`).join(", ") : "`N/A`";
+}
+
+function formatCurrency(value) {
+  const amount = Number(value) || 0;
+  return amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function getSelectedSalesProduct(config) {
+  const products = config.sales?.products || {};
+  const id = config.sales?.selectedProductId && products[config.sales.selectedProductId]
+    ? config.sales.selectedProductId
+    : Object.keys(products)[0];
+  return id ? products[id] : null;
+}
+
 function getSelectedTicketPanel(config) {
   const panels = config.ticketPanels || {};
   const selectedPanelId = config.ticket.selectedPanelId && panels[config.ticket.selectedPanelId]
@@ -1010,6 +1268,7 @@ function navigationRow(current = "inicio") {
         { label: "Seguranca", value: "seguranca", default: current === "seguranca" },
         { label: "Ticket", value: "ticket", default: current === "ticket" },
         { label: "Feedback", value: "feedback", default: current === "feedback" },
+        { label: "Vendas", value: "sales", default: current === "sales" },
         { label: "Relatórios", value: "reports", default: current === "reports" },
         { label: "Embed", value: "embed", default: current === "embed" },
         { label: "Log", value: "log", default: current === "log" }
@@ -1050,6 +1309,14 @@ module.exports = {
   mainMenu,
   messageCleanupMenu,
   reportsMenu,
+  salesAutoMessageMenu,
+  salesChannelsMenu,
+  salesLogsMenu,
+  salesMenu,
+  salesPixMenu,
+  salesProductCreateMenu,
+  salesProductListMenu,
+  salesProductManageMenu,
   securityMenu,
   securityOptionMenu,
   serverSectionMenu,
