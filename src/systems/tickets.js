@@ -21,8 +21,68 @@ const TICKET_CHANNEL_PERMISSIONS = [
 ];
 const EMBED_SEPARATOR_LINE = "\u2501".repeat(34);
 
+function getTicketScopeFromInteraction(interaction) {
+  return String(interaction.customId || "").startsWith("salesTicket:") ? "sales" : "ticket";
+}
+
+function getScopedTicketConfig(config, scope = "ticket") {
+  if (scope === "sales") {
+    return {
+      root: config.sales?.ticket || {},
+      panels: config.sales?.ticketPanels || {},
+      tickets: config.sales?.tickets || {},
+      feedback: config.sales?.feedback || {},
+      reports: config.sales?.reports || {},
+      logType: "ticket"
+    };
+  }
+  return {
+    root: config.ticket || {},
+    panels: config.ticketPanels || {},
+    tickets: config.tickets || {},
+    feedback: config.feedback || {},
+    reports: config.reports || {},
+    logType: "ticket"
+  };
+}
+
+function mutateScopedTicketConfig(cfg, scope, callback) {
+  if (scope === "sales") {
+    cfg.sales.ticket = cfg.sales.ticket || {};
+    cfg.sales.ticketPanels = cfg.sales.ticketPanels || {};
+    cfg.sales.tickets = cfg.sales.tickets || {};
+    return callback({
+      root: cfg.sales.ticket,
+      panels: cfg.sales.ticketPanels,
+      tickets: cfg.sales.tickets,
+      feedback: cfg.sales.feedback || {},
+      reports: cfg.sales.reports || {}
+    });
+  }
+  cfg.ticketPanels = cfg.ticketPanels || {};
+  cfg.tickets = cfg.tickets || {};
+  return callback({
+    root: cfg.ticket,
+    panels: cfg.ticketPanels,
+    tickets: cfg.tickets,
+    feedback: cfg.feedback || {},
+    reports: cfg.reports || {}
+  });
+}
+
+function isScopedTicketStaff(member, config, panelId = null, scope = "ticket") {
+  const scoped = getScopedTicketConfig(config, scope);
+  const panel = panelId ? scoped.panels[panelId] : null;
+  const roleIds = panel
+    ? [...(panel.staffRoleIds || []), panel.staffRoleId].filter(Boolean)
+    : [scoped.root.staffRoleId].filter(Boolean);
+  return roleIds.some(roleId => member.roles.cache.has(roleId));
+}
+
 async function sendTicketPanel(interaction, config) {
-  const panel = getTicketPanel(config, config.ticket.selectedPanelId);
+  const scope = getTicketScopeFromInteraction(interaction);
+  const scoped = getScopedTicketConfig(config, scope);
+  const panel = getTicketPanel(config, scoped.root.selectedPanelId, scope);
   const channel = safeChannel(interaction.guild, panel.panelChannelId) || interaction.channel;
   const validation = validateTicketPanel(interaction.guild, panel, channel);
   if (validation.length) {
@@ -38,7 +98,7 @@ async function sendTicketPanel(interaction, config) {
   if (panel.useSelectMenu && panel.selectOptions?.length) {
     components.push(new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
-        .setCustomId(`ticket:open:${panel.id}`)
+        .setCustomId(`${scope === "sales" ? "salesTicket" : "ticket"}:open:${panel.id}`)
         .setPlaceholder("Selecione uma opção...")
         .addOptions(panel.selectOptions.slice(0, 25).map(option => ({
           label: option.title.slice(0, 100),
@@ -52,7 +112,7 @@ async function sendTicketPanel(interaction, config) {
   if (panel.useButton !== false) {
     const button = panel.button || {};
     const builder = new ButtonBuilder()
-      .setCustomId(`ticket:openButton:${panel.id}`)
+      .setCustomId(`${scope === "sales" ? "salesTicket" : "ticket"}:openButton:${panel.id}`)
       .setLabel(button.label || "Abrir Ticket")
       .setStyle(buttonStyle(button.color));
     const emoji = cleanEmoji(button.emoji);
@@ -68,19 +128,24 @@ async function sendTicketPanel(interaction, config) {
 }
 
 async function openTicket(interaction) {
+  const scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const panelId = interaction.customId.split(":")[2] || config.ticket.selectedPanelId;
-  const basePanel = getTicketPanel(config, panelId);
+  const scoped = getScopedTicketConfig(config, scope);
+  const panelId = interaction.customId.split(":")[2] || scoped.root.selectedPanelId;
+  const basePanel = getTicketPanel(config, panelId, scope);
   const optionId = interaction.isStringSelectMenu?.() ? interaction.values?.[0] : null;
   const option = optionId ? (basePanel.selectOptions || []).find(item => item.id === optionId) : null;
-  const product = findSaleProduct(config, basePanel, option);
+  const product = scope === "sales" ? findSaleProduct(config, basePanel, option) : null;
   const panel = applySaleTicketPlacement(applyTicketOption(basePanel, option), product);
-  const existing = findExistingTicket(config, interaction.user.id, panel);
+  const existing = findExistingTicket(config, interaction.user.id, panel, scope);
   if (existing) return interaction.reply({ content: `Você já tem um ticket aberto: <#${existing[0]}>`, flags: MessageFlags.Ephemeral });
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  const updated = saveGuildConfig(interaction.guild.id, cfg => { cfg.ticket.counter += 1; });
-  const number = String(updated.ticket.counter).padStart(4, "0");
+  const updated = saveGuildConfig(interaction.guild.id, cfg => {
+    mutateScopedTicketConfig(cfg, scope, scoped => { scoped.root.counter = (scoped.root.counter || 0) + 1; });
+  });
+  const updatedScoped = getScopedTicketConfig(updated, scope);
+  const number = String(updatedScoped.root.counter || 0).padStart(4, "0");
   const overwrites = [
     { id: interaction.guild.id, deny: [PermissionsBitField.Flags.ViewChannel] },
     { id: interaction.user.id, allow: TICKET_CHANNEL_PERMISSIONS },
@@ -126,9 +191,9 @@ async function openTicket(interaction) {
     return interaction.editReply({ content: `Não consegui abrir o ticket: ${channel.error.message}` });
   }
 
-  const ticketData = { ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, productId: product?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
+  const ticketData = { type: scope, ownerId: interaction.user.id, panelId: panel.id, optionId: option?.id || null, productId: product?.id || null, open: true, claimedBy: null, createdAt: Date.now() };
   saveGuildConfig(interaction.guild.id, cfg => {
-    cfg.tickets[channel.id] = ticketData;
+    mutateScopedTicketConfig(cfg, scope, scoped => { scoped.tickets[channel.id] = ticketData; });
   });
 
   const embed = buildInternalTicketEmbed(panel, config, {
@@ -137,21 +202,23 @@ async function openTicket(interaction) {
     option
   });
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("ticket:claim").setLabel("Assumir").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("ticket:addMember").setLabel("Adicionar Membro").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:transfer").setLabel("Repassar Ticket").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:close").setLabel("Fechar").setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId(`${scope === "sales" ? "salesTicket" : "ticket"}:claim`).setLabel("Assumir").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`${scope === "sales" ? "salesTicket" : "ticket"}:addMember`).setLabel("Adicionar Membro").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`${scope === "sales" ? "salesTicket" : "ticket"}:transfer`).setLabel("Repassar Ticket").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`${scope === "sales" ? "salesTicket" : "ticket"}:close`).setLabel("Fechar").setStyle(ButtonStyle.Danger)
   );
   const staffMentions = staffRoles.map(roleId => `<@&${roleId}>`).join(" ");
   const controlMessage = await channel.send({ content: `${interaction.user}${staffMentions ? ` ${staffMentions}` : ""}`, embeds: [embed], components: [row] }).catch(() => null);
   if (controlMessage?.id) {
     saveGuildConfig(interaction.guild.id, cfg => {
-      if (cfg.tickets[channel.id]) cfg.tickets[channel.id].controlMessageId = controlMessage.id;
+      mutateScopedTicketConfig(cfg, scope, scoped => {
+        if (scoped.tickets[channel.id]) scoped.tickets[channel.id].controlMessageId = controlMessage.id;
+      });
     });
   }
   const automaticEmbed = buildTicketAutomaticMessageEmbed(panel, config);
   if (automaticEmbed) await channel.send({ embeds: [automaticEmbed] }).catch(() => null);
-  await sendSalePaymentMessage(channel, interaction, config, basePanel, option, ticketData).catch(() => null);
+  if (scope === "sales") await sendSalePaymentMessage(channel, interaction, config, basePanel, option, ticketData).catch(() => null);
   await interaction.editReply(ticketOpenedReply(interaction, channel, config));
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket aberto", interaction.member || interaction.user, [
     `Ticket: ${channel}`,
@@ -223,9 +290,9 @@ async function sendManualPix(channel, config, product) {
 
 async function sendSalePaymentForAmount(interaction, amount) {
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets?.[interaction.channel.id];
+  const ticket = config.sales?.tickets?.[interaction.channel.id] || config.tickets?.[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal nÃ£o Ã© um ticket de venda aberto.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe deste ticket pode definir o valor.", flags: MessageFlags.Ephemeral });
+  if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, ticket.type === "sales" ? "sales" : "ticket")) return interaction.reply({ content: "Apenas a equipe deste ticket pode definir o valor.", flags: MessageFlags.Ephemeral });
   const product = config.sales?.products?.[ticket.productId];
   if (!product) return interaction.reply({ content: "Produto nÃ£o encontrado para este ticket.", flags: MessageFlags.Ephemeral });
   const pricedProduct = {
@@ -290,23 +357,26 @@ async function archiveSaleTicket(interaction, config, ticket, product, reason, t
 }
 
 async function reopenTicket(interaction) {
+  const scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets[interaction.channel.id];
+  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
   if (!ticket || ticket.open) return interaction.reply({ content: "Este ticket não está fechado.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(interaction.member, config, ticket.panelId)) {
+  if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, ticket.type === "sales" ? "sales" : "ticket")) {
     return interaction.reply({ content: "Apenas a equipe configurada pode reabrir este ticket.", flags: MessageFlags.Ephemeral });
   }
 
-  const panel = getTicketPanel(config, ticket.panelId);
-  const product = findSaleProduct(config, panel, null);
+  const panel = getTicketPanel(config, ticket.panelId, scope);
+  const product = scope === "sales" ? findSaleProduct(config, panel, null) : null;
   const logs = product?.saleLogs || {};
   await interaction.deferReply();
 
   saveGuildConfig(interaction.guild.id, cfg => {
-    if (!cfg.tickets[interaction.channel.id]) return;
-    cfg.tickets[interaction.channel.id].open = true;
-    cfg.tickets[interaction.channel.id].reopenedAt = Date.now();
-    cfg.tickets[interaction.channel.id].reopenedBy = interaction.user.id;
+    mutateScopedTicketConfig(cfg, scope, scoped => {
+      if (!scoped.tickets[interaction.channel.id]) return;
+      scoped.tickets[interaction.channel.id].open = true;
+      scoped.tickets[interaction.channel.id].reopenedAt = Date.now();
+      scoped.tickets[interaction.channel.id].reopenedBy = interaction.user.id;
+    });
   });
 
   if (interaction.channel.setArchived) await interaction.channel.setArchived(false).catch(() => null);
@@ -462,7 +532,7 @@ async function fetchMercadoPagoPayment(token, paymentId) {
   return response.json();
 }
 
-function getTicketPanel(config, panelId) {
+function legacyGetTicketPanel(config, panelId) {
   const panels = config.ticketPanels || {};
   if (panelId && panels[panelId]) return { id: panelId, ...panels[panelId] };
   if (config.ticket.selectedPanelId && panels[config.ticket.selectedPanelId]) {
@@ -486,6 +556,35 @@ function getTicketPanel(config, panelId) {
     openMessage: config.ticket.openMessage,
     automaticMessage: config.ticket.automaticMessage || defaultTicketAutomaticMessage(),
     ticketLimit: config.ticket.ticketLimit || "global"
+  };
+}
+
+function getTicketPanel(config, panelId, scope = "ticket") {
+  const scoped = getScopedTicketConfig(config, scope);
+  const panels = scoped.panels || {};
+  const root = scoped.root || {};
+  if (panelId && panels[panelId]) return { id: panelId, ...panels[panelId] };
+  if (root.selectedPanelId && panels[root.selectedPanelId]) {
+    return { id: root.selectedPanelId, ...panels[root.selectedPanelId] };
+  }
+
+  return {
+    id: "default",
+    name: scope === "sales" ? "Ticket de venda padrao" : "Ticket padrao",
+    categoryId: root.categoryId,
+    panelChannelId: root.panelChannelId,
+    staffRoleId: root.staffRoleId,
+    staffRoleIds: root.staffRoleId ? [root.staffRoleId] : [],
+    logChannelId: root.logChannelId,
+    title: root.title,
+    description: root.description,
+    color: root.color,
+    image: root.image,
+    bannerImage: root.bannerImage || root.image,
+    thumbnailImage: root.thumbnailImage || null,
+    openMessage: root.openMessage,
+    automaticMessage: root.automaticMessage || defaultTicketAutomaticMessage(),
+    ticketLimit: root.ticketLimit || "global"
   };
 }
 
@@ -605,12 +704,15 @@ function cleanEmoji(value) {
 }
 
 async function claimTicket(interaction) {
+  const scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets[interaction.channel.id];
+  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode assumir.", flags: MessageFlags.Ephemeral });
-  const updated = saveGuildConfig(interaction.guild.id, cfg => { cfg.tickets[interaction.channel.id].claimedBy = interaction.user.id; });
-  await updateTicketControlMessage(interaction, updated, updated.tickets[interaction.channel.id], interaction.message);
+  if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, scope)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode assumir.", flags: MessageFlags.Ephemeral });
+  const updated = saveGuildConfig(interaction.guild.id, cfg => {
+    mutateScopedTicketConfig(cfg, scope, scoped => { scoped.tickets[interaction.channel.id].claimedBy = interaction.user.id; });
+  });
+  await updateTicketControlMessage(interaction, updated, getScopedTicketConfig(updated, scope).tickets[interaction.channel.id], interaction.message);
   await interaction.reply(`${interaction.user} assumiu este ticket.`);
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket assumido", interaction.member || interaction.user, [
     `Ticket: ${interaction.channel}`,
@@ -618,11 +720,12 @@ async function claimTicket(interaction) {
   ], config.menuColor));
 }
 
-async function closeTicket(interaction, reason = "Sem motivo informado.", reportFields = {}) {
+async function closeTicket(interaction, reason = "Sem motivo informado.", reportFields = {}, scopeOverride = null) {
+  const scope = scopeOverride || getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets[interaction.channel.id];
+  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
-  if (interaction.user.id !== ticket.ownerId && !isTicketStaff(interaction.member, config, ticket.panelId)) {
+  if (interaction.user.id !== ticket.ownerId && !isScopedTicketStaff(interaction.member, config, ticket.panelId, scope)) {
     return interaction.reply({ content: "Você não pode fechar este ticket.", flags: MessageFlags.Ephemeral });
   }
   await interaction.deferReply();
@@ -638,17 +741,19 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
     : "Não foi poss?vel gerar transcript.";
 
   saveGuildConfig(interaction.guild.id, cfg => {
-    cfg.tickets[interaction.channel.id].open = false;
-    cfg.tickets[interaction.channel.id].closedAt = Date.now();
-    cfg.tickets[interaction.channel.id].closedBy = interaction.user.id;
-    cfg.tickets[interaction.channel.id].closeReason = reason;
+    mutateScopedTicketConfig(cfg, scope, scoped => {
+      scoped.tickets[interaction.channel.id].open = false;
+      scoped.tickets[interaction.channel.id].closedAt = Date.now();
+      scoped.tickets[interaction.channel.id].closedBy = interaction.user.id;
+      scoped.tickets[interaction.channel.id].closeReason = reason;
+    });
   });
 
-  const panel = getTicketPanel(config, ticket.panelId);
+  const panel = getTicketPanel(config, ticket.panelId, scope);
   const feedbackInTicket = await requestTicketFeedback(interaction, config, ticket);
   await sendTicketReport(interaction, config, ticket, transcript, messages, reason, reportFields);
 
-  const saleProduct = findSaleProduct(config, panel, null);
+  const saleProduct = scope === "sales" ? findSaleProduct(config, panel, null) : null;
   if (saleProduct?.saleLogs?.closeMode !== "delete" && saleProduct?.saleLogs?.closedCategoryId) {
     await archiveSaleTicket(interaction, config, ticket, saleProduct, reason, transcript);
     return;
@@ -682,10 +787,11 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
 }
 
 async function addTicketMember(interaction, targetId) {
+  const scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets[interaction.channel.id];
+  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode adicionar membros.", flags: MessageFlags.Ephemeral });
+  if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, scope)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode adicionar membros.", flags: MessageFlags.Ephemeral });
 
   const member = await interaction.guild.members.fetch(targetId).catch(() => null);
   if (!member) return interaction.reply({ content: "Membro não encontrado neste servidor.", flags: MessageFlags.Ephemeral });
@@ -698,24 +804,25 @@ async function addTicketMember(interaction, targetId) {
 }
 
 async function transferTicket(interaction, targetId) {
+  const scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets[interaction.channel.id];
+  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
   if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket aberto.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(interaction.member, config, ticket.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode repassar.", flags: MessageFlags.Ephemeral });
+  if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, scope)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode repassar.", flags: MessageFlags.Ephemeral });
 
   const member = await interaction.guild.members.fetch(targetId).catch(() => null);
   if (!member) return interaction.reply({ content: "Administrador não encontrado neste servidor.", flags: MessageFlags.Ephemeral });
-  if (!isTicketStaff(member, config, ticket.panelId)) return interaction.reply({ content: "Esse membro não possui um cargo autorizado neste ticket.", flags: MessageFlags.Ephemeral });
+  if (!isScopedTicketStaff(member, config, ticket.panelId, scope)) return interaction.reply({ content: "Esse membro não possui um cargo autorizado neste ticket.", flags: MessageFlags.Ephemeral });
 
   const updated = saveGuildConfig(interaction.guild.id, cfg => {
-    cfg.tickets[interaction.channel.id].claimedBy = member.id;
+    mutateScopedTicketConfig(cfg, scope, scoped => { scoped.tickets[interaction.channel.id].claimedBy = member.id; });
   });
 
   await grantTicketAccess(interaction.channel, member.id);
 
   if (interaction.isAnySelectMenu?.()) await interaction.update({ content: `${interaction.user} repassou este ticket para ${member}.`, components: [] });
   else await interaction.reply(`${interaction.user} repassou este ticket para ${member}.`);
-  await updateTicketControlMessage(interaction, updated, updated.tickets[interaction.channel.id]);
+  await updateTicketControlMessage(interaction, updated, getScopedTicketConfig(updated, scope).tickets[interaction.channel.id]);
   return sendLog(interaction.guild, "ticket", userLogEmbed("Ticket repassado", interaction.member || interaction.user, [
     `Ticket: ${interaction.channel}`,
     `Novo responsável: ${member}`,
@@ -740,7 +847,8 @@ async function grantTicketAccess(channel, memberId) {
 
 async function updateTicketControlMessage(interaction, config, ticket, sourceMessage = null) {
   if (!ticket) return;
-  const basePanel = getTicketPanel(config, ticket.panelId);
+  const scope = ticket.type === "sales" ? "sales" : getTicketScopeFromInteraction(interaction);
+  const basePanel = getTicketPanel(config, ticket.panelId, scope);
   const option = ticket.optionId ? (basePanel.selectOptions || []).find(item => item.id === ticket.optionId) : null;
   const panel = applyTicketOption(basePanel, option);
   const owner = await interaction.guild.members.fetch(ticket.ownerId).catch(() => null)
@@ -759,7 +867,8 @@ async function updateTicketControlMessage(interaction, config, ticket, sourceMes
 }
 
 async function requestTicketFeedback(interaction, config, ticket) {
-  if (config.feedback?.enabled === false) return false;
+  const scoped = getScopedTicketConfig(config, ticket.type === "sales" ? "sales" : "ticket");
+  if (scoped.feedback?.enabled === false) return false;
   const owner = await interaction.client.users.fetch(ticket.ownerId).catch(() => null);
   if (!owner) return false;
 
@@ -767,7 +876,7 @@ async function requestTicketFeedback(interaction, config, ticket) {
   const embed = new EmbedBuilder()
     .setTitle("Feedback do Atendimento")
     .setColor(normalizeColor(config.menuColor))
-    .setDescription(config.feedback?.message || "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento?")
+    .setDescription(scoped.feedback?.message || "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento?")
     .setFooter({ text: "Clique em uma estrela para avaliar." })
     .setTimestamp();
 
@@ -777,7 +886,7 @@ async function requestTicketFeedback(interaction, config, ticket) {
   const fallback = new EmbedBuilder()
     .setTitle("Feedback do Atendimento")
     .setColor(normalizeColor(config.menuColor))
-    .setDescription(config.feedback?.fallbackMessage || "Opa, sou Nox Assistente.\n\nVi que sua DM está fechada. Gostaria de fazer um feedback do atendimento por aqui?")
+    .setDescription(scoped.feedback?.fallbackMessage || "Opa, sou Nox Assistente.\n\nVi que sua DM está fechada. Gostaria de fazer um feedback do atendimento por aqui?")
     .setFooter({ text: "Clique em uma estrela para avaliar antes do canal ser apagado." })
     .setTimestamp();
   await interaction.channel.send({ content: `<@${ticket.ownerId}>`, embeds: [fallback], components: [row] }).catch(() => null);
@@ -795,13 +904,14 @@ function feedbackRatingRow(guildId, channelId) {
 }
 
 async function sendTicketReport(interaction, config, ticket, transcript, messages, reason, reportFields = {}) {
-  if (config.reports?.enabled === false || !config.reports?.channelId) return;
-  const channel = safeChannel(interaction.guild, config.reports.channelId);
+  const scoped = getScopedTicketConfig(config, ticket.type === "sales" ? "sales" : "ticket");
+  if (scoped.reports?.enabled === false || !scoped.reports?.channelId) return;
+  const channel = safeChannel(interaction.guild, scoped.reports.channelId);
   if (!channel?.isTextBased?.()) return;
 
   const report = buildTicketReport(interaction, config, ticket, messages, reason, reportFields);
   const embed = new EmbedBuilder()
-    .setTitle("Relatorio de Ticket")
+    .setTitle(ticket.type === "sales" ? "Relatorio de Venda" : "Relatorio de Ticket")
     .setColor(normalizeColor(config.menuColor))
     .setDescription(report.summary)
     .setTimestamp();
@@ -824,7 +934,7 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
   const claimed = ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Não assumido";
   const createdAt = ticket.createdAt ? `<t:${Math.floor(ticket.createdAt / 1000)}:F>` : "N/A";
   const closedAt = `<t:${Math.floor(Date.now() / 1000)}:F>`;
-  const panel = getTicketPanel(config, ticket.panelId);
+  const panel = getTicketPanel(config, ticket.panelId, ticket.type === "sales" ? "sales" : "ticket");
   const option = ticket.optionId ? (panel.selectOptions || []).find(item => item.id === ticket.optionId) : null;
   const ownerMention = `<@${ticket.ownerId}>`;
   const ownerTag = list.find(msg => msg.author.id === ticket.ownerId)?.author?.tag || ticket.ownerId;
@@ -874,7 +984,9 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Data do atendimento: ${formatReportDate(ticket.createdAt || Date.now())}`,
     `Hora de encerramento: ${formatReportTime(Date.now())}`,
     "Canal de atendimento: [x] Discord  [ ] WhatsApp  [ ] E-mail  [ ] Outro",
-    "Tipo de atendimento: [x] Suporte técnico  [ ] Venda  [ ] Pós-venda  [ ] Reclamação",
+    ticket.type === "sales"
+      ? "Tipo de atendimento: [ ] Suporte tecnico  [x] Venda  [ ] Pos-venda  [ ] Reclamacao"
+      : "Tipo de atendimento: [x] Suporte tecnico  [ ] Venda  [ ] Pos-venda  [ ] Reclamacao",
     "",
     "2. DADOS DO CLIENTE",
     `Nome / Nick: ${ownerTag}`,
@@ -1025,8 +1137,9 @@ function validateTicketPanel(guild, panel, channel) {
   return errors;
 }
 
-function findExistingTicket(config, ownerId, panel) {
-  return Object.entries(config.tickets || {}).find(([, data]) => {
+function findExistingTicket(config, ownerId, panel, scope = "ticket") {
+  const scoped = getScopedTicketConfig(config, scope);
+  return Object.entries(scoped.tickets || {}).find(([, data]) => {
     if (!data?.open || data.ownerId !== ownerId) return false;
     return panel.ticketLimit === "panel" ? data.panelId === panel.id : true;
   });
@@ -1156,9 +1269,10 @@ function ticketOpenedReply(interaction, channel, config) {
 }
 
 async function deleteTicket(interaction) {
+  const scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = config.tickets[interaction.channel.id];
-  if (!isTicketStaff(interaction.member, config, ticket?.panelId)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode deletar.", flags: MessageFlags.Ephemeral });
+  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
+  if (!isScopedTicketStaff(interaction.member, config, ticket?.panelId, scope)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode deletar.", flags: MessageFlags.Ephemeral });
   await interaction.reply("Deletando ticket em 5 segundos...");
   setTimeout(() => interaction.channel.delete("Ticket deletado").catch(() => null), 5000);
 }
@@ -1176,3 +1290,5 @@ module.exports = {
   sendTicketPanel,
   transferTicket
 };
+
+

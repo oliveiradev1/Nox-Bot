@@ -155,6 +155,62 @@ function defaultGuildConfig() {
       channelId: null
     },
     sales: {
+      ticket: {
+        categoryId: null,
+        panelChannelId: null,
+        staffRoleId: null,
+        logChannelId: null,
+        title: "Atendimento de Vendas",
+        description: "Clique no botão abaixo para abrir um ticket de venda.",
+        color: "#2B6CFF",
+        image: null,
+        bannerImage: null,
+        thumbnailImage: null,
+        openMessage: "Descreva o que deseja comprar e aguarde a equipe de vendas.",
+        automaticMessage: {
+          enabled: true,
+          title: "Assistente de Vendas da Nox",
+          description: "Olá, sou o Assistente de Vendas da Nox.\n\nEnvie suas dúvidas, comprovantes ou detalhes do pedido para agilizar o atendimento.",
+          color: "#2B6CFF"
+        },
+        useTopic: false,
+        useButton: true,
+        useSelectMenu: false,
+        ticketLimit: "global",
+        button: {
+          label: "Abrir Ticket de Venda",
+          description: "Abra um atendimento exclusivo de vendas.",
+          emoji: null,
+          color: "Success"
+        },
+        selectOptions: [],
+        selectedSelectOptionId: null,
+        panelEmbed: {
+          color: "#2B6CFF",
+          items: []
+        },
+        internalEmbed: {
+          color: "#2B6CFF",
+          items: [
+            { id: "item_default", type: "text", title: "Aguarde um vendedor falar com você.", description: "" }
+          ]
+        },
+        schedule: null,
+        counter: 0,
+        selectedPanelId: null
+      },
+      ticketPanels: {},
+      tickets: {},
+      feedback: {
+        enabled: true,
+        channelId: null,
+        message: "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento de venda?",
+        fallbackMessage: "Opa, sou Nox Assistente.\n\nVi que sua DM está fechada. Gostaria de fazer um feedback da venda por aqui?"
+      },
+      reports: {
+        enabled: true,
+        channelId: null
+      },
       pix: {
         mode: "manual",
         manualKey: null,

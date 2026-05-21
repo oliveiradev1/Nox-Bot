@@ -389,7 +389,7 @@ function reportsMenu(config, requester = null, botUser = null) {
   return { embeds: [embed], components: [row] };
 }
 
-function salesMenu(config, requester = null, botUser = null) {
+function oldSalesMenu(config, requester = null, botUser = null) {
   const sales = config.sales || {};
   const products = Object.keys(sales.products || {});
   const embed = panelHeader(config, requester, botUser)
@@ -415,6 +415,132 @@ function salesMenu(config, requester = null, botUser = null) {
     );
 
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select)] };
+}
+
+function salesMenu(config, requester = null, botUser = null) {
+  const sales = config.sales || {};
+  const products = Object.keys(sales.products || {});
+  const salesTickets = Object.keys(sales.ticketPanels || {});
+  const embed = panelHeader(config, requester, botUser)
+    .setTitle("Configuracoes - Vendas")
+    .setDescription([
+      requester ? `Solicitado por: ${requester}` : null,
+      "**Loja**",
+      `Produtos cadastrados: **${products.length}**`,
+      `Tickets de venda criados: **${salesTickets.length}**`,
+      `Pix ativo: **${sales.pix?.mode === "mercadopago" ? "Mercado Pago" : "Manual"}**`,
+      `Cargos responsaveis: ${formatRoleIds(sales.managerRoleIds)}`,
+      `Feedback vendas: ${sales.feedback?.channelId ? `<#${sales.feedback.channelId}>` : "`nao configurado`"}`,
+      `Relatorio vendas: ${sales.reports?.channelId ? `<#${sales.reports.channelId}>` : "`nao configurado`"}`,
+      "",
+      "Selecione uma opcao abaixo para configurar a loja."
+    ].filter(Boolean).join("\n"));
+
+  const select = new StringSelectMenuBuilder()
+    .setCustomId("sales:open")
+    .setPlaceholder("Vendas")
+    .addOptions(
+      { label: "Voltar para o Inicio", value: "inicio" },
+      { label: "Pix", value: "pix" },
+      { label: "Cadastrar Produto", value: "createProduct" },
+      { label: "Gerenciar Produto", value: "manageProduct" },
+      { label: "Abrir Ticket", value: "ticketCreate" },
+      { label: "Gerenciar Ticket", value: "ticketManage" },
+      { label: "Feedback Venda", value: "salesFeedback" },
+      { label: "Relatorio Venda", value: "salesReports" }
+    );
+
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select)] };
+}
+
+function salesTicketConfigView(config) {
+  return {
+    ...config,
+    ticket: config.sales?.ticket || {},
+    ticketPanels: config.sales?.ticketPanels || {},
+    tickets: config.sales?.tickets || {}
+  };
+}
+
+function replaceCustomIdPrefix(payload, from, to) {
+  return JSON.parse(JSON.stringify(payload).replaceAll(`"${from}:`, `"${to}:`));
+}
+
+function salesTicketPayload(payload) {
+  return {
+    ...payload,
+    components: replaceCustomIdPrefix({ components: payload.components || [] }, "ticket", "salesTicket").components || []
+  };
+}
+
+function salesTicketMenu(config, requester = null, botUser = null) {
+  const payload = salesTicketPayload(ticketMenu(salesTicketConfigView(config), requester, botUser));
+  payload.embeds[0].setTitle("Tickets de Venda");
+  return payload;
+}
+
+function salesTicketManageListMenu(config) {
+  const payload = salesTicketPayload(ticketManageListMenu(salesTicketConfigView(config)));
+  payload.embeds[0].setTitle("Gerenciar Tickets de Venda");
+  return payload;
+}
+
+function salesTicketManageMenu(config, panelId) {
+  const payload = salesTicketPayload(ticketManageMenu(salesTicketConfigView(config), panelId));
+  payload.embeds[0].setTitle("Gerenciando um ticket de venda!");
+  return payload;
+}
+
+function salesTicketAutomaticMessageMenu(config, panelId) {
+  return salesTicketPayload(ticketAutomaticMessageMenu(salesTicketConfigView(config), panelId));
+}
+
+function salesTicketImageMenu(config, panelId) {
+  return salesTicketPayload(ticketImageMenu(salesTicketConfigView(config), panelId));
+}
+
+function salesTicketOpenListMenu(config, panelId) {
+  const payload = salesTicketPayload(ticketOpenListMenu(salesTicketConfigView(config), panelId));
+  payload.embeds[0].setTitle("Tickets de Venda Abertos");
+  return payload;
+}
+
+function salesTicketButtonMenu(config, panelId) {
+  return salesTicketPayload(ticketButtonMenu(salesTicketConfigView(config), panelId));
+}
+
+function salesTicketEmbedOverviewMenu(config, panelId) {
+  return salesTicketPayload(ticketEmbedOverviewMenu(salesTicketConfigView(config), panelId));
+}
+
+function salesTicketEmbedConfigMenu(config, kind) {
+  return salesTicketPayload(ticketEmbedConfigMenu(salesTicketConfigView(config), kind));
+}
+
+function salesTicketSelectMenuPanel(config, panelId) {
+  return salesTicketPayload(ticketSelectMenuPanel(salesTicketConfigView(config), panelId));
+}
+
+function salesTicketSelectOptionMenu(config, optionId) {
+  return salesTicketPayload(ticketSelectOptionMenu(salesTicketConfigView(config), optionId));
+}
+
+function salesFeedbackMenu(config, requester = null, botUser = null) {
+  const payload = feedbackMenu({ ...config, feedback: config.sales?.feedback || {} }, requester, botUser);
+  payload.embeds[0].setTitle("Feedback - Vendas");
+  return {
+    ...payload,
+    components: replaceCustomIdPrefix({ components: payload.components || [] }, "feedback", "salesFeedback").components || []
+  };
+}
+
+function salesReportsMenu(config, requester = null, botUser = null) {
+  const payload = reportsMenu({ ...config, reports: config.sales?.reports || {} }, requester, botUser);
+  payload.embeds[0].setTitle("Relatorios - Vendas");
+  return {
+    ...payload,
+    components: replaceCustomIdPrefix({ components: payload.components || [] }, "reports", "salesReports").components || []
+  };
 }
 
 function salesPixMenu(config) {
@@ -1359,9 +1485,22 @@ module.exports = {
   salesLogsMenu,
   salesMenu,
   salesPixMenu,
+  salesFeedbackMenu,
+  salesReportsMenu,
   salesProductCreateMenu,
   salesProductListMenu,
   salesProductManageMenu,
+  salesTicketAutomaticMessageMenu,
+  salesTicketButtonMenu,
+  salesTicketEmbedConfigMenu,
+  salesTicketEmbedOverviewMenu,
+  salesTicketImageMenu,
+  salesTicketManageListMenu,
+  salesTicketManageMenu,
+  salesTicketMenu,
+  salesTicketOpenListMenu,
+  salesTicketSelectMenuPanel,
+  salesTicketSelectOptionMenu,
   securityMenu,
   securityOptionMenu,
   serverSectionMenu,
