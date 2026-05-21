@@ -396,7 +396,11 @@ async function reopenTicket(interaction) {
 }
 
 function findSaleProduct(config, panel, option = null) {
-  const products = Object.values(config.sales?.products || {});
+  const selectedProduct = config.sales?.products?.[config.sales?.selectedProductId];
+  if (option?.id && selectedProduct?.saleOptionId === option.id) return selectedProduct;
+  if (!option?.id && selectedProduct?.salePanelId === panel.id && !selectedProduct?.saleOptionId) return selectedProduct;
+
+  const products = Object.values(config.sales?.products || {}).reverse();
   if (option?.id) {
     const optionProduct = products.find(product => product.saleOptionId === option.id);
     if (optionProduct) return optionProduct;

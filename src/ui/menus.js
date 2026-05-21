@@ -631,7 +631,7 @@ function salesProductListMenu(config) {
     : entries[0]?.[0];
   const selected = selectedId ? products[selectedId] : null;
   const embed = new EmbedBuilder()
-    .setTitle("Gerenciador de produtos - Nix")
+    .setTitle("Gerenciador de produtos - Nox")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       `Produto Atual: ${selected ? `\`${selected.name}\`` : "`Nenhum`"}`,
@@ -669,7 +669,7 @@ function salesProductManageMenu(config, productId = null) {
   if (!product) return salesProductListMenu(config);
 
   const embed = new EmbedBuilder()
-    .setTitle("Gerenciador de produtos - Nix")
+    .setTitle("Gerenciador de produtos - Nox")
     .setColor(normalizeColor(product.embed?.color || config.menuColor))
     .setDescription([
       `Produto Atual: \`${product.name}\``,

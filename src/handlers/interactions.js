@@ -632,6 +632,7 @@ async function handleButton(interaction) {
       const budget = product.paymentMode === "budget" || product.sendQrCode === false;
       product.paymentMode = budget ? "fixed" : "budget";
       product.sendQrCode = budget;
+      ensureUniqueSalesProductLink(cfg);
     });
     return interaction.update(salesProductManageMenu(updated, updated.sales.selectedProductId));
   }
@@ -2182,6 +2183,7 @@ async function handleSelect(interaction) {
       if (product) {
         product.salePanelId = interaction.values[0];
         product.saleOptionId = null;
+        ensureUniqueSalesProductLink(cfg);
       }
     });
     return interaction.update({ content: null, ...salesProductManageMenu(updated, updated.sales.selectedProductId) });
@@ -2191,7 +2193,10 @@ async function handleSelect(interaction) {
     const optionId = interaction.values[0];
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       const product = getMutableSelectedSalesProduct(cfg);
-      if (product) product.saleOptionId = optionId === "panel" ? null : optionId;
+      if (product) {
+        product.saleOptionId = optionId === "panel" ? null : optionId;
+        ensureUniqueSalesProductLink(cfg);
+      }
     });
     return interaction.update({ content: null, ...salesProductManageMenu(updated, updated.sales.selectedProductId) });
   }
@@ -3377,6 +3382,24 @@ function getMutableSelectedSalesProduct(config) {
     : Object.keys(products)[0];
   if (id) config.sales.selectedProductId = id;
   return id ? products[id] : null;
+}
+
+function ensureUniqueSalesProductLink(config) {
+  const products = config.sales?.products || {};
+  const currentId = config.sales?.selectedProductId;
+  const current = currentId ? products[currentId] : null;
+  if (!current?.salePanelId) return;
+
+  for (const [id, product] of Object.entries(products)) {
+    if (id === currentId) continue;
+    if (current.saleOptionId) {
+      if (product.saleOptionId === current.saleOptionId) product.saleOptionId = null;
+      continue;
+    }
+    if (product.salePanelId === current.salePanelId && !product.saleOptionId) {
+      product.salePanelId = null;
+    }
+  }
 }
 
 function saveSalesTicketConfig(guildId, mutator) {
