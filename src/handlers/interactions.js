@@ -88,6 +88,7 @@ const {
   getTicketPanel,
   openTicket,
   reopenTicket,
+  sendSalePaymentForAmount,
   sendTicketPanel,
   transferTicket
 } = require("../systems/tickets");
@@ -124,7 +125,7 @@ async function handleInteractionCreate(interaction) {
   try {
     if (interaction.isButton() || interaction.isAnySelectMenu()) {
       const publicTicketAction = /^(?:ticket|salesTicket):open(?:Button)?:/.test(interaction.customId) ||
-        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete", "ticket:reopen", "salesTicket:claim", "salesTicket:addMember", "salesTicket:addMemberSelect", "salesTicket:transfer", "salesTicket:transferSelect", "salesTicket:close", "salesTicket:delete", "salesTicket:reopen"].includes(interaction.customId);
+        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete", "ticket:reopen", "salesTicket:claim", "salesTicket:addMember", "salesTicket:addMemberSelect", "salesTicket:transfer", "salesTicket:transferSelect", "salesTicket:close", "salesTicket:delete", "salesTicket:reopen", "salesTicket:setBudget"].includes(interaction.customId);
       const publicFeedbackAction = interaction.customId?.startsWith("feedback:rate:");
       const salesAction = interaction.customId?.startsWith("sales:");
       if (!publicTicketAction && !publicFeedbackAction && !(salesAction ? hasSalesAccess(interaction.member) : hasMenuAccess(interaction.member))) {
@@ -247,6 +248,27 @@ async function handleButton(interaction) {
   }
   if (interaction.customId === "salesTicket:images") return interaction.update(salesTicketImageMenu(config, config.sales?.ticket?.selectedPanelId));
   if (interaction.customId === "salesTicket:openTickets") return interaction.update(salesTicketOpenListMenu(config, config.sales?.ticket?.selectedPanelId));
+  if (interaction.customId === "salesTicket:renamePanel") {
+    const view = salesTicketConfigView(config);
+    const panel = getTicketPanel(view, view.ticket.selectedPanelId);
+    return interaction.showModal(modal("modal:salesTicketRename", "Renomear Ticket de Venda", [
+      { id: "name", label: "Nome do ticket no menu", required: true, value: panel.name || "Ticket Venda" }
+    ]));
+  }
+  if (interaction.customId === "salesTicket:toggleLimit") {
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (panel) panel.ticketLimit = panel.ticketLimit === "panel" ? "global" : "panel";
+    });
+    return interaction.update(salesTicketManageMenu(updated, updated.sales.ticket.selectedPanelId));
+  }
+  if (interaction.customId === "salesTicket:schedule") {
+    const view = salesTicketConfigView(config);
+    const panel = getTicketPanel(view, view.ticket.selectedPanelId);
+    return interaction.showModal(modal("modal:salesTicketSchedule", "Horarios do ticket de venda", [
+      { id: "schedule", label: "Horario ou N/A", value: panel.schedule || "N/A" }
+    ]));
+  }
   if (interaction.customId === "salesTicket:toggleButton") {
     const updated = saveSalesTicketConfig(interaction.guild.id, view => {
       const panel = view.ticketPanels[view.ticket.selectedPanelId];
@@ -292,6 +314,15 @@ async function handleButton(interaction) {
     });
     return interaction.update(salesTicketManageMenu(updated, updated.sales.ticket.selectedPanelId));
   }
+  if (interaction.customId === "salesTicket:imageBanner" || interaction.customId === "salesTicket:imageThumbnail") {
+    const field = interaction.customId === "salesTicket:imageBanner" ? "bannerImage" : "thumbnailImage";
+    return promptTicketInput(interaction, "ticket:panelImage", `Envie a imagem para ${field === "bannerImage" ? "banner" : "thumbnail"} como anexo ou link.`, {
+      field,
+      returnTo: "images",
+      scope: "sales",
+      panelId: config.sales?.ticket?.selectedPanelId
+    });
+  }
   if (interaction.customId === "salesTicket:imageRemove") {
     const updated = saveSalesTicketConfig(interaction.guild.id, view => {
       const panel = view.ticketPanels[view.ticket.selectedPanelId];
@@ -333,6 +364,98 @@ async function handleButton(interaction) {
       if (panel) panel.automaticMessage = defaultTicketAutomaticMessage();
     });
     return interaction.update(salesTicketAutomaticMessageMenu(updated, updated.sales.ticket.selectedPanelId));
+  }
+  if (interaction.customId === "salesTicket:automaticEdit") {
+    const view = salesTicketConfigView(config);
+    const panel = getTicketPanel(view, view.ticket.selectedPanelId);
+    const automaticMessage = panel.automaticMessage || defaultTicketAutomaticMessage();
+    return interaction.showModal(modal("modal:salesTicketAutomaticMessage", "Mensagem Automatica Venda", [
+      { id: "title", label: "Titulo da embed", value: automaticMessage.title || "", maxLength: 256 },
+      { id: "message", label: "Mensagem automatica", style: TextInputStyle.Paragraph, required: false, value: automaticMessage.description || "", maxLength: 3000 },
+      { id: "color", label: "Cor HEX", value: automaticMessage.color || panel.color || config.menuColor, maxLength: 20 },
+      { id: "thumbnail", label: "Thumbnail URL opcional", value: automaticMessage.thumbnail || "", maxLength: 400 },
+      { id: "image", label: "Imagem URL opcional", value: automaticMessage.image || "", maxLength: 400 }
+    ]));
+  }
+  if (interaction.customId === "salesTicket:selectAdd") {
+    return promptTicketInput(interaction, "ticket:selectOption", [
+      "Envie os dados da opcao no chat para salvar.",
+      "Linha 1: titulo",
+      "Linha 2: descricao",
+      "Linha 3: emoji ou ID"
+    ].join("\n"), { mode: "add", returnTo: "selectOption", scope: "sales", panelId: config.sales?.ticket?.selectedPanelId });
+  }
+  if (interaction.customId === "salesTicket:selectRemove") {
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (panel?.selectOptions?.length) {
+        const removeId = panel.selectedSelectOptionId || panel.selectOptions[panel.selectOptions.length - 1].id;
+        panel.selectOptions = panel.selectOptions.filter(option => option.id !== removeId);
+        panel.selectedSelectOptionId = panel.selectOptions[0]?.id || null;
+      }
+    });
+    return interaction.update(salesTicketSelectMenuPanel(updated, updated.sales.ticket.selectedPanelId));
+  }
+  if (interaction.customId === "salesTicket:selectEdit") {
+    const panel = config.sales?.ticketPanels?.[config.sales?.ticket?.selectedPanelId];
+    const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
+    if (!option) return interaction.reply({ content: "Selecione uma opcao primeiro.", flags: MessageFlags.Ephemeral });
+    return promptTicketInput(interaction, "ticket:selectOption", [
+      "Envie os dados da opcao no chat para salvar.",
+      "Linha 1: titulo",
+      "Linha 2: descricao",
+      "Linha 3: emoji ou ID"
+    ].join("\n"), { mode: "edit", returnTo: "selectOption", scope: "sales", panelId: config.sales?.ticket?.selectedPanelId });
+  }
+  if (interaction.customId === "salesTicket:selectRoles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("salesTicket:selectRolesSelect")
+        .setPlaceholder("Escolha cargos responsaveis desta opcao")
+        .setMinValues(0)
+        .setMaxValues(5)
+    );
+    const optionId = config.sales?.ticketPanels?.[config.sales?.ticket?.selectedPanelId]?.selectedSelectOptionId;
+    return interaction.update({ content: null, embeds: salesTicketSelectOptionMenu(config, optionId).embeds, components: [row] });
+  }
+  if (interaction.customId === "salesTicket:selectEmbed") {
+    const panel = config.sales?.ticketPanels?.[config.sales?.ticket?.selectedPanelId];
+    const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
+    if (!option) return interaction.reply({ content: "Selecione uma opcao primeiro.", flags: MessageFlags.Ephemeral });
+    return promptTicketInput(interaction, "ticket:selectEmbed", [
+      "Envie a embed interna desta opcao no chat.",
+      "Linha 1: titulo",
+      "Linha 2: cor HEX",
+      "Linha 3 em diante: descricao"
+    ].join("\n"), { returnTo: "selectOption", scope: "sales", panelId: config.sales?.ticket?.selectedPanelId });
+  }
+  if (interaction.customId === "salesTicket:selectAdvanced") {
+    const panel = config.sales?.ticketPanels?.[config.sales?.ticket?.selectedPanelId];
+    const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
+    if (!option) return interaction.reply({ content: "Selecione uma opcao primeiro.", flags: MessageFlags.Ephemeral });
+    return interaction.showModal(modal("modal:salesTicketSelectAdvanced", "Config avancada da opcao", [
+      { id: "category", label: "ID categoria opcional", value: option.categoryId || "" },
+      { id: "prefix", label: "Prefixo do canal", value: option.channelPrefix || "ticket" },
+      { id: "staff", label: "IDs cargos staff separados por virgula", style: TextInputStyle.Paragraph, value: (option.roleIds || []).join(",") }
+    ]));
+  }
+  if (interaction.customId === "salesTicket:selectRemoveCurrent") {
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (!panel?.selectedSelectOptionId) return;
+      panel.selectOptions = (panel.selectOptions || []).filter(option => option.id !== panel.selectedSelectOptionId);
+      panel.selectedSelectOptionId = panel.selectOptions[0]?.id || null;
+    });
+    return interaction.update(salesTicketSelectMenuPanel(updated, updated.sales.ticket.selectedPanelId));
+  }
+  if (interaction.customId === "salesTicket:buttonDescription") {
+    return promptTicketInput(interaction, "ticket:buttonField", "Envie a descricao do botao no chat para salvar.", { field: "description", returnTo: "button", scope: "sales", panelId: config.sales?.ticket?.selectedPanelId });
+  }
+  if (interaction.customId === "salesTicket:buttonEmoji") {
+    return promptTicketInput(interaction, "ticket:buttonField", "Envie o emoji ou ID no chat para salvar no botao.", { field: "emoji", returnTo: "button", scope: "sales", panelId: config.sales?.ticket?.selectedPanelId });
+  }
+  if (interaction.customId === "salesTicket:buttonColor") {
+    return promptTicketInput(interaction, "ticket:buttonField", "Envie a cor do botao no chat: Primary, Secondary, Success ou Danger.", { field: "color", returnTo: "button", scope: "sales", panelId: config.sales?.ticket?.selectedPanelId });
   }
   if (interaction.customId === "salesFeedback:toggle") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -478,6 +601,39 @@ async function handleButton(interaction) {
         default: product.salePanelId === id
       })));
     return interaction.update({ content: null, embeds: salesProductManageMenu(config, config.sales.selectedProductId).embeds, components: [new ActionRowBuilder().addComponents(select)] });
+  }
+
+  if (interaction.customId === "sales:productOption") {
+    const product = getSelectedSalesProduct(config);
+    if (!product) return interaction.reply({ content: "Cadastre um Produto primeiro", flags: MessageFlags.Ephemeral });
+    const panels = config.sales?.ticketPanels || {};
+    const panel = product.salePanelId ? panels[product.salePanelId] : null;
+    const options = panel?.selectOptions || [];
+    if (!panel || !options.length) return interaction.reply({ content: "Vincule o produto a um ticket de venda com menu de selecao e opcoes primeiro.", flags: MessageFlags.Ephemeral });
+    const select = new StringSelectMenuBuilder()
+      .setCustomId("sales:productOptionSelect")
+      .setPlaceholder("Escolha a opcao do menu ou painel inteiro")
+      .addOptions(
+        { label: "Painel inteiro", value: "panel", description: "Produto vale para qualquer abertura deste painel", default: !product.saleOptionId },
+        ...options.slice(0, 24).map(option => ({
+          label: option.title.slice(0, 100),
+          value: option.id,
+          description: (option.description || "Opcao de venda").slice(0, 100),
+          default: product.saleOptionId === option.id
+        }))
+      );
+    return interaction.update({ content: null, embeds: salesProductManageMenu(config, config.sales.selectedProductId).embeds, components: [new ActionRowBuilder().addComponents(select)] });
+  }
+
+  if (interaction.customId === "sales:productPaymentMode") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (!product) return;
+      const budget = product.paymentMode === "budget" || product.sendQrCode === false;
+      product.paymentMode = budget ? "fixed" : "budget";
+      product.sendQrCode = budget;
+    });
+    return interaction.update(salesProductManageMenu(updated, updated.sales.selectedProductId));
   }
 
   if (interaction.customId === "sales:productEmbed") {
@@ -1343,6 +1499,11 @@ async function handleButton(interaction) {
   }
   if (interaction.customId === "ticket:delete" || interaction.customId === "salesTicket:delete") return deleteTicket(interaction);
   if (interaction.customId === "ticket:reopen" || interaction.customId === "salesTicket:reopen") return reopenTicket(interaction);
+  if (interaction.customId === "salesTicket:setBudget") {
+    return interaction.showModal(modal("modal:salesTicketBudget", "Definir valor do orçamento", [
+      { id: "amount", label: "Valor do pagamento", required: true, placeholder: "Ex: 49,90" }
+    ]));
+  }
 
   if (interaction.customId === "embed:config") {
     return interaction.showModal(modal("modal:embedConfig", "Editar embed", [
@@ -1713,6 +1874,24 @@ async function handleSelect(interaction) {
     if (value === "salesReports") return interaction.update(salesReportsMenu(config, interaction.user, interaction.client.user));
   }
 
+  if (interaction.customId === "salesTicket:open") {
+    const value = interaction.values[0];
+    if (value === "inicio") return interaction.update(mainMenu(config, interaction.user, interaction.client.user));
+    if (value === "create") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("salesTicket:createChannel")
+          .setPlaceholder("Escolha o canal do painel de venda")
+          .setChannelTypes(ChannelType.GuildText)
+      );
+      return interaction.update({ content: null, embeds: salesTicketMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
+    }
+    if (value === "manage") {
+      if (!Object.keys(config.sales?.ticketPanels || {}).length) return interaction.reply({ content: "Nenhum ticket de venda criado ainda.", flags: MessageFlags.Ephemeral });
+      return interaction.update(salesTicketManageListMenu(config));
+    }
+  }
+
   if (interaction.customId === "ticket:open") {
     const value = interaction.values[0];
     const config = getGuildConfig(interaction.guild.id);
@@ -2000,7 +2179,19 @@ async function handleSelect(interaction) {
   if (interaction.customId === "sales:productPanelSelect") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       const product = getMutableSelectedSalesProduct(cfg);
-      if (product) product.salePanelId = interaction.values[0];
+      if (product) {
+        product.salePanelId = interaction.values[0];
+        product.saleOptionId = null;
+      }
+    });
+    return interaction.update({ content: null, ...salesProductManageMenu(updated, updated.sales.selectedProductId) });
+  }
+
+  if (interaction.customId === "sales:productOptionSelect") {
+    const optionId = interaction.values[0];
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const product = getMutableSelectedSalesProduct(cfg);
+      if (product) product.saleOptionId = optionId === "panel" ? null : optionId;
     });
     return interaction.update({ content: null, ...salesProductManageMenu(updated, updated.sales.selectedProductId) });
   }
@@ -2070,6 +2261,26 @@ async function handleSelect(interaction) {
       if (panel) panel.logChannelId = interaction.values[0];
     });
     return interaction.update({ content: null, ...salesTicketManageMenu(updated, updated.sales.ticket.selectedPanelId) });
+  }
+
+  if (interaction.customId === "salesTicket:selectOptionOpen") {
+    const optionId = interaction.values[0];
+    if (optionId === "none") return interaction.reply({ content: "Nenhuma opcao criada ainda.", flags: MessageFlags.Ephemeral });
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (panel) panel.selectedSelectOptionId = optionId;
+    });
+    return interaction.update(salesTicketSelectOptionMenu(updated, optionId));
+  }
+
+  if (interaction.customId === "salesTicket:selectRolesSelect") {
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
+      if (option) option.roleIds = interaction.values;
+    });
+    const optionId = updated.sales?.ticketPanels?.[updated.sales.ticket.selectedPanelId]?.selectedSelectOptionId;
+    return interaction.update({ content: null, ...salesTicketSelectOptionMenu(updated, optionId) });
   }
 
   if (interaction.customId === "ticket:selectOptionOpen") {
@@ -2323,6 +2534,12 @@ async function handleModal(interaction) {
 
   if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
 
+  if (interaction.customId === "modal:salesTicketBudget") {
+    const amount = parseMoney(interaction.fields.getTextInputValue("amount"));
+    if (amount <= 0) return interaction.reply({ content: "Informe um valor valido para o orcamento.", flags: MessageFlags.Ephemeral });
+    return sendSalePaymentForAmount(interaction, amount);
+  }
+
   if (interaction.customId?.startsWith("modal:sales") ? !hasSalesAccess(interaction.member) : !hasMenuAccess(interaction.member)) {
     return interaction.reply({ content: `${interaction.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você.`, flags: MessageFlags.Ephemeral });
   }
@@ -2375,6 +2592,70 @@ async function handleModal(interaction) {
       if (key) cfg.sales.pix.mode = "manual";
     });
     return interaction.update(salesPixMenu(config));
+  }
+
+  if (interaction.customId === "modal:salesTicketRename") {
+    const name = interaction.fields.getTextInputValue("name").trim().slice(0, 100);
+    if (!name) return interaction.reply({ content: "Nome invalido.", flags: MessageFlags.Ephemeral });
+    const config = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panelId = view.ticket.selectedPanelId;
+      if (!panelId || !view.ticketPanels[panelId]) return;
+      view.ticketPanels[panelId].name = name;
+    });
+    return interaction.update(salesTicketManageListMenu(config));
+  }
+
+  if (interaction.customId === "modal:salesTicketSchedule") {
+    const schedule = interaction.fields.getTextInputValue("schedule").trim();
+    const config = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (panel) panel.schedule = schedule && schedule.toLowerCase() !== "n/a" ? schedule : null;
+    });
+    return interaction.update(salesTicketManageMenu(config, config.sales.ticket.selectedPanelId));
+  }
+
+  if (interaction.customId === "modal:salesTicketAutomaticMessage") {
+    const currentConfig = getGuildConfig(interaction.guild.id);
+    const title = embedText(interaction, interaction.fields.getTextInputValue("title"));
+    const description = embedText(interaction, interaction.fields.getTextInputValue("message"));
+    const color = normalizeColor(interaction.fields.getTextInputValue("color").trim(), currentConfig.menuColor);
+    const thumbnail = interaction.fields.getTextInputValue("thumbnail").trim();
+    const image = interaction.fields.getTextInputValue("image").trim();
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (!panel) return;
+      const previous = panel.automaticMessage || defaultTicketAutomaticMessage();
+      panel.automaticMessage = {
+        enabled: previous.enabled !== false,
+        title: title || "Assistente de Vendas da Nox",
+        description: description || defaultTicketAutomaticMessage().description,
+        color,
+        thumbnail: thumbnail || null,
+        image: image || null
+      };
+    });
+    return interaction.update(salesTicketAutomaticMessageMenu(updated, updated.sales.ticket.selectedPanelId));
+  }
+
+  if (interaction.customId === "modal:salesTicketSelectAdvanced") {
+    const categoryId = interaction.fields.getTextInputValue("category").trim();
+    const channelPrefix = interaction.fields.getTextInputValue("prefix").trim();
+    const roleIds = interaction.fields.getTextInputValue("staff")
+      .split(/[,\s]+/)
+      .map(roleId => roleId.trim())
+      .filter(roleId => /^\d{17,20}$/.test(roleId))
+      .slice(0, 5);
+    const config = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      const option = panel?.selectOptions?.find(item => item.id === panel.selectedSelectOptionId);
+      if (!option) return;
+      option.categoryId = /^\d{17,20}$/.test(categoryId) ? categoryId : null;
+      if (option.categoryId) panel.useTopic = false;
+      option.channelPrefix = sanitizeChannelPrefix(channelPrefix || option.title || "ticket");
+      option.roleIds = roleIds;
+    });
+    const optionId = config.sales.ticketPanels[config.sales.ticket.selectedPanelId].selectedSelectOptionId;
+    return interaction.update(salesTicketSelectOptionMenu(config, optionId));
   }
 
   if (interaction.customId === "modal:salesProductCreate" || interaction.customId === "modal:salesProductEdit") {
@@ -3100,6 +3381,15 @@ function getMutableSelectedSalesProduct(config) {
 
 function saveSalesTicketConfig(guildId, mutator) {
   return saveSalesTicketWorkspace(saveGuildConfig, guildId, mutator);
+}
+
+function salesTicketConfigView(config) {
+  return {
+    ...config,
+    ticket: config.sales?.ticket || {},
+    ticketPanels: config.sales?.ticketPanels || {},
+    tickets: config.sales?.tickets || {}
+  };
 }
 
 function defaultProductSaleLogs(current = {}) {

@@ -14,7 +14,12 @@ const {
   ticketEmbedConfigMenu,
   ticketImageMenu,
   ticketManageMenu,
-  ticketSelectOptionMenu
+  ticketSelectOptionMenu,
+  salesTicketButtonMenu,
+  salesTicketEmbedConfigMenu,
+  salesTicketImageMenu,
+  salesTicketManageMenu,
+  salesTicketSelectOptionMenu
 } = require("../ui/menus");
 const { hasMenuAccess } = require("../utils/permissions");
 const { normalizeColor, resolveGuildEmojiText } = require("../utils/discord");
@@ -500,8 +505,11 @@ async function handleTicketChatInput(message, session) {
   let nextMenu = null;
   let saved = "Configuração salva.";
 
+  const isSalesTicket = session.scope === "sales";
   const config = saveGuildConfig(message.guild.id, cfg => {
-    const panel = cfg.ticketPanels?.[session.panelId || cfg.ticket.selectedPanelId];
+    const root = isSalesTicket ? (cfg.sales.ticket = cfg.sales.ticket || {}) : cfg.ticket;
+    const panels = isSalesTicket ? (cfg.sales.ticketPanels = cfg.sales.ticketPanels || {}) : cfg.ticketPanels;
+    const panel = panels?.[session.panelId || root.selectedPanelId];
     if (!panel) return;
     const kind = session.kind;
     const key = kind === "internal" ? "internalEmbed" : "panelEmbed";
@@ -612,9 +620,17 @@ async function handleTicketChatInput(message, session) {
     }
   });
 
-  const panel = config.ticketPanels?.[session.panelId || config.ticket.selectedPanelId];
+  const root = isSalesTicket ? config.sales?.ticket : config.ticket;
+  const panels = isSalesTicket ? config.sales?.ticketPanels : config.ticketPanels;
+  const panel = panels?.[session.panelId || root.selectedPanelId];
   if (panel) {
-    if (session.returnTo === "button") nextMenu = ticketButtonMenu(config, panel.id);
+    if (isSalesTicket) {
+      if (session.returnTo === "button") nextMenu = salesTicketButtonMenu(config, panel.id);
+      else if (session.returnTo === "selectOption") nextMenu = salesTicketSelectOptionMenu(config, panel.selectedSelectOptionId);
+      else if (session.returnTo === "manage") nextMenu = salesTicketManageMenu(config, panel.id);
+      else if (session.returnTo === "images") nextMenu = salesTicketImageMenu(config, panel.id);
+      else nextMenu = salesTicketEmbedConfigMenu(config, session.kind || "panel");
+    } else if (session.returnTo === "button") nextMenu = ticketButtonMenu(config, panel.id);
     else if (session.returnTo === "selectOption") nextMenu = ticketSelectOptionMenu(config, panel.selectedSelectOptionId);
     else if (session.returnTo === "manage") nextMenu = ticketManageMenu(config, panel.id);
     else if (session.returnTo === "images") nextMenu = ticketImageMenu(config, panel.id);

@@ -674,6 +674,7 @@ function salesProductManageMenu(config, productId = null) {
     .setDescription([
       `Produto Atual: \`${product.name}\``,
       `Valor: **${formatCurrency(product.price)}**`,
+      `Pagamento: **${product.paymentMode === "budget" || product.sendQrCode === false ? "Orcamento" : "Valor fixo"}**`,
       `Descrição: ${product.description ? `\`${product.description.slice(0, 120)}\`` : "`Não informado!`"}`,
       `Estoque: **${product.stock ?? 0}**`,
       `Canal Venda: ${product.salePanelId ? "`configurado`" : "`Não informado!`"}`
@@ -695,7 +696,9 @@ function salesProductManageMenu(config, productId = null) {
     new ButtonBuilder().setCustomId("sales:productDelete").setLabel("Deletar produto").setStyle(ButtonStyle.Danger)
   );
   const row3 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("sales:logsProduct").setLabel("Log's Venda").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("sales:logsProduct").setLabel("Log's Venda").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productPaymentMode").setLabel(product.paymentMode === "budget" || product.sendQrCode === false ? "Usar Valor Fixo" : "Usar Orcamento").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sales:productOption").setLabel("Opcao do Menu").setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row1, row2, row3] };
 }

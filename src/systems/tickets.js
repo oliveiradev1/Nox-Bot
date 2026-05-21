@@ -258,7 +258,7 @@ async function sendSalePaymentMessage(channel, interaction, config, panel, optio
       ].join("\n"));
     if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
     const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId("sales:ticketValue").setLabel("Valor").setStyle(ButtonStyle.Success)
+      new ButtonBuilder().setCustomId("salesTicket:setBudget").setLabel("Definir Valor").setStyle(ButtonStyle.Success)
     );
     await channel.send({ embeds: [embed], components: [row] }).catch(() => null);
     return;
@@ -304,10 +304,11 @@ async function sendSalePaymentForAmount(interaction, amount) {
   if (config.sales?.pix?.mode === "mercadopago") await sendMercadoPagoPix(interaction.channel, interaction, config, pricedProduct);
   else await sendManualPix(interaction.channel, config, pricedProduct);
   saveGuildConfig(interaction.guild.id, cfg => {
-    if (cfg.tickets?.[interaction.channel.id]) {
-      cfg.tickets[interaction.channel.id].budgetAmount = amount;
-      cfg.tickets[interaction.channel.id].budgetSetBy = interaction.user.id;
-      cfg.tickets[interaction.channel.id].budgetSetAt = Date.now();
+    const store = ticket.type === "sales" ? cfg.sales?.tickets : cfg.tickets;
+    if (store?.[interaction.channel.id]) {
+      store[interaction.channel.id].budgetAmount = amount;
+      store[interaction.channel.id].budgetSetBy = interaction.user.id;
+      store[interaction.channel.id].budgetSetAt = Date.now();
     }
   });
   return interaction.editReply(`Valor definido: **${formatCurrency(amount)}**. O pagamento foi enviado no ticket.`);
@@ -335,8 +336,8 @@ async function archiveSaleTicket(interaction, config, ticket, product, reason, t
   if (interaction.channel.setArchived) await interaction.channel.setArchived(true).catch(() => null);
 
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("ticket:reopen").setLabel("Reabrir Ticket").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId("ticket:delete").setLabel("Deletar").setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId("salesTicket:reopen").setLabel("Reabrir Ticket").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("salesTicket:delete").setLabel("Deletar").setStyle(ButtonStyle.Danger)
   );
   const embed = new EmbedBuilder()
     .setTitle("Ticket de venda arquivado")
@@ -357,16 +358,20 @@ async function archiveSaleTicket(interaction, config, ticket, product, reason, t
 }
 
 async function reopenTicket(interaction) {
-  const scope = getTicketScopeFromInteraction(interaction);
+  let scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
+  let ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
+  if (!ticket && scope === "ticket" && config.sales?.tickets?.[interaction.channel.id]) {
+    scope = "sales";
+    ticket = config.sales.tickets[interaction.channel.id];
+  }
   if (!ticket || ticket.open) return interaction.reply({ content: "Este ticket não está fechado.", flags: MessageFlags.Ephemeral });
   if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, ticket.type === "sales" ? "sales" : "ticket")) {
     return interaction.reply({ content: "Apenas a equipe configurada pode reabrir este ticket.", flags: MessageFlags.Ephemeral });
   }
 
   const panel = getTicketPanel(config, ticket.panelId, scope);
-  const product = scope === "sales" ? findSaleProduct(config, panel, null) : null;
+  const product = scope === "sales" ? (config.sales?.products?.[ticket.productId] || findSaleProduct(config, panel, null)) : null;
   const logs = product?.saleLogs || {};
   await interaction.deferReply();
 
@@ -392,7 +397,11 @@ async function reopenTicket(interaction) {
 
 function findSaleProduct(config, panel, option = null) {
   const products = Object.values(config.sales?.products || {});
-  return products.find(product => product.salePanelId === panel.id || product.saleOptionId === option?.id) || null;
+  if (option?.id) {
+    const optionProduct = products.find(product => product.saleOptionId === option.id);
+    if (optionProduct) return optionProduct;
+  }
+  return products.find(product => product.salePanelId === panel.id && !product.saleOptionId) || null;
 }
 
 function applySaleTicketPlacement(panel, product = null) {
@@ -753,7 +762,7 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
   const feedbackInTicket = await requestTicketFeedback(interaction, config, ticket);
   await sendTicketReport(interaction, config, ticket, transcript, messages, reason, reportFields);
 
-  const saleProduct = scope === "sales" ? findSaleProduct(config, panel, null) : null;
+  const saleProduct = scope === "sales" ? (config.sales?.products?.[ticket.productId] || findSaleProduct(config, panel, null)) : null;
   if (saleProduct?.saleLogs?.closeMode !== "delete" && saleProduct?.saleLogs?.closedCategoryId) {
     await archiveSaleTicket(interaction, config, ticket, saleProduct, reason, transcript);
     return;
@@ -1269,9 +1278,13 @@ function ticketOpenedReply(interaction, channel, config) {
 }
 
 async function deleteTicket(interaction) {
-  const scope = getTicketScopeFromInteraction(interaction);
+  let scope = getTicketScopeFromInteraction(interaction);
   const config = getGuildConfig(interaction.guild.id);
-  const ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
+  let ticket = getScopedTicketConfig(config, scope).tickets[interaction.channel.id];
+  if (!ticket && scope === "ticket" && config.sales?.tickets?.[interaction.channel.id]) {
+    scope = "sales";
+    ticket = config.sales.tickets[interaction.channel.id];
+  }
   if (!isScopedTicketStaff(interaction.member, config, ticket?.panelId, scope)) return interaction.reply({ content: "Apenas a equipe configurada neste ticket pode deletar.", flags: MessageFlags.Ephemeral });
   await interaction.reply("Deletando ticket em 5 segundos...");
   setTimeout(() => interaction.channel.delete("Ticket deletado").catch(() => null), 5000);
