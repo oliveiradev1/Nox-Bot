@@ -34,6 +34,12 @@ const {
   takeUploadSession,
   updateEmbedSession
 } = require("../systems/embedEditor");
+const {
+  playMusic,
+  setAutoplayMode,
+  setLoopMode,
+  stopMusic
+} = require("../systems/music");
 
 const DEV_USER_IDS = new Set([
   "846883751866400768",
@@ -103,6 +109,23 @@ async function handleMessageCreate(message) {
 
   if (cmd === "help") {
     return message.reply({ embeds: [helpEmbed(message, config)] }).catch(() => null);
+  }
+
+  if (cmd === "p" || cmd === "play") {
+    const query = message.content.slice(config.prefix.length + command.length).trim();
+    return playMusic(message, query, config);
+  }
+
+  if (cmd === "loop") {
+    return setLoopMode(message, config);
+  }
+
+  if (cmd === "autoplay") {
+    return setAutoplayMode(message, config);
+  }
+
+  if (cmd === "stop") {
+    return stopMusic(message);
   }
 
   if (cmd === "bot-call") {
@@ -755,6 +778,13 @@ function helpEmbed(message, config) {
       [`${p}help`, "Mostra esta lista."],
       [`${p}menu`, "Abre a central de configuração."],
       [`${p}site`, "Mostra o link oficial da Nox Tweaks."]
+    ]],
+    ["Musica", [
+      [`${p}p <link ou nome>`, "Toca ou adiciona uma musica na fila."],
+      [`${p}play <link ou nome>`, "Alias do comando de tocar musica."],
+      [`${p}loop`, "Ativa/desativa loop da fila atual."],
+      [`${p}autoplay`, "Ativa/desativa recomendacoes baseadas na musica atual."],
+      [`${p}stop`, "Para a musica e limpa a fila."]
     ]],
     ["Administracao", [
       [`${p}bot-call`, "Abre o painel da call 24/7."],
