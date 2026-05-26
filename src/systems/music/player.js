@@ -26,8 +26,13 @@ async function getMusicPlayer(client) {
 
 async function loadExtractors(activePlayer) {
   try {
-    await activePlayer.extractors.register(YoutubeiExtractor, {});
     await activePlayer.extractors.loadMulti(DefaultExtractors);
+    const youtubeiEnabled = String(process.env.ENABLE_YOUTUBEI || "").toLowerCase() === "true";
+    if (youtubeiEnabled) {
+      await activePlayer.extractors.register(YoutubeiExtractor, {}).catch(error => {
+        console.warn("Nao foi possivel registrar YoutubeiExtractor:", error?.message || error);
+      });
+    }
     extractorsReady = true;
   } finally {
     extractorsReadyPromise = null;

@@ -269,15 +269,15 @@ function securityOptionMenu(config, key) {
       `Acao: **${config.security.action || "timeout"}**`,
       `Modo observar: **${config.security.observeOnly ? "Sim" : "Nao"}**`,
       `Spam: **${config.security.spamLimit || 4} msg / ${config.security.spamWindowSeconds || 2}s**`,
-      `Confiaveis: **${(config.security?.trustedUserIds || []).length} usuarios / ${(config.security?.trustedBotIds || []).length} bots**`,
-      `Quarentena bot: **${config.security?.botQuarantine?.enabled ? "on" : "off"}**`,
-      `Anti-massa: **${config.security?.antiMassCreate?.enabled ? "on" : "off"}**`,
-      `Rate comando: **${config.security?.commandRateLimit?.enabled ? "on" : "off"}**`,
-      `Alerta DM dono: **${config.security?.incidentAlerts?.dmOwner ? "on" : "off"}**`,
-      `Backup config: **${config.security?.configBackups?.enabled ? "on" : "off"}**`,
-      `Emergencia: **${config.security?.emergencyMode?.enabled ? "on" : "off"}**`,
+      key === "enabled" ? `Confiaveis: **${(config.security?.trustedUserIds || []).length} usuarios / ${(config.security?.trustedBotIds || []).length} bots**` : null,
+      key === "enabled" ? `Quarentena bot: **${config.security?.botQuarantine?.enabled ? "on" : "off"}**` : null,
+      key === "enabled" ? `Anti-massa: **${config.security?.antiMassCreate?.enabled ? "on" : "off"}**` : null,
+      key === "enabled" ? `Rate comando: **${config.security?.commandRateLimit?.enabled ? "on" : "off"}**` : null,
+      key === "enabled" ? `DM seguranca: dono **${config.security?.incidentAlerts?.dmOwner ? "on" : "off"}** + **${(config.security?.incidentAlerts?.userIds || []).length}** IDs` : null,
+      key === "enabled" ? `Backup: **${config.security?.configBackups?.enabled ? "on" : "off"}** em ${config.security?.configBackups?.channelId ? `<#${config.security.configBackups.channelId}>` : "`sem canal`"}` : null,
+      key === "enabled" ? `Emergencia: **${config.security?.emergencyMode?.enabled ? "on" : "off"}**` : null,
       "Use os botoes abaixo para modificar esta protecao."
-    ].join("\n"));
+    ].filter(Boolean).join("\n"));
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`security:set:${key}:on`).setLabel("Ativar").setStyle(ButtonStyle.Success).setDisabled(active),
     new ButtonBuilder().setCustomId(`security:set:${key}:off`).setLabel("Desativar").setStyle(ButtonStyle.Danger).setDisabled(!active),

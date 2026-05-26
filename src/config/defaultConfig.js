@@ -71,7 +71,7 @@ function defaultGuildConfig() {
       time: "03:00",
       warningEmbed: {
         title: "Limpeza de mensagens",
-        description: "Este canal ser· limpo em 10 segundos.",
+        description: "Este canal ser√° limpo em 10 segundos.",
         color: "#2B6CFF",
         image: null,
         thumbnail: null,
@@ -120,7 +120,8 @@ function defaultGuildConfig() {
       },
       incidentAlerts: {
         enabled: true,
-        dmOwner: true
+        dmOwner: true,
+        userIds: []
       },
       emergencyMode: {
         enabled: false,
@@ -131,7 +132,8 @@ function defaultGuildConfig() {
       configBackups: {
         enabled: true,
         intervalMinutes: 360,
-        keep: 20
+        keep: 20,
+        channelId: null
       }
     },
     ticket: {
@@ -140,7 +142,7 @@ function defaultGuildConfig() {
       staffRoleId: null,
       logChannelId: null,
       title: "Suporte Nox Tweaks",
-      description: "Clique no bot„o abaixo para abrir um ticket.",
+      description: "Clique no bot√£o abaixo para abrir um ticket.",
       color: "#2B6CFF",
       image: null,
       bannerImage: null,
@@ -149,7 +151,7 @@ function defaultGuildConfig() {
       automaticMessage: {
         enabled: true,
         title: "Assistente Virtual da Nox",
-        description: "Ol·, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
+        description: "Ol√°, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
         color: "#2B6CFF"
       },
       useTopic: false,
@@ -158,7 +160,7 @@ function defaultGuildConfig() {
       ticketLimit: "global",
       button: {
         label: "Abrir Ticket",
-        description: "Uma descriÁ„o boladona sobre o ticket.",
+        description: "Uma descri√ß√£o boladona sobre o ticket.",
         emoji: null,
         color: "Success"
       },
@@ -171,7 +173,7 @@ function defaultGuildConfig() {
       internalEmbed: {
         color: "#2B6CFF",
         items: [
-          { id: "item_default", type: "text", title: "Aguarde um Adm falar com vocÍ.", description: "" }
+          { id: "item_default", type: "text", title: "Aguarde um Adm falar com voc√™.", description: "" }
         ]
       },
       schedule: null,
@@ -183,7 +185,7 @@ function defaultGuildConfig() {
       enabled: true,
       channelId: null,
       message: "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento?",
-      fallbackMessage: "Opa, sou Nox Assistente.\n\nVi que sua DM est· fechada. Gostaria de fazer um feedback do atendimento por aqui?"
+      fallbackMessage: "Opa, sou Nox Assistente.\n\nVi que sua DM est√° fechada. Gostaria de fazer um feedback do atendimento por aqui?"
     },
     reports: {
       enabled: true,
@@ -196,7 +198,7 @@ function defaultGuildConfig() {
         staffRoleId: null,
         logChannelId: null,
         title: "Atendimento de Vendas",
-        description: "Clique no bot„o abaixo para abrir um ticket de venda.",
+        description: "Clique no bot√£o abaixo para abrir um ticket de venda.",
         color: "#2B6CFF",
         image: null,
         bannerImage: null,
@@ -205,7 +207,7 @@ function defaultGuildConfig() {
         automaticMessage: {
           enabled: true,
           title: "Assistente de Vendas da Nox",
-          description: "Ol·, sou o Assistente de Vendas da Nox.\n\nEnvie suas d˙vidas, comprovantes ou detalhes do pedido para agilizar o atendimento.",
+          description: "Ol√°, sou o Assistente de Vendas da Nox.\n\nEnvie suas d√∫vidas, comprovantes ou detalhes do pedido para agilizar o atendimento.",
           color: "#2B6CFF"
         },
         useTopic: false,
@@ -227,7 +229,7 @@ function defaultGuildConfig() {
         internalEmbed: {
           color: "#2B6CFF",
           items: [
-            { id: "item_default", type: "text", title: "Aguarde um vendedor falar com vocÍ.", description: "" }
+            { id: "item_default", type: "text", title: "Aguarde um vendedor falar com voc√™.", description: "" }
           ]
         },
         schedule: null,
@@ -240,7 +242,7 @@ function defaultGuildConfig() {
         enabled: true,
         channelId: null,
         message: "Opa, sou Nox Assistente.\n\nGostaria de fazer um feedback do atendimento de venda?",
-        fallbackMessage: "Opa, sou Nox Assistente.\n\nVi que sua DM est· fechada. Gostaria de fazer um feedback da venda por aqui?"
+        fallbackMessage: "Opa, sou Nox Assistente.\n\nVi que sua DM est√° fechada. Gostaria de fazer um feedback da venda por aqui?"
       },
       reports: {
         enabled: true,

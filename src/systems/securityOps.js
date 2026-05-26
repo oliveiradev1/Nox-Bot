@@ -19,14 +19,28 @@ async function alertIncident(guild, title, lines = [], color = 0xff4d4f) {
   const config = getGuildConfig(guild.id);
   await sendLog(guild, "security", userLogEmbed(title, guild.client.user, lines, color));
 
-  if (!config.security?.incidentAlerts?.enabled || !config.security?.incidentAlerts?.dmOwner) return;
-  const owner = await guild.fetchOwner().catch(() => null);
-  if (!owner) return;
-  await owner.send([
+  if (!config.security?.incidentAlerts?.enabled) return;
+  const recipients = new Map();
+
+  if (config.security?.incidentAlerts?.dmOwner) {
+    const owner = await guild.fetchOwner().catch(() => null);
+    if (owner?.id) recipients.set(owner.id, owner);
+  }
+
+  for (const userId of config.security?.incidentAlerts?.userIds || []) {
+    const user = await guild.client.users.fetch(userId).catch(() => null);
+    if (user?.id) recipients.set(user.id, user);
+  }
+
+  if (!recipients.size) return;
+  const message = [
     `Alerta de seguranca em **${guild.name}**`,
     `Evento: ${title}`,
     ...lines
-  ].join("\n")).catch(() => null);
+  ].join("\n");
+  for (const user of recipients.values()) {
+    await user.send(message).catch(() => null);
+  }
 }
 
 async function triggerEmergencyMode(guild, reason) {
@@ -91,6 +105,7 @@ function writeGuildConfigBackup(guildId) {
   const file = path.join(BACKUP_DIR, `${guildId}-${stamp}.json`);
   fs.writeFileSync(file, JSON.stringify(config, null, 2), "utf8");
   cleanupOldBackups(guildId, config.security?.configBackups?.keep || 20);
+  return file;
 }
 
 function cleanupOldBackups(guildId, keep = 20) {

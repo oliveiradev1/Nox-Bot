@@ -21,7 +21,7 @@ function userLogEmbed(title, userOrMember, details = [], color = "#2B6CFF") {
     .setColor(normalizeColor(String(color)))
     .setThumbnail(user?.displayAvatarURL?.({ size: 256 }) || null)
     .setDescription([
-      `Usu·rio: ${user ? `${user}` : "`N/A`"}`,
+      `Usu√°rio: ${user ? `${user}` : "`N/A`"}`,
       `Nome: **${tag}**`,
       member?.displayName && member.displayName !== user?.username ? `Apelido: **${member.displayName}**` : null,
       `ID: \`${id}\``,

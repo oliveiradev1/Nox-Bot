@@ -56,7 +56,7 @@ async function runMessageCleanup(guild) {
   await sendLog(guild, "basic", userLogEmbed("Limpeza de mensagens executada", guild.client.user, [
     `Canais limpos: **${channels.length}**`,
     `Mensagens deletadas: **${deletedTotal}**`,
-    `Hor·rio: <t:${Math.floor(Date.now() / 1000)}:F>`
+    `Hor√°rio: <t:${Math.floor(Date.now() / 1000)}:F>`
   ], config.menuColor));
 }
 
@@ -84,7 +84,7 @@ function buildCleanupWarningEmbed(config) {
   const data = config.messageCleanup?.warningEmbed || {};
   const embed = logEmbed(
     data.title || "Limpeza de mensagens",
-    data.description || "Este canal ser· limpo em 10 segundos.",
+    data.description || "Este canal ser√° limpo em 10 segundos.",
     data.color || config.menuColor
   );
   if (data.image) embed.setImage(data.image);
@@ -147,7 +147,7 @@ function startAutoMessages(client) {
         const channel = guild.channels.cache.get(item.channelId);
         if (!channel?.isTextBased()) continue;
         const payload = item.mode === "embed"
-          ? { embeds: [logEmbed("Mensagem autom·tica", item.message, config.menuColor)] }
+          ? { embeds: [logEmbed("Mensagem autom√°tica", item.message, config.menuColor)] }
           : { content: item.message };
         const sent = await channel.send(payload).catch(() => null);
         if (sent) {
@@ -164,7 +164,7 @@ function startAutoMessages(client) {
 function startConfigBackupScheduler(client) {
   if (client.__noxConfigBackupStarted) return;
   client.__noxConfigBackupStarted = true;
-  setInterval(() => {
+  setInterval(async () => {
     for (const guild of client.guilds.cache.values()) {
       const config = getGuildConfig(guild.id);
       const backupCfg = config.security?.configBackups || {};
@@ -174,12 +174,20 @@ function startConfigBackupScheduler(client) {
       const last = Number(backupCfg.lastBackupAt) || 0;
       if (last && now - last < intervalMs) continue;
 
-      writeGuildConfigBackup(guild.id);
+      const backupFile = writeGuildConfigBackup(guild.id);
       saveGuildConfig(guild.id, cfg => {
         cfg.security = cfg.security || {};
         cfg.security.configBackups = cfg.security.configBackups || {};
         cfg.security.configBackups.lastBackupAt = now;
       });
+
+      const backupChannel = backupCfg.channelId ? guild.channels.cache.get(backupCfg.channelId) : null;
+      if (backupChannel?.isTextBased?.()) {
+        await backupChannel.send({
+          content: `Backup de configuracao gerado em <t:${Math.floor(now / 1000)}:F>.`,
+          files: [backupFile]
+        }).catch(() => null);
+      }
     }
   }, 60_000);
 }
