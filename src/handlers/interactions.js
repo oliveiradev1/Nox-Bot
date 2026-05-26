@@ -175,7 +175,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("botcall:setChannel")
-        .setPlaceholder("Escolhá a call 24/7")
+        .setPlaceholder("Escolha a call 24/7")
         .setChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)
     );
     return interaction.update({ embeds: callPanel(interaction.guild, config).embeds, components: [row] });
@@ -719,7 +719,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId(`log:channel:${key}`)
-        .setPlaceholder("Escolhá o canal de log")
+        .setPlaceholder("Escolha o canal de log")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -729,7 +729,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("log:channel:all")
-        .setPlaceholder("Escolhá o canal para todos os logs")
+        .setPlaceholder("Escolha o canal para todos os logs")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -762,7 +762,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("server:cleanupTargetSelect")
-        .setPlaceholder("Escolhá canais e categorias")
+        .setPlaceholder("Escolha canais e categorias")
         .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildCategory)
         .setMinValues(1)
         .setMaxValues(25)
@@ -825,7 +825,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId("server:autoroleSelect:member")
-        .setPlaceholder("Escolhá o cargo de membro")
+        .setPlaceholder("Escolha o cargo de membro")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -837,7 +837,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId(`server:autoroleSelect:${type}`)
-        .setPlaceholder(type === "bot" ? "Escolhá o cargo de bot" : "Escolhá o cargo de booster")
+        .setPlaceholder(type === "bot" ? "Escolha o cargo de bot" : "Escolha o cargo de booster")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -868,7 +868,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("server:welcomeChannelSelect")
-        .setPlaceholder("Escolhá o canal de bem-vindo")
+        .setPlaceholder("Escolha o canal de bem-vindo")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: serverSectionMenu(config, "welcome").embeds, components: [row] });
@@ -1138,7 +1138,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("ticket:createChannel")
-        .setPlaceholder("Escolhá o canal do painel")
+        .setPlaceholder("Escolha o canal do painel")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: ticketMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1170,7 +1170,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("ticket:setCategorySelect")
-        .setPlaceholder("Escolhá a categoria")
+        .setPlaceholder("Escolha a categoria")
         .setChannelTypes(ChannelType.GuildCategory)
     );
     return interaction.update({ content: null, embeds: ticketManageMenu(config, config.ticket.selectedPanelId).embeds, components: [row] });
@@ -1180,7 +1180,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId("ticket:setRolesSelect")
-        .setPlaceholder("Escolhá os cargos responsáveis")
+        .setPlaceholder("Escolha os cargos responsáveis")
         .setMinValues(1)
         .setMaxValues(5)
     );
@@ -1191,7 +1191,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("ticket:setLogsSelect")
-        .setPlaceholder("Escolhá o canal de logs")
+        .setPlaceholder("Escolha o canal de logs")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: ticketManageMenu(config, config.ticket.selectedPanelId).embeds, components: [row] });
@@ -1270,9 +1270,9 @@ async function handleButton(interaction) {
   if (interaction.customId === "ticket:selectAdd") {
     return promptTicketInput(interaction, "ticket:selectOption", [
       "Envie os dados da opção no chat para salvar.",
-      "Linhá 1: título",
-      "Linhá 2: descrição",
-      "Linhá 3: emoji ou ID"
+      "Linha 1: título",
+      "Linha 2: descrição",
+      "Linha 3: emoji ou ID"
     ].join("\n"), { mode: "add", returnTo: "selectOption" });
   }
 
@@ -1294,9 +1294,9 @@ async function handleButton(interaction) {
     if (!option) return interaction.reply({ content: "Selecione uma opção primeiro.", flags: MessageFlags.Ephemeral });
     return promptTicketInput(interaction, "ticket:selectOption", [
       "Envie os dados da opção no chat para salvar.",
-      "Linhá 1: título",
-      "Linhá 2: descrição",
-      "Linhá 3: emoji ou ID"
+      "Linha 1: título",
+      "Linha 2: descrição",
+      "Linha 3: emoji ou ID"
     ].join("\n"), { mode: "edit", returnTo: "selectOption" });
   }
 
@@ -1304,7 +1304,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId("ticket:selectRolesSelect")
-        .setPlaceholder("Escolhá cargos responsáveis desta opção")
+        .setPlaceholder("Escolha cargos responsáveis desta opção")
         .setMinValues(0)
         .setMaxValues(5)
     );
@@ -1317,9 +1317,9 @@ async function handleButton(interaction) {
     if (!option) return interaction.reply({ content: "Selecione uma opção primeiro.", flags: MessageFlags.Ephemeral });
     return promptTicketInput(interaction, "ticket:selectEmbed", [
       "Envie a embed interna desta opção no chat.",
-      "Linhá 1: título",
-      "Linhá 2: cor HEX",
-      "Linhá 3 em diante: descrição"
+      "Linha 1: título",
+      "Linha 2: cor HEX",
+      "Linha 3 em diante: descrição"
     ].join("\n"), { returnTo: "selectOption" });
   }
 
@@ -1471,7 +1471,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new UserSelectMenuBuilder()
         .setCustomId(`${prefix}:addMemberSelect`)
-        .setPlaceholder("Escolhá o membro para adicionar")
+        .setPlaceholder("Escolha o membro para adicionar")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -1482,7 +1482,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new UserSelectMenuBuilder()
         .setCustomId(`${prefix}:transferSelect`)
-        .setPlaceholder("Escolhá o administrador responsável")
+        .setPlaceholder("Escolha o administrador responsável")
         .setMinValues(1)
         .setMaxValues(1)
     );
@@ -1559,7 +1559,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("feedback:channel")
-        .setPlaceholder("Escolhá o canal de feedback")
+        .setPlaceholder("Escolha o canal de feedback")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: feedbackMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1588,7 +1588,7 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId("reports:channel")
-        .setPlaceholder("Escolhá o canal de relatórios")
+        .setPlaceholder("Escolha o canal de relatórios")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: reportsMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -1697,7 +1697,7 @@ function devPanelViewComponents(guildId, current) {
         { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
-        { label: "Ãšltimos Erros", value: "errors", default: current === "errors" },
+        { label: "Últimos Erros", value: "errors", default: current === "errors" },
         { label: "Configuracoes", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
@@ -1926,7 +1926,7 @@ async function handleSelect(interaction) {
       const row = new ActionRowBuilder().addComponents(
         new ChannelSelectMenuBuilder()
           .setCustomId("ticket:createChannel")
-          .setPlaceholder("Escolhá o canal do painel")
+          .setPlaceholder("Escolha o canal do painel")
           .setChannelTypes(ChannelType.GuildText)
       );
       return interaction.update({ content: null, embeds: ticketMenu(config, interaction.user, interaction.client.user).embeds, components: [row] });
@@ -2095,7 +2095,7 @@ async function handleSelect(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ChannelSelectMenuBuilder()
         .setCustomId(`log:channel:${value}`)
-        .setPlaceholder("Escolhá o canal de log")
+        .setPlaceholder("Escolha o canal de log")
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: logMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user).embeds, components: [row] });
@@ -2350,7 +2350,7 @@ async function handleSelect(interaction) {
     }
     if (value === "separator") {
       return interaction.showModal(modal(`modal:ticketEmbedSeparator:${kind}:new`, "Adicionar Separador", [
-        { id: "type", label: "Tipo: linhá ou espaço", required: true, value: "linha" },
+        { id: "type", label: "Tipo: linha ou espaço", required: true, value: "linha" },
         { id: "spacing", label: "Espaçamento: pequeno ou grande", required: true, value: "pequeno" }
       ]));
     }

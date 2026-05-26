@@ -1007,8 +1007,8 @@ function ticketEmbedConfigMenu(config, kind) {
     .addOptions(
       { label: "Texto / Seção", value: "text", description: "Adiciona título, descrição e thumbnail opcional" },
       { label: "Galeria (imagens na embed)", value: "gallery", description: "Adiciona até 10 imagens por upload ou links" },
-      { label: "Separador (linha/espaço)", value: "separator", description: "Adiciona separador com linhá ou somente espaço" },
-      { label: "Remover item selecioNao", value: "remove", description: "Remove o item escolhido no menu de editar" },
+      { label: "Separador (linha/espaço)", value: "separator", description: "Adiciona separador com linha ou somente espaço" },
+      { label: "Remover item selecionado", value: "remove", description: "Remove o item escolhido no menu de editar" },
       { label: "Resetar tudo", value: "reset", description: "Limpa todas as configurações da embed" }
     );
 
@@ -1038,7 +1038,7 @@ function ticketEmbedConfigMenu(config, kind) {
   };
 }
 
-function rmalizeEmbedItems(items) {
+function normalizeEmbedItems(items) {
   return (items || [])
     .filter(item => item && typeof item === "object")
     .map((item, index) => ({
