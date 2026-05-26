@@ -1,6 +1,6 @@
 # Music System (Portavel)
 
-Este sistema foi separado para ser reutilizado em outro bot com o minimo de ajuste.
+Este sistema foi separado para ser reutilizado em outro bot com o mínimo de ajuste.
 
 ## Arquivos
 - `player.js`: inicializa player e extractors.
@@ -15,7 +15,7 @@ Este sistema foi separado para ser reutilizado em outro bot com o minimo de ajus
 
 ## Contrato de uso
 1. Em evento de voz, chamar `handleMusicVoiceStateUpdate(oldState, newState)` exportado por `src/systems/music.js`.
-2. No handler de mensagem, delegar comandos de musica para `handleMusicCommand(...)`.
+2. No handler de mensagem, delegar comandos de música para `handleMusicCommand(...)`.
 3. Garantir que `discord-player`, `@discord-player/extractor` e `discord-player-youtubei` estejam instalados.
 
 ## Dependencias externas

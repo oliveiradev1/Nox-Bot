@@ -10,7 +10,7 @@ function registerMessageEvents(client) {
     const config = getGuildConfig(message.guild.id);
     await sendLog(message.guild, "messageDelete", userLogEmbed("Mensagem apagada", message.member || message.author, [
       `Canal: ${message.channel}`,
-      `Conteúdo: ${message.cleanContent ? `\`${message.cleanContent.slice(0, 900)}\`` : "`sem conteúdo`"}`
+      `ConteÃºdo: ${message.cleanContent ? `\`${message.cleanContent.slice(0, 900)}\`` : "`sem conteÃºdo`"}`
     ], config.menuColor));
   });
 

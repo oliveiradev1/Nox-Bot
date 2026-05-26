@@ -16,7 +16,7 @@ function defaultSalesTicketPanel(index, panelChannelId) {
     staffRoleIds: [],
     logChannelId: null,
     title: "Atendimento de Vendas",
-    description: "Clique no botao abaixo para abrir um ticket de venda.",
+    description: "Clique no botão abaixo para abrir um ticket de venda.",
     color: "#2B6CFF",
     image: null,
     bannerImage: null,
@@ -25,7 +25,7 @@ function defaultSalesTicketPanel(index, panelChannelId) {
     automaticMessage: {
       enabled: true,
       title: "Assistente de Vendas da Nox",
-      description: "Envie suas duvidas, comprovantes ou detalhes do pedido para agilizar o atendimento.",
+      description: "Envie suas dúvidas, comprovantes ou detalhes do pedido para agilizar o atendimento.",
       color: "#2B6CFF"
     },
     useTopic: false,

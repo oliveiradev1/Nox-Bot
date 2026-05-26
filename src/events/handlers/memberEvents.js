@@ -10,7 +10,7 @@ function registerMemberEvents(client) {
       const blocked = await member.ban({ reason: "Anti bot join Nox Tweaks" }).catch(() => null);
       if (!blocked) await member.kick("Anti bot join Nox Tweaks").catch(() => null);
       await sendLog(member.guild, "antiBot", userLogEmbed("Anti bot join", member, [
-        `AÁ„o: **bot ${blocked ? "banido" : "expulso"} autom·ticamente**`
+        `A√ß√£o: **bot ${blocked ? "banido" : "expulso"} autom√°ticamente**`
       ], config.menuColor));
       return;
     }
@@ -26,7 +26,7 @@ function registerMemberEvents(client) {
           .then(() => sendLog(member.guild, "roleAdd", userLogEmbed("Autocargo aplicado", member, [`Cargo: ${role}`], config.menuColor)))
           .catch(() => sendLog(member.guild, "roleAdd", userLogEmbed("Falha no autocargo", member, [
             `Cargo: ${role}`,
-            "Verifique minha permiss„o e hierarquia."
+            "Verifique minha permiss√£o e hierarquia."
           ], config.menuColor)));
       }
     }
@@ -49,7 +49,7 @@ function registerMemberEvents(client) {
     }
 
     await sendLog(member.guild, "memberJoin", userLogEmbed("Membro entrou", member, [
-      "AÁ„o: **entrou no servidor**",
+      "A√ß√£o: **entrou no servidor**",
       `Conta criada: <t:${Math.floor(member.user.createdTimestamp / 1000)}:F>`
     ], config.menuColor));
   });
@@ -57,7 +57,7 @@ function registerMemberEvents(client) {
   client.on("guildMemberRemove", async (member) => {
     const config = getGuildConfig(member.guild.id);
     await sendLog(member.guild, "memberLeave", userLogEmbed("Membro saiu", member, [
-      "AÁ„o: **saiu do servidor**",
+      "A√ß√£o: **saiu do servidor**",
       member.joinedTimestamp ? `Entrou no servidor: <t:${Math.floor(member.joinedTimestamp / 1000)}:F>` : null
     ], config.menuColor));
   });
@@ -70,12 +70,12 @@ function registerMemberEvents(client) {
     for (const role of removed.values()) await sendLog(newMember.guild, "roleRemove", userLogEmbed("Cargo removido", newMember, [`Cargo: ${role}`], config.menuColor));
     if (!oldMember.communicationDisabledUntil && newMember.communicationDisabledUntil) {
       await sendLog(newMember.guild, "muteText", userLogEmbed("Membro silenciado", newMember, [
-        `Ate: <t:${Math.floor(newMember.communicationDisabledUntil.getTime() / 1000)}:F>`
+        `At√©: <t:${Math.floor(newMember.communicationDisabledUntil.getTime() / 1000)}:F>`
       ], config.menuColor));
     }
     if (oldMember.communicationDisabledUntil && !newMember.communicationDisabledUntil) {
       await sendLog(newMember.guild, "muteText", userLogEmbed("Silenciamento removido", newMember, [
-        "AÁ„o: **timeout removido**"
+        "A√ß√£o: **timeout removido**"
       ], config.menuColor));
     }
     if (!oldMember.premiumSince && newMember.premiumSince && config.autoRole.enabled && config.autoRole.boosterRoleId) {
@@ -84,12 +84,12 @@ function registerMemberEvents(client) {
     }
     if (!oldMember.premiumSince && newMember.premiumSince) {
       const boosterCount = newMember.guild.premiumSubscriptionCount || 0;
-      const tier = newMember.guild.premiumTier ? `NÌvel ${newMember.guild.premiumTier}` : "Sem nÌvel";
+      const tier = newMember.guild.premiumTier ? `N√≠vel ${newMember.guild.premiumTier}` : "Sem n√≠vel";
       await sendLog(newMember.guild, "booster", userLogEmbed("Novo impulso no servidor", newMember, [
-        "AÁ„o: **impulsionou o servidor**",
+        "A√ß√£o: **impulsionou o servidor**",
         `Boost desde: <t:${Math.floor(newMember.premiumSinceTimestamp / 1000)}:F>`,
         `Total de boosts: **${boosterCount}**`,
-        `NÌvel do servidor: **${tier}**`
+        `N√≠vel do servidor: **${tier}**`
       ], "#ff73c7"));
     }
   });

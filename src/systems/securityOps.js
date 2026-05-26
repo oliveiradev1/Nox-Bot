@@ -34,7 +34,7 @@ async function alertIncident(guild, title, lines = [], color = 0xff4d4f) {
 
   if (!recipients.size) return;
   const message = [
-    `Alerta de seguranca em **${guild.name}**`,
+    `Alerta de segurança em **${guild.name}**`,
     `Evento: ${title}`,
     ...lines
   ].join("\n");
@@ -53,7 +53,7 @@ async function triggerEmergencyMode(guild, reason) {
 
   await alertIncident(guild, "Modo emergencia ativado", [
     `Motivo: ${reason}`,
-    `Horario: <t:${Math.floor(Date.now() / 1000)}:F>`
+    `Horário: <t:${Math.floor(Date.now() / 1000)}:F>`
   ]);
   return updated;
 }

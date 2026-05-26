@@ -251,7 +251,7 @@ function defaultGuildConfig() {
       pix: {
         mode: "manual",
         manualKey: null,
-        manualMessage: "Envie o comprovante apos o pagamento.",
+        manualMessage: "Envie o comprovante após o pagamento.",
         mercadoPagoToken: null
       },
       managerRoleIds: [],
@@ -264,7 +264,7 @@ function defaultGuildConfig() {
       selectedProductId: null,
       autoMessage: {
         enabled: true,
-        message: "Pagamento iniciado. Siga as instrucoes abaixo para concluir sua compra."
+        message: "Pagamento iniciado. Siga as instruções abaixo para concluir sua compra."
       }
     },
     embed: {

@@ -8,7 +8,7 @@ const { EMPTY_CHANNEL_TIMEOUT_MS } = require("./constants");
 async function playMusic(message, query, config) {
   const voiceChannel = message.member?.voice?.channel;
   if (!voiceChannel) {
-    return message.reply("Entre em uma call primeiro para eu tocar a musica.").catch(() => null);
+    return message.reply("Entre em uma call primeiro para eu tocar a música.").catch(() => null);
   }
 
   const permissions = voiceChannel.permissionsFor(message.guild.members.me);
@@ -44,14 +44,14 @@ async function playMusic(message, query, config) {
   }).catch(error => ({ error }));
 
   if (result?.error) {
-    return message.reply(`Nao consegui tocar isso agora: \`${cleanError(result.error.message)}\``).catch(() => null);
+    return message.reply(`Não consegui tocar isso agora: \`${cleanError(result.error.message)}\``).catch(() => null);
   }
 
   const track = result.track;
   const queue = result.queue;
   const description = [
     track ? `Adicionado: **${track.title}**` : "Musica adicionada na fila.",
-    queue?.tracks?.size ? `Na fila: **${queue.tracks.size}** musica(s).` : null
+    queue?.tracks?.size ? `Na fila: **${queue.tracks.size}** música(s).` : null
   ].filter(Boolean).join("\n");
 
   return message.reply({

@@ -3,7 +3,7 @@
 async function stopMusic(message) {
   const queue = await getQueue(message);
   if (!queue) {
-    return message.reply("Nao tem nenhuma musica tocando agora.").catch(() => null);
+    return message.reply("Não tem nenhuma música tocando agora.").catch(() => null);
   }
 
   queue.delete();

@@ -16,7 +16,7 @@ function registerEvents(client) {
     updateBotPresence(client, config.prefix);
     startSchedulers(client);
     await getMusicPlayer(client).catch(error => {
-      console.error("Falha ao inicializar player de musica:", error?.message || error);
+      console.error("Falha ao inicializar player de música:", error?.message || error);
     });
     console.log(`Online como ${client.user.tag}`);
   });

@@ -247,7 +247,7 @@ async function sendSalePaymentMessage(channel, interaction, config, panel, optio
 
   if (product.paymentMode === "budget" || product.sendQrCode === false) {
     const embed = new EmbedBuilder()
-      .setTitle("Orcamento solicitado")
+      .setTitle("Orçamento solicitado")
       .setColor(normalizeColor(product.embed?.color || config.menuColor))
       .setDescription([
         `Produto: **${product.name}**`,
@@ -282,7 +282,7 @@ async function sendManualPix(channel, config, product) {
       `Valor: **${formatCurrency(product.price)}**`,
       "",
       `Chave Pix: ${pix.manualKey ? `\`${pix.manualKey}\`` : "`não configurada`"}`,
-      pix.manualMessage || "Envie o comprovante apos o pagamento."
+      pix.manualMessage || "Envie o comprovante após o pagamento."
     ].join("\n"));
   if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
   await channel.send({ embeds: [embed] }).catch(() => null);
@@ -298,7 +298,7 @@ async function sendSalePaymentForAmount(interaction, amount) {
   const pricedProduct = {
     ...product,
     price: amount,
-    name: `${product.name} - Orcamento`
+    name: `${product.name} - Orçamento`
   };
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   if (config.sales?.pix?.mode === "mercadopago") await sendMercadoPagoPix(interaction.channel, interaction, config, pricedProduct);
@@ -583,7 +583,7 @@ function getTicketPanel(config, panelId, scope = "ticket") {
 
   return {
     id: "default",
-    name: scope === "sales" ? "Ticket de venda padrao" : "Ticket padrao",
+    name: scope === "sales" ? "Ticket de venda padrão" : "Ticket padrão",
     categoryId: root.categoryId,
     panelChannelId: root.panelChannelId,
     staffRoleId: root.staffRoleId,
@@ -751,7 +751,7 @@ async function closeTicket(interaction, reason = "Sem motivo informado.", report
       reason,
       ticket
     })
-    : "Não foi poss?vel gerar transcript.";
+    : "Não foi possível gerar transcript.";
 
   saveGuildConfig(interaction.guild.id, cfg => {
     mutateScopedTicketConfig(cfg, scope, scoped => {
@@ -981,7 +981,7 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Mensagens: **${list.length}** (${userMessages.length} usuários / ${botMessages.length} bot)`,
     option ? `Categoria/Opção: **${option.title}**` : null,
     "",
-    "**Resumo autom?tico**",
+    "**Resumo automático**",
     summaryText.slice(0, 1700)
   ].filter(line => line !== null).join("\n");
 
@@ -998,8 +998,8 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     `Hora de encerramento: ${formatReportTime(Date.now())}`,
     "Canal de atendimento: [x] Discord  [ ] WhatsApp  [ ] E-mail  [ ] Outro",
     ticket.type === "sales"
-      ? "Tipo de atendimento: [ ] Suporte tecnico  [x] Venda  [ ] Pos-venda  [ ] Reclamacao"
-      : "Tipo de atendimento: [x] Suporte tecnico  [ ] Venda  [ ] Pos-venda  [ ] Reclamacao",
+      ? "Tipo de atendimento: [ ] Suporte técnico  [x] Venda  [ ] Pós-venda  [ ] Reclamação"
+      : "Tipo de atendimento: [x] Suporte técnico  [ ] Venda  [ ] Pós-venda  [ ] Reclamação",
     "",
     "2. DADOS DO CLIENTE",
     `Nome / Nick: ${ownerTag}`,
@@ -1046,13 +1046,13 @@ function buildTicketReport(interaction, config, ticket, messages, reason, report
     "",
     "7. AVALIACAO DE SATISFACAO E OBSERVACOES",
     "Nota do cliente (NPS): [ ] 1  [ ] 2  [ ] 3  [ ] 4  [ ] 5",
-    "Notas internas do tecnico:",
+    "Notas internas do técnico:",
     `Motivo do fechamento: ${reason}`,
     notes,
     "",
     "Reincidência do problema? [ ] Sim  [ ] Não  [ ] Primeira vez",
-    "Sugestoes de melhoria: Não informado",
-    "Encaminhamento: [x] Nenhum  [ ] Outro tecnico  [ ] Financeiro  [ ] Suporte avançado",
+    "Sugestões de melhoria: Não informado",
+    "Encaminhamento: [x] Nenhum  [ ] Outro técnico  [ ] Financeiro  [ ] Suporte avançado",
     "",
     "Assinatura do Tecnico: _______________________",
     "Confirmação do Cliente: _______________________",

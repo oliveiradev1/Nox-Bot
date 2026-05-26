@@ -104,7 +104,7 @@ function buildSessionComponents(session) {
 
 function embedEditorMessage(session, ownerId) {
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`embededit:edit:${ownerId}`).setLabel("Editar informaÁıes").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`embededit:edit:${ownerId}`).setLabel("Editar informa√ß√µes").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`embededit:update:${ownerId}`).setLabel("Atualizar mensagem").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`embededit:send:${ownerId}`).setLabel("Enviar embed").setStyle(ButtonStyle.Secondary)
   );
@@ -144,10 +144,10 @@ function embedBuilderPanel(session, ownerId, page = "main") {
 function selectPlaceholder(page) {
   const placeholders = {
     main: "Selecione o que deseja configurar",
-    content: "Configurar conte˙do da embed",
+    content: "Configurar conte√∫do da embed",
     images: "Configurar imagens da embed",
     extras: "Configurar extras da embed",
-    buttons: "Gerenciar botıes da embed"
+    buttons: "Gerenciar bot√µes da embed"
   };
   return placeholders[page] || placeholders.main;
 }
@@ -155,8 +155,8 @@ function selectPlaceholder(page) {
 function selectOptions(page) {
   if (page === "content") {
     return [
-      { label: "Definir TÌtulo", value: "title" },
-      { label: "Definir DescriÁ„o", value: "description" },
+      { label: "Definir T√≠tulo", value: "title" },
+      { label: "Definir Descri√ß√£o", value: "description" },
       { label: "Definir Cor", value: "color" },
       { label: "Voltar", value: "back" }
     ];
@@ -178,8 +178,8 @@ function selectOptions(page) {
   }
   if (page === "buttons") {
     return [
-      { label: "Adicionar Bot„o", value: "buttonAdd" },
-      { label: "Remover Botıes", value: "buttonClear" },
+      { label: "Adicionar Bot√£o", value: "buttonAdd" },
+      { label: "Remover Bot√µes", value: "buttonClear" },
       { label: "Voltar", value: "back" }
     ];
   }
@@ -191,11 +191,11 @@ function selectOptions(page) {
     ];
   }
   return [
-    { label: "Configurar Embed", description: "TÌtulo, descriÁ„o, cor, etc.", value: "content" },
+    { label: "Configurar Embed", description: "T√≠tulo, descri√ß√£o, cor, etc.", value: "content" },
     { label: "Configurar Imagens", description: "Thumbnail e imagem principal", value: "images" },
     { label: "Configurar Extras", description: "Footer, author, etc.", value: "extras" },
     { label: "Gerenciar Fields", description: "Adicionar ou remover campos", value: "fields" },
-    { label: "Gerenciar Botıes", description: "Adicionar, editar ou remover botıes", value: "buttons" },
+    { label: "Gerenciar Bot√µes", description: "Adicionar, editar ou remover bot√µes", value: "buttons" },
     { label: "Limpar Embed", description: "Remove imagens, fields e extras", value: "clear" },
     { label: "Enviar Embed", description: "Finalizar e enviar a embed", value: "send" }
   ];

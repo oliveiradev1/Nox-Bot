@@ -16,12 +16,12 @@ async function runMessageSecurity(message, config) {
   if (s.antiLinks && hasLink) {
     await applySecurityAction(message, s, "Anti links");
     await message.channel
-      .send(`${message.author}, links n�o sao permitidos.`)
+      .send(`${message.author}, links não sao permitidos.`)
       .then(msg => setTimeout(() => msg.delete().catch(() => null), 5000))
       .catch(() => null);
     return sendLog(message.guild, "security", userLogEmbed("Anti links", message.member || message.author, [
       `Canal: ${message.channel}`,
-      "Acao: **mensagem removida**"
+      "Ação: **mensagem removida**"
     ], 0xff4d4f));
   }
 
@@ -29,7 +29,7 @@ async function runMessageSecurity(message, config) {
     await applySecurityAction(message, s, "Anti everyone/here");
     return sendLog(message.guild, "security", userLogEmbed("Anti everyone/here", message.member || message.author, [
       `Canal: ${message.channel}`,
-      "Acao: **tentou mencionar everyone/here**"
+      "Ação: **tentou mencionar everyone/here**"
     ], 0xff4d4f));
   }
 
@@ -48,7 +48,7 @@ async function runMessageSecurity(message, config) {
     spamMap.set(key, []);
     return sendLog(message.guild, "security", userLogEmbed("Anti spam", message.member || message.author, [
       `Canal: ${message.channel}`,
-      `Acao: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
+      `Ação: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
     ], 0xff4d4f));
   }
 
@@ -66,8 +66,8 @@ async function runMessageSecurity(message, config) {
     await triggerEmergencyMode(message.guild, "Flood rapido detectado");
     return sendLog(message.guild, "security", userLogEmbed("Anti flood", message.member || message.author, [
       `Canal: ${message.channel}`,
-      "Deteccao: **4 mensagens em ate 2 segundos**",
-      `Acao: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
+      "Detecção: **4 mensagens em até 2 segundos**",
+      `Ação: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
     ], 0xff4d4f));
   }
 }

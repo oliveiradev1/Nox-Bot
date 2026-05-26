@@ -12,7 +12,7 @@ function registerModerationEvents(client) {
     if (config.security.enabled && config.security.antiBan && !(executor && isTrustedActor(config, executor.id, Boolean(executor.bot)))) {
       await ban.guild.members.unban(ban.user.id, "Anti ban Nox Tweaks").catch(() => null);
       await sendLog(ban.guild, "ban", userLogEmbed("Anti ban", ban.user, [
-        "Ação: **usuário desbanido automáticamente**",
+        "AÃ§Ã£o: **usuÃ¡rio desbanido automÃ¡ticamente**",
         "Verifique auditoria do servidor."
       ], config.menuColor));
       if (executor) {
@@ -22,16 +22,16 @@ function registerModerationEvents(client) {
         ]);
       }
     } else {
-      await sendLog(ban.guild, "ban", userLogEmbed("Usuário banido", ban.user, [
-        "Ação: **banido do servidor**"
+      await sendLog(ban.guild, "ban", userLogEmbed("UsuÃ¡rio banido", ban.user, [
+        "AÃ§Ã£o: **banido do servidor**"
       ], config.menuColor));
     }
   });
 
   client.on("guildBanRemove", async (ban) => {
     const config = getGuildConfig(ban.guild.id);
-    await sendLog(ban.guild, "unban", userLogEmbed("Usuário desbanido", ban.user, [
-      "Ação: **desbanido do servidor**"
+    await sendLog(ban.guild, "unban", userLogEmbed("UsuÃ¡rio desbanido", ban.user, [
+      "AÃ§Ã£o: **desbanido do servidor**"
     ], config.menuColor));
   });
 }

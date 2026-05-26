@@ -30,7 +30,7 @@ async function loadExtractors(activePlayer) {
     const youtubeiEnabled = String(process.env.ENABLE_YOUTUBEI || "").toLowerCase() === "true";
     if (youtubeiEnabled) {
       await activePlayer.extractors.register(YoutubeiExtractor, {}).catch(error => {
-        console.warn("Nao foi possivel registrar YoutubeiExtractor:", error?.message || error);
+        console.warn("Não foi possível registrar YoutubeiExtractor:", error?.message || error);
       });
     }
     extractorsReady = true;

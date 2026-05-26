@@ -25,7 +25,7 @@ function registerVoiceEvents(client) {
       return sendLog(newState.guild, "voiceTraffic", userLogEmbed("Moveu de call", newState.member, [
         `Antes: <#${oldState.channelId}>`,
         `Depois: <#${newState.channelId}>`,
-        `Hor·rio: <t:${Math.floor(Date.now() / 1000)}:T>`
+        `Hor√°rio: <t:${Math.floor(Date.now() / 1000)}:T>`
       ], config.menuColor));
     }
   });

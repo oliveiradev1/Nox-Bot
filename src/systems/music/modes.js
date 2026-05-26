@@ -4,7 +4,7 @@ const { getQueue } = require("./queue");
 async function setLoopMode(message) {
   const queue = await getQueue(message);
   if (!queue?.currentTrack) {
-    return message.reply("Nao tem nenhuma musica tocando para colocar em loop.").catch(() => null);
+    return message.reply("Não tem nenhuma música tocando para colocar em loop.").catch(() => null);
   }
 
   const nextMode = queue.repeatMode === QueueRepeatMode.QUEUE ? QueueRepeatMode.OFF : QueueRepeatMode.QUEUE;
@@ -16,7 +16,7 @@ async function setLoopMode(message) {
 async function setAutoplayMode(message) {
   const queue = await getQueue(message);
   if (!queue?.currentTrack) {
-    return message.reply("Toque uma musica primeiro para eu usar ela como referencia.").catch(() => null);
+    return message.reply("Toque uma música primeiro para eu usar ela como referência.").catch(() => null);
   }
 
   const nextMode = queue.repeatMode === QueueRepeatMode.AUTOPLAY ? QueueRepeatMode.OFF : QueueRepeatMode.AUTOPLAY;

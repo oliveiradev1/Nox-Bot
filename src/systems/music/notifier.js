@@ -23,7 +23,7 @@ function notifyMusicError(queue, error) {
   if (isAbortError(error)) return;
   const channel = queue?.metadata?.channel;
   if (!channel?.send) return;
-  channel.send(`Erro no player de musica: \`${cleanError(error?.message || error)}\``).catch(() => null);
+  channel.send(`Erro no player de música: \`${cleanError(error?.message || error)}\``).catch(() => null);
 }
 
 module.exports = {

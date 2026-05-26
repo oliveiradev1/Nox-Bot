@@ -184,7 +184,7 @@ function startConfigBackupScheduler(client) {
       const backupChannel = backupCfg.channelId ? guild.channels.cache.get(backupCfg.channelId) : null;
       if (backupChannel?.isTextBased?.()) {
         await backupChannel.send({
-          content: `Backup de configuracao gerado em <t:${Math.floor(now / 1000)}:F>.`,
+          content: `Backup de configuração gerado em <t:${Math.floor(now / 1000)}:F>.`,
           files: [backupFile]
         }).catch(() => null);
       }

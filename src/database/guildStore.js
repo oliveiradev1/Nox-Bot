@@ -123,7 +123,7 @@ async function initDatabase() {
   cache = readDb();
 
   if (!process.env.MONGO_URI) {
-    console.log("MONGO_URI n„o definido. Usando JSON local como banco.");
+    console.log("MONGO_URI n√£o definido. Usando JSON local como banco.");
     return;
   }
 
@@ -157,7 +157,7 @@ async function connectMongo() {
     console.log(`MongoDB conectado para bot ${BOT_SCOPE}. JSON local ficou como fallback.`);
   } catch (error) {
     mongoOnline = false;
-    console.error("N„o foi poss?vel conectar ao MongoDB. Usando JSON local como fallback.", error.message);
+    console.error("N√£o foi poss√≠vel conectar ao MongoDB. Usando JSON local como fallback.", error.message);
   }
 }
 
@@ -186,7 +186,7 @@ async function persistGuildToMongo(guildId, config) {
     );
   } catch (error) {
     mongoOnline = false;
-    console.error("MongoDB caiu. Salvando apenas no JSON local atÈ reiniciar/reconectar.", error.message);
+    console.error("MongoDB caiu. Salvando apenas no JSON local at√© reiniciar/reconectar.", error.message);
   }
 }
 

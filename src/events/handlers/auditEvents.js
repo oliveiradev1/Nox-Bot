@@ -100,7 +100,7 @@ async function handleAntiNuke(config, guild, executor, settingKey, reason) {
     await target.ban({ reason: `Anti-nuke: ${reason}` }).catch(() => null);
     await alertIncident(guild, "Anti-nuke acionado", [
       `Executor: <@${target.id}>`,
-      `Acao: **ban**`,
+      `Ação: **ban**`,
       `Motivo: ${reason}`
     ]);
     return;
@@ -111,7 +111,7 @@ async function handleAntiNuke(config, guild, executor, settingKey, reason) {
     await target.ban({ reason: `Anti-nuke: ${reason}` }).catch(() => null);
     await alertIncident(guild, "Anti-nuke acionado", [
       `Executor: <@${target.id}>`,
-      "Acao: **ban**",
+      "Ação: **ban**",
       `Motivo: ${reason}`
     ]);
     return;
@@ -120,7 +120,7 @@ async function handleAntiNuke(config, guild, executor, settingKey, reason) {
     await target.kick(`Anti-nuke: ${reason}`).catch(() => null);
     await alertIncident(guild, "Anti-nuke acionado", [
       `Executor: <@${target.id}>`,
-      "Acao: **kick**",
+      "Ação: **kick**",
       `Motivo: ${reason}`
     ]);
     return;
@@ -128,7 +128,7 @@ async function handleAntiNuke(config, guild, executor, settingKey, reason) {
   await target.timeout(Math.max(5, Number(config.security.timeoutSeconds) || 60) * 1000, `Anti-nuke: ${reason}`).catch(() => null);
   await alertIncident(guild, "Anti-nuke acionado", [
     `Executor: <@${target.id}>`,
-    "Acao: **timeout**",
+    "Ação: **timeout**",
     `Motivo: ${reason}`
   ]);
 }

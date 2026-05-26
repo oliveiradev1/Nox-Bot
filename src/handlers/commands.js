@@ -99,7 +99,7 @@ async function handleMessageCreate(message) {
   const [command, subcommand] = message.content.slice(config.prefix.length).trim().split(/\s+/);
   const cmd = command?.toLowerCase();
   if (isBlockedByEmergencyMode(config, cmd, message.author.id)) {
-    return message.reply("Modo emergencia ativo: comandos sensiveis temporariamente bloqueados.").catch(() => null);
+    return message.reply("Modo emergência ativo: comandos sensíveis temporariamente bloqueados.").catch(() => null);
   }
   if (await hitSensitiveCommandRateLimit(message, config, cmd)) return;
 
@@ -273,8 +273,8 @@ async function hitSensitiveCommandRateLimit(message, config, cmd) {
     `Comando: \`${cmd}\``,
     `Limite: ${limit}/${Math.floor(windowMs / 1000)}s`
   ]);
-  await message.member.timeout(Math.max(5, Number(config.security?.timeoutSeconds) || 60) * 1000, "Rate-limit de comandos sensiveis").catch(() => null);
-  await message.reply("Comandos sensiveis em excesso detectados. Voce foi temporariamente limitado.").catch(() => null);
+  await message.member.timeout(Math.max(5, Number(config.security?.timeoutSeconds) || 60) * 1000, "Rate-limit de comandos sensíveis").catch(() => null);
+  await message.reply("Comandos sensíveis em excesso detectados. Você foi temporariamente limitado.").catch(() => null);
   return true;
 }
 
@@ -754,10 +754,10 @@ function callPanel(guild, config) {
       "**Informações**",
       `Status: **${call.connected ? "Conectado" : "Desconectado"}**`,
       `Canal: ${channel ? `${channel}` : "`não configurado`"}`,
-      `Ultima Conexao: **${uptime}**`,
+      `Última Conexão: **${uptime}**`,
       "",
       "**Observações**",
-      "Após definir uma call e conectar o bot, ele ficara conectado 24/7."
+      "Após definir uma call e conectar o bot, ele ficará conectado 24/7."
     ].join("\n"))
     .setThumbnail(guild.client.user.displayAvatarURL({ size: 256 }))
     .setFooter({ text: "Nox Tweaks" })
@@ -805,11 +805,11 @@ function helpEmbed(message, config) {
       [`${p}site`, "Mostra o link oficial da Nox Tweaks."]
     ]],
     ["Musica", [
-      [`${p}p <link ou nome>`, "Toca ou adiciona uma musica na fila."],
-      [`${p}play <link ou nome>`, "Alias do comando de tocar musica."],
+      [`${p}p <link ou nome>`, "Toca ou adiciona uma música na fila."],
+      [`${p}play <link ou nome>`, "Alias do comando de tocar música."],
       [`${p}loop`, "Ativa/desativa loop da fila atual."],
-      [`${p}autoplay`, "Ativa/desativa recomendacoes baseadas na musica atual."],
-      [`${p}stop`, "Para a musica e limpa a fila."]
+      [`${p}autoplay`, "Ativa/desativa recomendações baseadas na música atual."],
+      [`${p}stop`, "Para a música e limpa a fila."]
     ]],
     ["Administracao", [
       [`${p}bot-call`, "Abre o painel da call 24/7."],
