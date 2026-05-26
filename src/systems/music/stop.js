@@ -1,11 +1,9 @@
-const { useQueue } = require("discord-player");
-const { getMusicPlayer } = require("./player");
+ï»¿const { getQueue } = require("./queue");
 
 async function stopMusic(message) {
-  await getMusicPlayer(message.client);
-  const queue = useQueue(message.guild.id);
+  const queue = await getQueue(message);
   if (!queue) {
-    return message.reply("Não tem nenhuma musica tocando agora.").catch(() => null);
+    return message.reply("Nao tem nenhuma musica tocando agora.").catch(() => null);
   }
 
   queue.delete();
@@ -15,4 +13,3 @@ async function stopMusic(message) {
 module.exports = {
   stopMusic
 };
-

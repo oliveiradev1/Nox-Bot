@@ -1,4 +1,4 @@
-const { EmbedBuilder, PermissionsBitField } = require("discord.js");
+ï»¿const { EmbedBuilder, PermissionsBitField } = require("discord.js");
 const { normalizeColor } = require("../../utils/discord");
 const { getMusicPlayer } = require("./player");
 const { cleanError } = require("./utils");
@@ -36,7 +36,7 @@ async function playMusic(message, query, config) {
   }).catch(error => ({ error }));
 
   if (result?.error) {
-    return message.reply(`Não consegui tocar isso agora: \`${cleanError(result.error.message)}\``).catch(() => null);
+    return message.reply(`Nao consegui tocar isso agora: \`${cleanError(result.error.message)}\``).catch(() => null);
   }
 
   const track = result.track;
@@ -61,4 +61,5 @@ async function playMusic(message, query, config) {
 module.exports = {
   playMusic
 };
+
 

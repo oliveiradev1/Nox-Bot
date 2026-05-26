@@ -1,12 +1,18 @@
-const { useQueue } = require("discord-player");
-const { getGuildConfig } = require("../../database/guildStore");
+﻿const { getGuildConfig } = require("../../database/guildStore");
 const { EMPTY_CHANNEL_TIMEOUT_MS } = require("./constants");
+const { getQueueIfReady } = require("./queue");
 
 const leaveTimers = new Map();
 
 function handleMusicVoiceStateUpdate(oldState, newState) {
   const guild = newState.guild || oldState.guild;
   if (!guild) return;
+
+  const queue = getQueueIfReady(guild.id);
+  if (!queue) {
+    clearLeaveTimer(guild.id);
+    return;
+  }
 
   const botChannel = guild.members.me?.voice?.channel;
   if (!botChannel) {
@@ -16,12 +22,6 @@ function handleMusicVoiceStateUpdate(oldState, newState) {
 
   const changedBotChannel = oldState.channelId === botChannel.id || newState.channelId === botChannel.id;
   if (!changedBotChannel) return;
-
-  const queue = useQueue(guild.id);
-  if (!queue) {
-    clearLeaveTimer(guild.id);
-    return;
-  }
 
   const humansInChannel = botChannel.members.filter(member => !member.user.bot).size;
   if (humansInChannel > 0) {
@@ -45,7 +45,7 @@ function scheduleQueueLeave(guildId, channelId) {
 
   const timer = setTimeout(() => {
     leaveTimers.delete(guildId);
-    const queue = useQueue(guildId);
+    const queue = getQueueIfReady(guildId);
     if (!queue) return;
 
     const currentChannelId = queue.channel?.id || queue.connection?.channelId || null;
@@ -68,4 +68,3 @@ function clearLeaveTimer(guildId) {
 module.exports = {
   handleMusicVoiceStateUpdate
 };
-

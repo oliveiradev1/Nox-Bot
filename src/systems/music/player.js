@@ -35,6 +35,11 @@ async function loadExtractors(activePlayer) {
 }
 
 module.exports = {
-  getMusicPlayer
+  getMusicPlayer,
+  getMusicPlayerIfReady
 };
+
+function getMusicPlayerIfReady() {
+  return player;
+}
 

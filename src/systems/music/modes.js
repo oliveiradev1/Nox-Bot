@@ -1,11 +1,10 @@
-const { QueueRepeatMode, useQueue } = require("discord-player");
-const { getMusicPlayer } = require("./player");
+ï»¿const { QueueRepeatMode } = require("discord-player");
+const { getQueue } = require("./queue");
 
 async function setLoopMode(message) {
-  await getMusicPlayer(message.client);
-  const queue = useQueue(message.guild.id);
+  const queue = await getQueue(message);
   if (!queue?.currentTrack) {
-    return message.reply("Não tem nenhuma musica tocando para colocar em loop.").catch(() => null);
+    return message.reply("Nao tem nenhuma musica tocando para colocar em loop.").catch(() => null);
   }
 
   const nextMode = queue.repeatMode === QueueRepeatMode.QUEUE ? QueueRepeatMode.OFF : QueueRepeatMode.QUEUE;
@@ -15,8 +14,7 @@ async function setLoopMode(message) {
 }
 
 async function setAutoplayMode(message) {
-  await getMusicPlayer(message.client);
-  const queue = useQueue(message.guild.id);
+  const queue = await getQueue(message);
   if (!queue?.currentTrack) {
     return message.reply("Toque uma musica primeiro para eu usar ela como referencia.").catch(() => null);
   }
@@ -31,4 +29,3 @@ module.exports = {
   setAutoplayMode,
   setLoopMode
 };
-
