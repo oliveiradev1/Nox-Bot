@@ -1,4 +1,5 @@
 ﻿const { EmbedBuilder, PermissionsBitField } = require("discord.js");
+const { QueryType } = require("discord-player");
 const { normalizeColor } = require("../../utils/discord");
 const { getMusicPlayer } = require("./player");
 const { cleanError } = require("./utils");
@@ -20,7 +21,12 @@ async function playMusic(message, query, config) {
   }
 
   const musicPlayer = await getMusicPlayer(message.client);
+  const isUrlQuery = /^https?:\/\//i.test(query);
+  const searchEngine = isUrlQuery ? QueryType.AUTO : QueryType.YOUTUBE_SEARCH;
+
   const result = await musicPlayer.play(voiceChannel, query, {
+    searchEngine,
+    fallbackSearchEngine: QueryType.YOUTUBE_SEARCH,
     nodeOptions: {
       metadata: {
         channel: message.channel,
@@ -28,10 +34,12 @@ async function playMusic(message, query, config) {
         color: config.menuColor
       },
       selfDeaf: false,
+      bufferingTimeout: 12_000,
       leaveOnEmpty: false,
       leaveOnEmptyCooldown: EMPTY_CHANNEL_TIMEOUT_MS,
       leaveOnEnd: false,
-      leaveOnStop: false
+      leaveOnStop: false,
+      verifyFallbackStream: true
     }
   }).catch(error => ({ error }));
 
@@ -61,5 +69,3 @@ async function playMusic(message, query, config) {
 module.exports = {
   playMusic
 };
-
-
