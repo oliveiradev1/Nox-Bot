@@ -17,10 +17,10 @@ function mainMenu(config, requester, botUser) {
 
 function panelHeader(config, requester = null, botUser = null) {
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configura√ß√µes")
+    .setTitle("Central de ConfiguraÁıes")
     .setDescription([
-      requester ? `Solicitado por: ${requester}` : "Selecione uma op√ß√£o abaixo para configurar o bot.",
-      requester ? "Selecione uma op√ß√£o abaixo para configurar o bot." : null
+      requester ? `Solicitado por: ${requester}` : "Selecione uma opÁ„o abaixo para configurar o bot.",
+      requester ? "Selecione uma opÁ„o abaixo para configurar o bot." : null
     ].filter(Boolean).join("\n"))
     .setColor(normalizeColor(config.menuColor))
     .setThumbnail(botUser?.displayAvatarURL?.({ size: 256 }) || null)
@@ -32,14 +32,14 @@ function panelHeader(config, requester = null, botUser = null) {
 function serverMenu(config, requester = null, botUser = null) {
   const select = new StringSelectMenuBuilder()
     .setCustomId("server:open")
-    .setPlaceholder("Voltar para o In√≠cio")
+    .setPlaceholder("Voltar para o Inicio")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
-      { label: "P√°gina Inicial", value: "home" },
+      { label: "Voltar para o Inicio", value: "inicio" },
+      { label: "P·gina Inicial", value: "home" },
       { label: "Bem-vindo", value: "welcome" },
       { label: "Auto Cargo", value: "autorole" },
-      { label: "Auto Rea√ß√µes", value: "autoreactions" },
-      { label: "Rea√ß√µes por Usu√°rios", value: "userreactions" },
+      { label: "Auto ReaÁıes", value: "autoreactions" },
+      { label: "ReaÁıes por Usu·rios", value: "userreactions" },
       { label: "Auto Mensagem", value: "automessage" },
       { label: "Limpeza de mensagens", value: "messagecleanup" }
     );
@@ -56,35 +56,35 @@ function serverSectionMenu(config, section) {
   if (section === "welcome") return welcomeMenu(config);
   if (section === "autorole") return autoRoleMenu(config);
   if (section === "autoreactions") {
-    return simpleServerPanel(config, "Painel de Auto Rea√ß√µes", config.autoReactions?.enabled, [
-      `Rea√ß√µes Configuradas: **${config.autoReactions?.items?.length || 0}**`
+    return simpleServerPanel(config, "Painel de Auto ReaÁıes", config.autoReactions?.enabled, [
+      `ReaÁıes Configuradas: **${config.autoReactions?.items?.length || 0}**`
     ], [
       new ButtonBuilder().setCustomId("server:autoreactionsToggle").setLabel(config.autoReactions?.enabled ? "Desativar" : "Ativar").setStyle(config.autoReactions?.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
-      new ButtonBuilder().setCustomId("server:autoreactionAdd").setLabel("Adicionar Rea√ß√£o").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId("server:autoreactionList").setLabel("Listar Configura√ß√µes").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId("server:autoreactionRemove").setLabel("Remover Rea√ß√£o").setStyle(ButtonStyle.Danger)
+      new ButtonBuilder().setCustomId("server:autoreactionAdd").setLabel("Adicionar ReaÁ„o").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("server:autoreactionList").setLabel("Listar ConfiguraÁıes").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("server:autoreactionRemove").setLabel("Remover ReaÁ„o").setStyle(ButtonStyle.Danger)
     ]);
   }
   if (section === "userreactions") {
-    return simpleServerPanel(config, "Rea√ß√µes Personalizadas", config.userReactions?.enabled, [
-      `Usu√°rios Configurados: **${Object.keys(config.userReactions?.users || {}).length}**`,
+    return simpleServerPanel(config, "ReaÁıes Personalizadas", config.userReactions?.enabled, [
+      `Usu·rios Configurados: **${Object.keys(config.userReactions?.users || {}).length}**`,
       `Canais Permitidos: **${config.userReactions?.channels?.length || 0}**`
     ], [
       new ButtonBuilder().setCustomId("server:userreactionsToggle").setLabel(config.userReactions?.enabled ? "Desativar" : "Ativar").setStyle(config.userReactions?.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
       new ButtonBuilder().setCustomId("server:userreactionChannels").setLabel("Gerenciar Canais").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId("server:userreactionUsers").setLabel("Gerenciar Usu√°rios").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId("server:userreactionList").setLabel("Listar Configura√ß√µes").setStyle(ButtonStyle.Secondary)
+      new ButtonBuilder().setCustomId("server:userreactionUsers").setLabel("Gerenciar Usu·rios").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("server:userreactionList").setLabel("Listar ConfiguraÁıes").setStyle(ButtonStyle.Secondary)
     ]);
   }
   if (section === "automessage") {
     return simpleServerPanel(config, "Painel de Auto Mensagem", config.autoMessages?.enabled, [
       `Mensagens Configuradas: **${config.autoMessages?.items?.length || 0}**`,
-      "Voc√™ pode configurar at√© 10 canais para mensagens autom√°ticas."
+      "VocÍ pode configurar atÈ 10 canais para mensagens autom·ticas."
     ], [
       new ButtonBuilder().setCustomId("server:automessageToggle").setLabel(config.autoMessages?.enabled ? "Desativar" : "Ativar").setStyle(config.autoMessages?.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
       new ButtonBuilder().setCustomId("server:automessageAdd").setLabel("Configurar Mensagens").setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId("server:automessageList").setLabel("Listar Mensagens").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId("server:automessageReset").setLabel("Resetar Configura√ß√µes").setStyle(ButtonStyle.Danger)
+      new ButtonBuilder().setCustomId("server:automessageReset").setLabel("Resetar ConfiguraÁıes").setStyle(ButtonStyle.Danger)
     ]);
   }
   if (section === "messagecleanup") return messageCleanupMenu(config);
@@ -99,26 +99,26 @@ function messageCleanupMenu(config) {
     .setTitle("Painel - Limpeza de Mensagens")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informa√ß√µes**",
+      "**InformaÁıes**",
       `Status: **${cleanup.enabled ? "Ativado" : "Desativado"}**`,
       `Canais/Categorias: **${targets.length} configurado(s)**`,
       `Limpeza programada: **Diariamente as ${cleanup.time || "03:00"}**`,
       "",
       "**Embed de aviso**",
-      `T√≠tulo: **${embedData.title || "Limpeza de mensagens"}**`,
-      `Mensagem: ${embedData.description ? `\`${String(embedData.description).slice(0, 120)}\`` : "`n√£o configurada`"}`,
+      `TÌtulo: **${embedData.title || "Limpeza de mensagens"}**`,
+      `Mensagem: ${embedData.description ? `\`${String(embedData.description).slice(0, 120)}\`` : "`N„o configurada`"}`,
       "",
-      "**Observa√ß√µes**",
+      "**ObservaÁıes**",
       "O bot avisa os canais configurados 10 segundos antes da limpeza.",
       "Categorias limpam todos os canais de texto dentro delas.",
-      "Mensagens com mais de 14 dias n√£o ser√£o deletadas."
+      "Mensagens com mais de 14 dias N„o ser„o deletadas."
     ].join("\n"));
 
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("server:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("server:cleanupToggle").setLabel(cleanup.enabled ? "Desativar" : "Ativar").setStyle(cleanup.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
     new ButtonBuilder().setCustomId("server:cleanupTargets").setLabel("Configurar Canais").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("server:cleanupTime").setLabel("Configurar Hor√°rio").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("server:cleanupTime").setLabel("Configurar Hor·rio").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("server:cleanupEmbed").setLabel("Configurar Embed").setStyle(ButtonStyle.Primary)
   );
   const row2 = new ActionRowBuilder().addComponents(
@@ -134,21 +134,21 @@ function welcomeMenu(config) {
     .setTitle("Painel de Bem-Vindo")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informa√ß√µes**",
-      "Segue a informa√ß√£o abaixo:",
-      "`{member}` - Marca o usu√°rio;",
-      "`{username}` - Exibe o nome do usu√°rio;",
+      "**InformaÁıes**",
+      "Segue a informaÁ„o abaixo:",
+      "`{member}` - Marca o usu·rio;",
+      "`{username}` - Exibe o nome do usu·rio;",
       "`{servername}` - Exibe o nome do servidor;",
       "",
-      "**Configura√ß√µes**",
+      "**ConfiguraÁıes**",
       `Mensagem ao Entrar: **${w.enabled ? "Ativado" : "Desativado"}**`,
-      `Mensagem ap√≥s Registro: **${w.afterRegister ? "Ativado" : "Desativado"}**`,
+      `Mensagem apÛs Registro: **${w.afterRegister ? "Ativado" : "Desativado"}**`,
       `Mensagem na DM: **${w.dmEnabled ? "Ativado" : "Desativado"}**`,
-      `Canal: ${w.channelId ? `<#${w.channelId}>` : "`n√£o configurado`"}`,
-      `Tempo de exclus√£o: **${w.deleteAfter || 30} segundos**`,
+      `Canal: ${w.channelId ? `<#${w.channelId}>` : "`N„o configurado`"}`,
+      `Tempo de exclus„o: **${w.deleteAfter || 30} segundos**`,
       `Modo: **${w.mode || "Normal"}**`,
-      `Mensagem: **${w.message ? "Configurado" : "N√£o configurado"}**`,
-      `Imagem: ${w.image ? `[configurada](${w.image})` : "`n√£o configurado`"}`
+      `Mensagem: **${w.message ? "Configurado" : "N„o configurado"}**`,
+      `Imagem: ${w.image ? `[configurada](${w.image})` : "`N„o configurado`"}`
     ].join("\n"));
 
   const row1 = new ActionRowBuilder().addComponents(
@@ -178,16 +178,16 @@ function autoRoleMenu(config) {
     .setTitle("Painel de Auto Cargos")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informa√ß√µes**",
+      "**InformaÁıes**",
       `Status: **${a.enabled ? "Ativado" : "Desativado"}**`,
-      `Cargo Membros: ${a.roleId ? `<@&${a.roleId}>` : "`n√£o configurado`"}`,
-      `Cargo Bots: ${a.botRoleId ? `<@&${a.botRoleId}>` : "`n√£o configurado`"}`,
-      `Cargo Boosters: ${a.boosterRoleId ? `<@&${a.boosterRoleId}>` : "`n√£o configurado`"}`,
+      `Cargo Membros: ${a.roleId ? `<@&${a.roleId}>` : "`N„o configurado`"}`,
+      `Cargo Bots: ${a.botRoleId ? `<@&${a.botRoleId}>` : "`N„o configurado`"}`,
+      `Cargo Boosters: ${a.boosterRoleId ? `<@&${a.boosterRoleId}>` : "`N„o configurado`"}`,
       "",
-      "**Observa√ß√µes**",
-      "Cargo de membros ser√° dado apenas para pessoas ao entrar no servidor.",
-      "Cargo de bots ser√° dado apenas para bots ao entrar no servidor.",
-      "Cargo de booster ser√° dado quando algu√©m impulsionar seu servidor."
+      "**ObservaÁıes**",
+      "Cargo de membros ser· dado apenas para pessoas ao entrar no servidor.",
+      "Cargo de bots ser· dado apenas para bots ao entrar no servidor.",
+      "Cargo de booster ser· dado quando alguÈm impulsionar seu servidor."
     ].join("\n"));
 
   const row = new ActionRowBuilder().addComponents(
@@ -205,7 +205,7 @@ function simpleServerPanel(config, title, enabled, lines, buttons) {
     .setTitle(title)
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informa√ß√µes**",
+      "**InformaÁıes**",
       `Status: **${enabled ? "Ativado" : "Desativado"}**`,
       ...lines
     ].join("\n"));
@@ -223,9 +223,9 @@ function simpleServerPanel(config, title, enabled, lines, buttons) {
 function securityMenu(config, requester = null, botUser = null) {
   const select = new StringSelectMenuBuilder()
     .setCustomId("security:open")
-    .setPlaceholder("Voltar para o In√≠cio")
+    .setPlaceholder("Voltar para o Inicio")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
+      { label: "Voltar para o Inicio", value: "inicio" },
       { label: "Sistema inteiro", value: "enabled" },
       { label: "Anti links", value: "antiLinks" },
       { label: "Anti everyone/here", value: "antiEveryone" },
@@ -233,6 +233,10 @@ function securityMenu(config, requester = null, botUser = null) {
       { label: "Anti bot join", value: "antiBotJoin" },
       { label: "Anti deletar canais", value: "antiChannelDelete" },
       { label: "Anti deletar cargos", value: "antiRoleDelete" },
+      { label: "Anti criar canais", value: "antiChannelCreate" },
+      { label: "Anti criar cargos", value: "antiRoleCreate" },
+      { label: "Anti webhook", value: "antiWebhookCreate" },
+      { label: "Anti criacao em massa", value: "antiMassCreateEnabled" },
       { label: "Anti ban", value: "antiBan" }
     );
 
@@ -248,24 +252,38 @@ function securityOptionMenu(config, key) {
     antiBotJoin: "Anti bot join",
     antiChannelDelete: "Anti deletar canais",
     antiRoleDelete: "Anti deletar cargos",
+    antiChannelCreate: "Anti criar canais",
+    antiRoleCreate: "Anti criar cargos",
+    antiWebhookCreate: "Anti webhook",
+    antiMassCreateEnabled: "Anti criacao em massa",
     antiBan: "Anti ban"
   };
-  const active = Boolean(config.security[key]);
+  const active = key === "antiMassCreateEnabled"
+    ? Boolean(config.security?.antiMassCreate?.enabled)
+    : Boolean(config.security[key]);
   const embed = new EmbedBuilder()
     .setTitle(`Seguranca - ${labels[key] || key}`)
     .setColor(active ? 0x28a745 : 0xff4d4f)
     .setDescription([
       `Status: **${active ? "ativado" : "desativado"}**`,
-      `A√ß√£o: **${config.security.action || "timeout"}**`,
-      `Modo observar: **${config.security.observeOnly ? "Sim" : "N√£o"}**`,
-      `Spam: **${config.security.spamLimit || 6} msg / ${config.security.spamWindowSeconds || 6}s**`,
-      "Use os bot√µes abaixo para modificar esta prote√ß√£o."
+      `Acao: **${config.security.action || "timeout"}**`,
+      `Modo observar: **${config.security.observeOnly ? "Sim" : "Nao"}**`,
+      `Spam: **${config.security.spamLimit || 4} msg / ${config.security.spamWindowSeconds || 2}s**`,
+      `Confiaveis: **${(config.security?.trustedUserIds || []).length} usuarios / ${(config.security?.trustedBotIds || []).length} bots**`,
+      `Quarentena bot: **${config.security?.botQuarantine?.enabled ? "on" : "off"}**`,
+      `Anti-massa: **${config.security?.antiMassCreate?.enabled ? "on" : "off"}**`,
+      `Rate comando: **${config.security?.commandRateLimit?.enabled ? "on" : "off"}**`,
+      `Alerta DM dono: **${config.security?.incidentAlerts?.dmOwner ? "on" : "off"}**`,
+      `Backup config: **${config.security?.configBackups?.enabled ? "on" : "off"}**`,
+      `Emergencia: **${config.security?.emergencyMode?.enabled ? "on" : "off"}**`,
+      "Use os botoes abaixo para modificar esta protecao."
     ].join("\n"));
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`security:set:${key}:on`).setLabel("Ativar").setStyle(ButtonStyle.Success).setDisabled(active),
     new ButtonBuilder().setCustomId(`security:set:${key}:off`).setLabel("Desativar").setStyle(ButtonStyle.Danger).setDisabled(!active),
-    new ButtonBuilder().setCustomId("security:back").setLabel("Voltar seguran√ßa").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("security:settings").setLabel("Puni√ß√µes/Limites").setStyle(ButtonStyle.Primary)
+    new ButtonBuilder().setCustomId("security:back").setLabel("Voltar seguranca").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("security:settings").setLabel("Punicoes/Limites").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("security:advanced").setLabel("Avancado").setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row] };
 }
@@ -300,9 +318,9 @@ function logMenu(config, requester = null, botUser = null) {
       "**Bots adicionados**",
       `Bots adicionados -> ${channel("antiBot")}`,
       "",
-      "**Entrada e Sa√≠da**",
+      "**Entrada e SaÌda**",
       `Entrada de membros -> ${channel("memberJoin")}`,
-      `Sa√≠da de membros -> ${channel("memberLeave")}`,
+      `SaÌda de membros -> ${channel("memberLeave")}`,
       "",
       "**Mensagens**",
       `Mensagens apagadas -> ${channel("messageDelete")}`,
@@ -311,23 +329,23 @@ function logMenu(config, requester = null, botUser = null) {
       "**Boosters**",
       `Impulsos do servidor -> ${channel("booster")}`,
       "",
-      "**Tr√°fego de voz**",
-      `Tr√°fego de voz -> ${channel("voiceTraffic")}`
+      "**Tr·fego de voz**",
+      `Tr·fego de voz -> ${channel("voiceTraffic")}`
     ].filter(Boolean).join("\n"));
 
   const select = new StringSelectMenuBuilder()
     .setCustomId("log:open")
-    .setPlaceholder("Voltar para o In√≠cio")
+    .setPlaceholder("Voltar para o Inicio")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
+      { label: "Voltar para o Inicio", value: "inicio" },
       { label: "Banimentos", value: "ban" },
       { label: "Cargos", value: "roleCreate" },
       { label: "Canais", value: "channelCreate" },
       { label: "Mensagens", value: "messageDelete" },
-      { label: "Tr√°fego de voz", value: "voiceTraffic" },
+      { label: "Tr·fego de voz", value: "voiceTraffic" },
       { label: "Bots Adicionados", value: "antiBot" },
       { label: "Entrada de Membros", value: "memberJoin" },
-      { label: "Sa√≠da de Membros", value: "memberLeave" },
+      { label: "SaÌda de Membros", value: "memberLeave" },
       { label: "Membros Silenciados", value: "muteText" },
       { label: "Boosters", value: "booster" }
     );
@@ -346,14 +364,14 @@ function feedbackMenu(config, requester = null, botUser = null) {
     .setTitle("Sistema de Feedback")
     .setDescription([
       requester ? `Solicitado por: ${requester}` : null,
-      "**Configura√ß√µes**",
+      "**ConfiguraÁıes**",
       `Status: **${feedback.enabled !== false ? "Ativado" : "Desativado"}**`,
-      `Canal de feedback: ${feedback.channelId ? `<#${feedback.channelId}>` : "`n√£o configurado`"}`,
+      `Canal de feedback: ${feedback.channelId ? `<#${feedback.channelId}>` : "`N„o configurado`"}`,
       "",
       "**Mensagem DM**",
-      feedback.message ? `\`\`\`${String(feedback.message).slice(0, 900)}\`\`\`` : "`padr√£o`",
+      feedback.message ? `\`\`\`${String(feedback.message).slice(0, 900)}\`\`\`` : "`padr„o`",
       "**Mensagem se DM estiver fechada**",
-      feedback.fallbackMessage ? `\`\`\`${String(feedback.fallbackMessage).slice(0, 900)}\`\`\`` : "`padr√£o`"
+      feedback.fallbackMessage ? `\`\`\`${String(feedback.fallbackMessage).slice(0, 900)}\`\`\`` : "`padr„o`"
     ].filter(Boolean).join("\n"));
 
   const row = new ActionRowBuilder().addComponents(
@@ -370,19 +388,19 @@ function feedbackMenu(config, requester = null, botUser = null) {
 function reportsMenu(config, requester = null, botUser = null) {
   const reports = config.reports || {};
   const embed = panelHeader(config, requester, botUser)
-    .setTitle("Relat√≥rios Autom√°ticos")
+    .setTitle("RelatÛrios Autom·ticos")
     .setDescription([
       requester ? `Solicitado por: ${requester}` : null,
-      "**Configura√ß√µes**",
+      "**ConfiguraÁıes**",
       `Status: **${reports.enabled !== false ? "Ativado" : "Desativado"}**`,
-      `Canal de relat√≥rios: ${reports.channelId ? `<#${reports.channelId}>` : "`n√£o configurado`"}`,
+      `Canal de relatÛrios: ${reports.channelId ? `<#${reports.channelId}>` : "`N„o configurado`"}`,
       "",
-      "Quando um ticket for fechado, o bot envia um resumo com dono, respons√°vel, hor√°rios, motivo, quantidade de mensagens e arquivo `.txt` com os detalhes."
+      "Quando um ticket for fechado, o bot envia um resumo com dono, respons·vel, hor·rios, motivo, quantidade de mensagens e arquivo `.txt` com os detalhes."
     ].filter(Boolean).join("\n"));
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("reports:toggle").setLabel(reports.enabled !== false ? "Desativar" : "Ativar").setStyle(reports.enabled !== false ? ButtonStyle.Danger : ButtonStyle.Success),
-    new ButtonBuilder().setCustomId("reports:setChannel").setLabel("Canal Relat√≥rios").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("reports:setChannel").setLabel("Canal RelatÛrios").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("menu:back").setLabel("Voltar").setStyle(ButtonStyle.Primary)
   );
 
@@ -393,22 +411,22 @@ function oldSalesMenu(config, requester = null, botUser = null) {
   const sales = config.sales || {};
   const products = Object.keys(sales.products || {});
   const embed = panelHeader(config, requester, botUser)
-    .setTitle("Configura√ß√µes - Vendas")
+    .setTitle("ConfiguraÁıes - Vendas")
     .setDescription([
       requester ? `Solicitado por: ${requester}` : null,
       "**Loja**",
       `Produtos cadastrados: **${products.length}**`,
       `Pix ativo: **${sales.pix?.mode === "mercadopago" ? "Mercado Pago" : "Manual"}**`,
-      `Cargos respons√°veis: ${formatRoleIds(sales.managerRoleIds)}`,
+      `Cargos respons·veis: ${formatRoleIds(sales.managerRoleIds)}`,
       "",
-      "Selecione uma op√ß√£o abaixo para configurar a loja."
+      "Selecione uma opÁ„o abaixo para configurar a loja."
     ].filter(Boolean).join("\n"));
 
   const select = new StringSelectMenuBuilder()
     .setCustomId("sales:open")
     .setPlaceholder("Vendas")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
+      { label: "Voltar para o Inicio", value: "inicio" },
       { label: "Pix", value: "pix" },
       { label: "Cadastrar Produto", value: "createProduct" },
       { label: "Gerenciar Produto", value: "manageProduct" }
@@ -548,7 +566,7 @@ function salesPixMenu(config) {
   const pix = sales.pix || {};
   const channels = sales.channels || {};
   const embed = new EmbedBuilder()
-    .setTitle("Configura√ß√µes - Loja")
+    .setTitle("ConfiguraÁıes - Loja")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Pix**",
@@ -557,12 +575,12 @@ function salesPixMenu(config) {
       `Pix Manual: ${pix.manualKey ? "`configurado`" : "`N/A`"}`,
       "",
       "**Cargos e canais**",
-      `Cargos respons√°veis: ${formatRoleIds(sales.managerRoleIds)}`,
-      `Canal de aprova√ß√µes: ${channels.approvalsChannelId ? `<#${channels.approvalsChannelId}>` : "`N/A`"}`,
+      `Cargos respons·veis: ${formatRoleIds(sales.managerRoleIds)}`,
+      `Canal de aprovaÁıes: ${channels.approvalsChannelId ? `<#${channels.approvalsChannelId}>` : "`N/A`"}`,
       `Pendentes/canceladas: ${channels.pendingChannelId ? `<#${channels.pendingChannelId}>` : "`N/A`"}`,
       `Categoria venda: ${channels.saleCategoryId ? `<#${channels.saleCategoryId}>` : "`N/A`"}`,
       "",
-      "**Observa√ß√µes**",
+      "**ObservaÁıes**",
       "Use Resetar tudo para limpar token, Pix manual, cargos e canais desta tela."
     ].join("\n"));
 
@@ -583,20 +601,20 @@ function salesPixMenu(config) {
 function salesChannelsMenu(config) {
   const channels = config.sales?.channels || {};
   const embed = new EmbedBuilder()
-    .setTitle("Configura√ß√µes da Loja")
+    .setTitle("ConfiguraÁıes da Loja")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      `Canal de aprova√ß√µes: ${channels.approvalsChannelId ? `<#${channels.approvalsChannelId}>` : "`N/A`"}`,
+      `Canal de aprovaÁıes: ${channels.approvalsChannelId ? `<#${channels.approvalsChannelId}>` : "`N/A`"}`,
       `Compras pendentes/canceladas: ${channels.pendingChannelId ? `<#${channels.pendingChannelId}>` : "`N/A`"}`,
       `Categoria dos canais de venda: ${channels.saleCategoryId ? `<#${channels.saleCategoryId}>` : "`N/A`"}`,
       "",
-      "Use os seletores abaixo para escolher cada informa√ß√£o."
+      "Use os seletores abaixo para escolher cada informaÁ„o."
     ].join("\n"));
   const select = new StringSelectMenuBuilder()
     .setCustomId("sales:channelField")
-    .setPlaceholder("Selecione o campo para configurar")
+    .setPlaceholder("SeleÁ„o campo para configurar")
     .addOptions(
-      { label: "Canal de aprova√ß√µes", value: "approvalsChannelId" },
+      { label: "Canal de aprovaÁıes", value: "approvalsChannelId" },
       { label: "Canal pendentes/canceladas", value: "pendingChannelId" },
       { label: "Categoria dos canais de venda", value: "saleCategoryId" }
     );
@@ -611,10 +629,10 @@ function salesProductCreateMenu(config) {
     .setTitle("Cadastro de produtos")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "Preencha as informa√ß√µes do produto pelo bot√£o abaixo.",
+      "Preencha as informaÁıes do produto pelo bot„o abaixo.",
       "",
       "**Campos**",
-      "Nome, descri√ß√£o e valor."
+      "Nome, descriÁ„o e valor."
     ].join("\n"));
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("sales:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
@@ -636,9 +654,9 @@ function salesProductListMenu(config) {
     .setDescription([
       `Produto Atual: ${selected ? `\`${selected.name}\`` : "`Nenhum`"}`,
       `Valor: **${selected ? formatCurrency(selected.price) : "R$ 0,00"}**`,
-      `Descri√ß√£o: ${selected?.description ? `\`${selected.description.slice(0, 80)}\`` : "`-`"}`,
+      `DescriÁ„o: ${selected?.description ? `\`${selected.description.slice(0, 80)}\`` : "`-`"}`,
       `Estoque: **${selected?.stock ?? "-"}**`,
-      `Canal Venda: ${selected?.salePanelId ? "`configurado`" : "`N√£o informado!`"}`
+      `Canal Venda: ${selected?.salePanelId ? "`configurado`" : "`N„o informado!`"}`
     ].join("\n"));
 
   const options = entries.slice(0, 25).map(([id, product]) => ({
@@ -651,7 +669,7 @@ function salesProductListMenu(config) {
 
   const select = new StringSelectMenuBuilder()
     .setCustomId("sales:productSelect")
-    .setPlaceholder("P√°gina 1 de 1")
+    .setPlaceholder("P·gina 1 de 1")
     .setDisabled(!entries.length)
     .addOptions(options);
 
@@ -675,9 +693,9 @@ function salesProductManageMenu(config, productId = null) {
       `Produto Atual: \`${product.name}\``,
       `Valor: **${formatCurrency(product.price)}**`,
       `Pagamento: **${product.paymentMode === "budget" || product.sendQrCode === false ? "Orcamento" : "Valor fixo"}**`,
-      `Descri√ß√£o: ${product.description ? `\`${product.description.slice(0, 120)}\`` : "`N√£o informado!`"}`,
+      `DescriÁ„o: ${product.description ? `\`${product.description.slice(0, 120)}\`` : "`N„o informado!`"}`,
       `Estoque: **${product.stock ?? 0}**`,
-      `Canal Venda: ${product.salePanelId ? "`configurado`" : "`N√£o informado!`"}`
+      `Canal Venda: ${product.salePanelId ? "`configurado`" : "`N„o informado!`"}`
     ].join("\n"));
   if (product.embed?.thumbnail) embed.setThumbnail(product.embed.thumbnail);
 
@@ -712,18 +730,18 @@ function salesLogsMenu(config) {
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Como funciona**",
-      "Configure onde os tickets de venda s√£o abertos e o que acontece quando eles s√£o fechados.",
+      "Configure onde os tickets de venda s„o abertos e o que acontece quando eles s„o fechados.",
       "",
       "**Modo Arquivo**",
-      "O ticket abre na categoria de abertos. Quando for fechado, ele n√£o √© apagado: o bot move para a categoria de fechados, remove o cliente, deixa o canal trancado apenas para os cargos respons√°veis e mostra uma op√ß√£o para reabrir o ticket.",
+      "O ticket abre na categoria de abertos. Quando for fechado, ele N„o È apagado: o bot move para a categoria de fechados, remove o cliente, deixa o canal trancado apenas para os cargos respons·veis e mostra uma opÁ„o para reabrir o ticket.",
       "",
       "**Modo Log normal**",
       "O bot envia uma log detalhada no canal configurado e depois exclui o ticket, igual ao fechamento comum.",
       "",
-      "**Configura√ß√£o atual**",
+      "**ConfiguraÁ„o atual**",
       `Produto: **${product?.name || "Nenhum"}**`,
       `Modo fechamento: **${archiveMode ? "Arquivar em categoria" : "Log normal + apagar"}**`,
-      `Abertura: **${logs.ticketMode === "topic" ? "T√≥pico privado" : "Canal em categoria"}**`,
+      `Abertura: **${logs.ticketMode === "topic" ? "TÛpico privado" : "Canal em categoria"}**`,
       `Categoria abertos: ${logs.openCategoryId ? `<#${logs.openCategoryId}>` : "`N/A`"}`,
       `Categoria fechados: ${logs.closedCategoryId ? `<#${logs.closedCategoryId}>` : "`N/A`"}`,
       `Canal log normal: ${logs.logChannelId ? `<#${logs.logChannelId}>` : "`N/A`"}`
@@ -732,7 +750,7 @@ function salesLogsMenu(config) {
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("sales:productOpen").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("sales:logsCloseMode").setLabel(archiveMode ? "Usar Log normal" : "Usar Arquivo").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("sales:logsTicketMode").setLabel(logs.ticketMode === "topic" ? "Usar Categoria" : "Usar T√≥pico").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("sales:logsTicketMode").setLabel(logs.ticketMode === "topic" ? "Usar Categoria" : "Usar TÛpico").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("sales:logsOpenCategory").setLabel("Categoria Abertos").setStyle(ButtonStyle.Secondary),
@@ -750,7 +768,7 @@ function salesAutoMessageMenu(config) {
     .setDescription([
       `Status: **${auto.enabled === false ? "Desativado" : "Ativado"}**`,
       "",
-      auto.message ? `\`\`\`${String(auto.message).slice(0, 900)}\`\`\`` : "`n√£o configurada`"
+      auto.message ? `\`\`\`${String(auto.message).slice(0, 900)}\`\`\`` : "`N„o configurada`"
     ].join("\n"));
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("sales:productOpen").setLabel("Voltar").setStyle(ButtonStyle.Primary),
@@ -766,14 +784,14 @@ function ticketMenu(config, requester = null, botUser = null) {
     .setDescription([
       requester ? `Solicitado por: ${requester}` : null,
       `Tickets criados: **${Object.keys(panels).length}**`,
-      "Selecione uma op√ß√£o abaixo para configurar os tickets."
+      "Selecione uma opÁ„o abaixo para configurar os tickets."
     ].filter(Boolean).join("\n"));
 
   const select = new StringSelectMenuBuilder()
     .setCustomId("ticket:open")
-    .setPlaceholder("Voltar para o In√≠cio")
+    .setPlaceholder("Voltar para o Inicio")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
+      { label: "Voltar para o Inicio", value: "inicio" },
       { label: "Criar Ticket", value: "create" },
       { label: "Gerenciar Ticket", value: "manage" }
     );
@@ -791,15 +809,15 @@ function ticketManageListMenu(config) {
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       `Tickets criados: **${Object.keys(panels).length}**`,
-      `Selecionado: **${selectedPanel ? selectedPanel.name : "nenhum"}**`,
-      selectedPanel ? `Categoria: ${selectedPanel.categoryId ? `<#${selectedPanel.categoryId}>` : "`n√£o configurado`"}` : "Crie um ticket para come√ßar.",
-      selectedPanel ? `Canal do painel: ${selectedPanel.panelChannelId ? `<#${selectedPanel.panelChannelId}>` : "`n√£o configurado`"}` : null,
+      `SeleÁ„o: **${selectedPanel ? selectedPanel.name : "nenhum"}**`,
+      selectedPanel ? `Categoria: ${selectedPanel.categoryId ? `<#${selectedPanel.categoryId}>` : "`N„o configurado`"}` : "Crie um ticket para comeÁar.",
+      selectedPanel ? `Canal do painel: ${selectedPanel.panelChannelId ? `<#${selectedPanel.panelChannelId}>` : "`N„o configurado`"}` : null,
       selectedPanel ? `Cargos staff: ${formatRoles(selectedPanel)}` : null,
-      selectedPanel ? `Log de tickets: ${selectedPanel.logChannelId ? `<#${selectedPanel.logChannelId}>` : "`n√£o configurado`"}` : null,
-      selectedPanel ? `T√≠tulo: **${selectedPanel.title}**` : null,
+      selectedPanel ? `Log de tickets: ${selectedPanel.logChannelId ? `<#${selectedPanel.logChannelId}>` : "`N„o configurado`"}` : null,
+      selectedPanel ? `TÌtulo: **${selectedPanel.title}**` : null,
       selectedPanel ? `Cor: \`${selectedPanel.color || "#2B6CFF"}\`` : null,
-      selectedPanel ? `Banner: ${getPanelBanner(selectedPanel) ? `[configurado](${getPanelBanner(selectedPanel)})` : "`n√£o configurado`"}` : null,
-      selectedPanel ? `Thumbnail: ${getPanelThumbnail(selectedPanel) ? `[configurada](${getPanelThumbnail(selectedPanel)})` : "`n√£o configurado`"}` : null
+      selectedPanel ? `Banner: ${getPanelBanner(selectedPanel) ? `[configurado](${getPanelBanner(selectedPanel)})` : "`N„o configurado`"}` : null,
+      selectedPanel ? `Thumbnail: ${getPanelThumbnail(selectedPanel) ? `[configurada](${getPanelThumbnail(selectedPanel)})` : "`N„o configurado`"}` : null
     ].filter(Boolean).join("\n"));
 
   const options = Object.entries(panels).slice(0, 25).map(([id, panel]) => ({
@@ -850,23 +868,23 @@ function ticketManageMenu(config, panelId) {
     .setTitle("Gerenciando um ticket!")
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setDescription([
-      "**Informa√ß√µes**",
+      "**InformaÁıes**",
       `Canal Painel: ${panel.panelChannelId ? `<#${panel.panelChannelId}>` : "`N/A`"}`,
       `Canal Logs: ${panel.logChannelId ? `<#${panel.logChannelId}>` : "`N/A`"}`,
       `Categoria: ${panel.categoryId ? `<#${panel.categoryId}>` : "`N/A`"}`,
-      `Cargos Respons√°veis: ${formatRoles(panel)}`,
+      `Cargos Respons·veis: ${formatRoles(panel)}`,
       "",
       "**Personalizar**",
-      `Usar T√≥pico: **${panel.useTopic ? "Sim" : "N√£o"}**`,
-      `Usar bot√£o: **${panel.useButton ? "Sim" : "N√£o"}**`,
-      `Menus de Sele√ß√£o: **${panel.useSelectMenu ? "Sim" : "N√£o"}**`,
-      `Limite por usu√°rio: **${panel.ticketLimit === "panel" ? "Por painel" : "Global"}**`,
+      `Usar TÛpico: **${panel.useTopic ? "Sim" : "Nao"}**`,
+      `Usar bot„o: **${panel.useButton ? "Sim" : "Nao"}**`,
+      `Menus de SeleÁ„o: **${panel.useSelectMenu ? "Sim" : "Nao"}**`,
+      `Limite por usu·rio: **${panel.ticketLimit === "panel" ? "Por painel" : "Global"}**`,
       `Tickets abertos: **${countOpenTickets(config, id)}**`,
-      `Hor√°rios do ticket: **${panel.schedule || "N/A"}**`,
-      `Mensagem Autom√°tica: **${panel.automaticMessage?.enabled === false ? "N√£o" : "Sim"}**`,
+      `Hor·rios do ticket: **${panel.schedule || "N/A"}**`,
+      `Mensagem Autom·tica: **${panel.automaticMessage?.enabled === false ? "Nao" : "Sim"}**`,
       "",
-      "**Observa√ß√µes**",
-      "Voc√™ pode usar t√≥picos ou canal de texto para o ticket, tamb√©m pode usar um bot√£o ou menu de sele√ß√£o!"
+      "**ObservaÁıes**",
+      "VocÍ pode usar tÛpicos ou canal de texto para o ticket, tambÈm pode usar um bot„o ou menu de seleÁ„o!"
     ].join("\n"));
   const thumbnail = getPanelThumbnail(panel);
   if (thumbnail) embed.setThumbnail(thumbnail);
@@ -874,13 +892,13 @@ function ticketManageMenu(config, panelId) {
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:manageList").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("ticket:setCategory").setLabel("Setar Categoria").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:setRoles").setLabel("Cargos Respons√°veis").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:toggleTopic").setLabel("Usar T√≥pico/Canal").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:toggleButton").setLabel("Usar Bot√£o").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("ticket:setRoles").setLabel("Cargos Respons·veis").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:toggleTopic").setLabel("Usar TÛpico/Canal").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:toggleButton").setLabel("Usar Bot„o").setStyle(ButtonStyle.Secondary)
   );
 
   const row2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("ticket:toggleSelect").setLabel("Menus de Sele√ß√£o").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:toggleSelect").setLabel("Menus de SeleÁ„o").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:schedule").setLabel("Horarios").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:setLogs").setLabel("Definir Logs").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:appearance").setLabel("Editar Embed").setStyle(ButtonStyle.Secondary),
@@ -890,7 +908,7 @@ function ticketManageMenu(config, panelId) {
   const row3 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:openTickets").setLabel("Tickets Abertos").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("ticket:renamePanel").setLabel("Renomear Ticket").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:toggleLimit").setLabel("Limite Usu√°rio").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:toggleLimit").setLabel("Limite Usu·rio").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:deletePanel").setLabel("Deletar Ticket").setStyle(ButtonStyle.Danger),
     closeEditorButton()
   );
@@ -954,12 +972,12 @@ function ticketEmbedOverviewMenu(config, panelId) {
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setDescription([
       "**Embed Painel**",
-      "ser√° a mensagem que ira para o canal onde os usu√°rios irao interagir para abrir um ticket!",
+      "ser· a mensagem que ira para o canal onde os usu·rios irao interagir para abrir um ticket!",
       "",
       "**Embed Interna**",
-      "Ser√° a mensagem enviada dentro do ticket do usu√°rio ap√≥s aberto.",
+      "Ser· a mensagem enviada dentro do ticket do usu·rio apÛs aberto.",
       "",
-      "**OBS:** Voc√™ precisa configurar os dois antes de enviar o painel.",
+      "**OBS:** VocÍ precisa configurar os dois antes de enviar o painel.",
       "",
       "**O sistema agora usa Components V2** com suporte a galerias, separadores e textos!"
     ].join("\n"))
@@ -987,11 +1005,11 @@ function ticketEmbedConfigMenu(config, kind) {
     .setCustomId(`ticket:embedAdd:${kind}`)
     .setPlaceholder("Adicionar item")
     .addOptions(
-      { label: "Texto / Se√ß√£o", value: "text", description: "Adiciona t√≠tulo, descri√ß√£o e thumbnail opcional" },
-      { label: "Galeria (imagens na embed)", value: "gallery", description: "Adiciona at√© 10 imagens por upload ou links" },
-      { label: "Separador (linha/espa√ßo)", value: "separator", description: "Adiciona separador com linh√° ou somente espa√ßo" },
-      { label: "Remover item selecionado", value: "remove", description: "Remove o item escolhido no menu de editar" },
-      { label: "Resetar tudo", value: "reset", description: "Limpa todas as configura√ß√µes da embed" }
+      { label: "Texto / SeÁ„o", value: "text", description: "Adiciona tÌtulo, descriÁ„o e thumbnail opcional" },
+      { label: "Galeria (imagens na embed)", value: "gallery", description: "Adiciona atÈ 10 imagens por upload ou links" },
+      { label: "Separador (linha/espaÁo)", value: "separator", description: "Adiciona separador com linh· ou somente espaÁo" },
+      { label: "Remover item selecioNao", value: "remove", description: "Remove o item escolhido no menu de editar" },
+      { label: "Resetar tudo", value: "reset", description: "Limpa todas as configuraÁıes da embed" }
     );
 
   const items = normalizeEmbedItems(data.items || []);
@@ -1020,7 +1038,7 @@ function ticketEmbedConfigMenu(config, kind) {
   };
 }
 
-function normalizeEmbedItems(items) {
+function rmalizeEmbedItems(items) {
   return (items || [])
     .filter(item => item && typeof item === "object")
     .map((item, index) => ({
@@ -1031,11 +1049,11 @@ function normalizeEmbedItems(items) {
 
 function getTicketEmbedData(panel, kind) {
   if (kind === "internal") {
-    return panel.internalEmbed || { color: panel.color || "#2B6CFF", items: [{ id: "item_default", type: "text", title: "Aguarde um Adm falar com voc√™.", description: "" }] };
+    return panel.internalEmbed || { color: panel.color || "#2B6CFF", items: [{ id: "item_default", type: "text", title: "Aguarde um Adm falar com vocÍ.", description: "" }] };
   }
   return panel.panelEmbed || {
     color: panel.color || "#2B6CFF",
-    items: [{ id: "item_default", type: "text", title: panel.title || "T√≠tulo do Ticket", description: panel.description || "" }]
+    items: [{ id: "item_default", type: "text", title: panel.title || "TÌtulo do Ticket", description: panel.description || "" }]
   };
 }
 
@@ -1085,12 +1103,12 @@ function ticketSelectMenuPanel(config, panelId) {
 
   const options = panel.selectOptions || [];
   const embed = new EmbedBuilder()
-    .setTitle(panel.title || "T√≠tulo do Ticket")
+    .setTitle(panel.title || "TÌtulo do Ticket")
     .setDescription([
-      panel.description || "Uma descri√ß√£o boladona sobre o ticket.",
-      "O menu de sele√ß√£o abaixo simula o que ficara no seu ticket ap√≥s configurado!",
+      panel.description || "Uma descriÁ„o boladona sobre o ticket.",
+      "O menu de seleÁ„o abaixo simula o que ficara no seu ticket apÛs configurado!",
       "",
-      options.length ? "**OBS:** Selecione uma op√ß√£o para gerenciar." : "**OBS:** Voc√™ precisa adicionar op√ß√µes ao menu de sele√ß√£o!"
+      options.length ? "**OBS:** Selecione uma opÁ„o para gerenciar." : "**OBS:** VocÍ precisa adicionar opÁıes ao menu de seleÁ„o!"
     ].join("\n"))
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setFooter({ text: panel.name || "Nox Tweaks" });
@@ -1099,19 +1117,19 @@ function ticketSelectMenuPanel(config, panelId) {
 
   const select = new StringSelectMenuBuilder()
     .setCustomId("ticket:selectOptionOpen")
-    .setPlaceholder("Selecione uma op√ß√£o...")
+    .setPlaceholder("Selecione uma opÁ„o...")
     .setDisabled(!options.length)
-    .addOptions(options.length ? options.slice(0, 25).map(option => ({
+    .addOptions(...(options.length ? options.slice(0, 25).map(option => ({
       label: option.title.slice(0, 100),
       value: option.id,
-      description: (option.description || "Sem descri√ß√£o").slice(0, 100),
+      description: (option.description || "Sem descriÁ„o").slice(0, 100),
       emoji: cleanEmoji(option.emoji)
-    })) : [{ label: "Nenhuma op√ß√£o criada", value: "none" }]);
+    })) : [{ label: "Nenhuma opÁ„o criada", value: "none" }]));
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:openManage").setLabel("Voltar").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("ticket:selectAdd").setLabel("Adicionar Op√ß√µes").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:selectRemove").setLabel("Remover Op√ß√µes").setStyle(ButtonStyle.Secondary).setDisabled(!options.length),
+    new ButtonBuilder().setCustomId("ticket:selectAdd").setLabel("Adicionar OpÁıes").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:selectRemove").setLabel("Remover OpÁıes").setStyle(ButtonStyle.Secondary).setDisabled(!options.length),
     closeEditorButton()
   );
 
@@ -1125,22 +1143,22 @@ function ticketSelectOptionMenu(config, optionId) {
   if (!option) return ticketSelectMenuPanel(config, panel.id);
 
   const embed = new EmbedBuilder()
-    .setTitle(`Gerenciando menu de sele√ß√£o - ${option.title}`)
+    .setTitle(`Gerenciando menu de seleÁ„o - ${option.title}`)
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setDescription([
-      "**Informa√ß√µes**",
-      `T√≠tulo: ${option.title || "N/A"}`,
-      `Descri√ß√£o: ${option.description || "`N/A`"}`,
+      "**InformaÁıes**",
+      `TÌtulo: ${option.title || "N/A"}`,
+      `DescriÁ„o: ${option.description || "`N/A`"}`,
       `Emoji: ${option.emoji || "`N/A`"}`,
-      `Categoria: ${option.categoryId ? `<#${option.categoryId}>` : "`Padr√£o do painel`"}`,
+      `Categoria: ${option.categoryId ? `<#${option.categoryId}>` : "`Padr„o do painel`"}`,
       `Prefixo canal: **${option.channelPrefix || "ticket"}**`,
       "",
       "**Personalizar**",
-      `Cargos Respons√°veis: ${formatRoles({ staffRoleIds: option.roleIds || [] })}`,
-      `Embed: **${option.embed?.title || "Padr√£o"}**`,
+      `Cargos Respons·veis: ${formatRoles({ staffRoleIds: option.roleIds || [] })}`,
+      `Embed: **${option.embed?.title || "Padr„o"}**`,
       "",
-      "**Observa√ß√µes**",
-      "Aqui voc√™ pode personalizar cada menu de sele√ß√£o, editando a embed interna, cargos respons√°veis, etc."
+      "**ObservaÁıes**",
+      "Aqui vocÍ pode personalizar cada menu de seleÁ„o, editando a embed interna, cargos respons·veis, etc."
     ].join("\n"));
   const thumbnail = getPanelThumbnail(panel);
   if (thumbnail) embed.setThumbnail(thumbnail);
@@ -1148,14 +1166,14 @@ function ticketSelectOptionMenu(config, optionId) {
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:toggleSelect").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("ticket:selectEdit").setLabel("Editar Menu").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:selectRoles").setLabel("Cargos Respons√°veis").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:selectAdvanced").setLabel("Config Avan√ßada").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:selectRoles").setLabel("Cargos Respons·veis").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:selectAdvanced").setLabel("Config AvanÁada").setStyle(ButtonStyle.Secondary),
     closeEditorButton()
   );
 
   const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:selectEmbed").setLabel("Embed Interna").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("ticket:selectRemoveCurrent").setLabel("Remover Op√ß√£o").setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId("ticket:selectRemoveCurrent").setLabel("Remover OpÁ„o").setStyle(ButtonStyle.Danger)
   );
 
   return { embeds: [embed], components: [row, row2] };
@@ -1166,13 +1184,13 @@ function ticketButtonMenu(config, panelId) {
   if (!panel) return ticketManageListMenu(config);
   const button = panel.button || {};
   const embed = new EmbedBuilder()
-    .setTitle(panel.title || "T√≠tulo do Ticket")
+    .setTitle(panel.title || "TÌtulo do Ticket")
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setDescription([
-      button.description || panel.description || "Uma descri√ß√£o boladona sobre o ticket.",
-      "O bot√£o abaixo simula o bot√£o que ficara no seu ticket ap√≥s configurado!",
+      button.description || panel.description || "Uma descriÁ„o boladona sobre o ticket.",
+      "O bot„o abaixo simula o bot„o que ficara no seu ticket apÛs configurado!",
       "",
-      "**OBS: Ap√≥s configurar, clique em salvar bot√£o!**"
+      "**OBS: ApÛs configurar, clique em salvar bot„o!**"
     ].join("\n"))
     .setFooter({ text: panel.name || "Nox Tweaks" });
   const thumbnail = getPanelThumbnail(panel);
@@ -1188,10 +1206,10 @@ function ticketButtonMenu(config, panelId) {
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket:openManage").setLabel("Voltar").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("ticket:buttonDescription").setLabel("Editar Descri√ß√£o").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:buttonDescription").setLabel("Editar DescriÁ„o").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:buttonEmoji").setLabel("Editar Emoji").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("ticket:buttonColor").setLabel("Editar Cor").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("ticket:buttonSave").setLabel("Salvar Bot√£o").setStyle(ButtonStyle.Success)
+    new ButtonBuilder().setCustomId("ticket:buttonSave").setLabel("Salvar Bot„o").setStyle(ButtonStyle.Success)
   );
 
   const closeRow = new ActionRowBuilder().addComponents(closeEditorButton());
@@ -1215,8 +1233,8 @@ function ticketImageMenu(config, panelId) {
     .setTitle("Imagens do Ticket")
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setDescription([
-      `Banner: ${banner ? `[configurado](${banner})` : "`n√£o configurado`"}`,
-      `Thumbnail: ${thumbnail ? `[configurada](${thumbnail})` : "`n√£o configurado`"}`,
+      `Banner: ${banner ? `[configurado](${banner})` : "`N„o configurado`"}`,
+      `Thumbnail: ${thumbnail ? `[configurada](${thumbnail})` : "`N„o configurado`"}`,
       "",
       "Use banner para a imagem grande da embed e thumbnail para a imagem pequena no canto."
     ].join("\n"));
@@ -1248,7 +1266,7 @@ function ticketOpenListMenu(config, panelId) {
     .setDescription(openTickets.length ? openTickets.map(([channelId, ticket], index) => [
       `**${index + 1}.** <#${channelId}>`,
       `Dono: <@${ticket.ownerId}>`,
-      `Assumido por: ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "`ningu√©m`"}`,
+      `Assumido por: ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "`ninguÈm`"}`,
       `Aberto: <t:${Math.floor((ticket.createdAt || Date.now()) / 1000)}:R>`
     ].join(" | ")).join("\n") : "Nenhum ticket aberto neste painel.");
   const row = new ActionRowBuilder().addComponents(
@@ -1266,7 +1284,7 @@ function getPanelThumbnail(panel) {
   return panel.thumbnailImage || null;
 }
 
-function countOpenTickets(config, panelId) {
+function untOpenTickets(config, panelId) {
   return Object.values(config.tickets || {}).filter(ticket => ticket?.open && ticket.panelId === panelId).length;
 }
 
@@ -1303,7 +1321,7 @@ function cleanEmoji(value) {
 function legacyTicketPanel(config) {
   return {
     id: "default",
-    name: "Ticket padr√£o",
+    name: "Ticket padr„o",
     categoryId: config.ticket.categoryId,
     panelChannelId: config.ticket.panelChannelId,
     staffRoleId: config.ticket.staffRoleId,
@@ -1318,16 +1336,16 @@ function legacyTicketPanel(config) {
   };
 }
 
-function formatRoles(panel) {
+function rmatRoles(panel) {
   const roles = panel.staffRoleIds?.length ? panel.staffRoleIds : (panel.staffRoleId ? [panel.staffRoleId] : []);
   return roles.length ? roles.map(roleId => `<@&${roleId}>`).join(", ") : "`N/A`";
 }
 
-function formatRoleIds(roleIds = []) {
+function rmatRoleIds(roleIds = []) {
   return roleIds.length ? roleIds.map(roleId => `<@&${roleId}>`).join(", ") : "`N/A`";
 }
 
-function formatCurrency(value) {
+function rmatCurrency(value) {
   const amount = Number(value) || 0;
   return amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
@@ -1369,13 +1387,13 @@ function oldTicketMenu(config) {
     .setTitle("Ticket")
     .setColor(0x2b6cff)
     .setDescription([
-      `Categoria: ${t.categoryId ? `<#${t.categoryId}>` : "`n√£o configurado`"}`,
-      `Canal do painel: ${t.panelChannelId ? `<#${t.panelChannelId}>` : "`n√£o configurado`"}`,
-      `Cargo staff: ${t.staffRoleId ? `<@&${t.staffRoleId}>` : "`n√£o configurado`"}`,
-      `Log de tickets: ${t.logChannelId ? `<#${t.logChannelId}>` : "`n√£o configurado`"}`,
-      `T√≠tulo: **${t.title}**`,
+      `Categoria: ${t.categoryId ? `<#${t.categoryId}>` : "`N„o configurado`"}`,
+      `Canal do painel: ${t.panelChannelId ? `<#${t.panelChannelId}>` : "`N„o configurado`"}`,
+      `Cargo staff: ${t.staffRoleId ? `<@&${t.staffRoleId}>` : "`N„o configurado`"}`,
+      `Log de tickets: ${t.logChannelId ? `<#${t.logChannelId}>` : "`N„o configurado`"}`,
+      `TÌtulo: **${t.title}**`,
       `Cor: \`${t.color || "#2B6CFF"}\``,
-      `Imagem/GIF: ${t.image ? `[configurada](${t.image})` : "`n√£o configurado`"}`
+      `Imagem/GIF: ${t.image ? `[configurada](${t.image})` : "`N„o configurado`"}`
     ].join("\n"));
 
   const row = new ActionRowBuilder().addComponents(
@@ -1391,12 +1409,12 @@ function embedMenu(config, requester = null, botUser = null) {
   const embed = panelHeader(config, requester, botUser);
   const select = new StringSelectMenuBuilder()
     .setCustomId("embed:open")
-    .setPlaceholder("Voltar para o In√≠cio")
+    .setPlaceholder("Voltar para o Inicio")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
+      { label: "Voltar para o Inicio", value: "inicio" },
       { label: "Editar embed", value: "config" },
       { label: "Enviar neste canal", value: "send" },
-      { label: "Editor avan√ßado", value: "builder" },
+      { label: "Editor avanÁado", value: "builder" },
       { label: "Salvar template", value: "saveTemplate" },
       { label: "Carregar template", value: "loadTemplate" },
       { label: "Limpar embed", value: "clear" }
@@ -1408,7 +1426,7 @@ function customizeMenu(config, requester = null, botUser = null) {
   const embed = panelHeader(config, requester, botUser)
     .setDescription([
       requester ? `Solicitado por: ${requester}` : null,
-      "**Informa√ß√µes do Bot**",
+      "**InformaÁıes do Bot**",
       `Prefix: \`${config.prefix}\``,
       `Idioma: \`${config.language || "pt-br"}\``,
       `Cor Embed: \`${config.menuColor || "#2B6CFF"}\``
@@ -1416,9 +1434,9 @@ function customizeMenu(config, requester = null, botUser = null) {
 
   const select = new StringSelectMenuBuilder()
     .setCustomId("custom:open")
-    .setPlaceholder("Voltar para o In√≠cio")
+    .setPlaceholder("Voltar para o Inicio")
     .addOptions(
-      { label: "Voltar para o In√≠cio", value: "inicio" },
+      { label: "Voltar para o Inicio", value: "inicio" },
       { label: "Alterar Idioma", value: "language" },
       { label: "Alterar Prefixo", value: "prefix" },
       { label: "Alterar Cor Embed", value: "defaultEmbed" },
@@ -1434,16 +1452,16 @@ function navigationRow(current = "inicio") {
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId("menu:navigate")
-      .setPlaceholder("Voltar para o In√≠cio")
+      .setPlaceholder("Voltar para o Inicio")
       .addOptions(
-        { label: "Voltar para o In√≠cio", value: "inicio", default: current === "inicio" },
+        { label: "Voltar para o Inicio", value: "inicio", default: current === "inicio" },
         { label: "Personalizar", value: "personalizar", default: current === "personalizar" },
         { label: "Servidor", value: "servidor", default: current === "servidor" },
         { label: "Seguranca", value: "seguranca", default: current === "seguranca" },
         { label: "Ticket", value: "ticket", default: current === "ticket" },
         { label: "Feedback", value: "feedback", default: current === "feedback" },
         { label: "Vendas", value: "sales", default: current === "sales" },
-        { label: "Relat√≥rios", value: "reports", default: current === "reports" },
+        { label: "RelatÛrios", value: "reports", default: current === "reports" },
         { label: "Embed", value: "embed", default: current === "embed" },
         { label: "Log", value: "log", default: current === "log" }
       )
@@ -1521,3 +1539,11 @@ module.exports = {
   ticketSelectOptionMenu,
   ticketMenu
 };
+
+
+
+
+
+
+
+

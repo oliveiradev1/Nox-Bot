@@ -1,4 +1,4 @@
-const {
+﻿const {
   ActionRowBuilder,
   AttachmentBuilder,
   ButtonBuilder,
@@ -291,10 +291,10 @@ async function sendManualPix(channel, config, product) {
 async function sendSalePaymentForAmount(interaction, amount) {
   const config = getGuildConfig(interaction.guild.id);
   const ticket = config.sales?.tickets?.[interaction.channel.id] || config.tickets?.[interaction.channel.id];
-  if (!ticket?.open) return interaction.reply({ content: "Este canal nÃ£o Ã© um ticket de venda aberto.", flags: MessageFlags.Ephemeral });
+  if (!ticket?.open) return interaction.reply({ content: "Este canal não é um ticket de venda aberto.", flags: MessageFlags.Ephemeral });
   if (!isScopedTicketStaff(interaction.member, config, ticket.panelId, ticket.type === "sales" ? "sales" : "ticket")) return interaction.reply({ content: "Apenas a equipe deste ticket pode definir o valor.", flags: MessageFlags.Ephemeral });
   const product = config.sales?.products?.[ticket.productId];
-  if (!product) return interaction.reply({ content: "Produto nÃ£o encontrado para este ticket.", flags: MessageFlags.Ephemeral });
+  if (!product) return interaction.reply({ content: "Produto não encontrado para este ticket.", flags: MessageFlags.Ephemeral });
   const pricedProduct = {
     ...product,
     price: amount,
@@ -1208,9 +1208,9 @@ function buildPrettyTicketChannelName(panel, user, number, option, product = nul
 function buildTicketChannelName(panel, user, number, option) {
   const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
   const userName = user?.globalName || user?.username || "usuario";
-  return [`📌`, cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `Nº${Number(number) || number}`]
+  return [`ðŸ“Œ`, cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `NÂº${Number(number) || number}`]
     .filter(Boolean)
-    .join(" • ")
+    .join(" â€¢ ")
     .slice(0, 100);
 }
 
@@ -1307,5 +1307,8 @@ module.exports = {
   sendTicketPanel,
   transferTicket
 };
+
+
+
 
 

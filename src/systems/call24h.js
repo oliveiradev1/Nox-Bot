@@ -23,8 +23,8 @@ function canJoinVoiceChannel(guild, channel) {
 async function connectCall24h(guild, options = {}) {
   const config = getGuildConfig(guild.id);
   const channel = getConfiguredVoiceChannel(guild, config);
-  if (!channel) return { ok: false, reason: "Defina uma call v√°lida antes de conectar." };
-  if (!canJoinVoiceChannel(guild, channel)) return { ok: false, reason: "N√£o tenho permiss√£o para conectar nessa call." };
+  if (!channel) return { ok: false, reason: "Defina uma call v·lida antes de conectar." };
+  if (!canJoinVoiceChannel(guild, channel)) return { ok: false, reason: "N„o tenho permiss„o para conectar nessa call." };
 
   clearReconnect(guild.id);
   const existing = getVoiceConnection(guild.id);
@@ -135,3 +135,4 @@ module.exports = {
   markCall24hDisconnected,
   startCall24hAutoReconnect
 };
+

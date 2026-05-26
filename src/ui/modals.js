@@ -25,3 +25,4 @@ function modal(customId, title, inputs) {
 module.exports = {
   modal
 };
+

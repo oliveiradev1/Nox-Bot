@@ -1,0 +1,40 @@
+const { Player } = require("discord-player");
+const { DefaultExtractors } = require("@discord-player/extractor");
+const { YoutubeiExtractor } = require("discord-player-youtubei");
+const { registerPlayerEvents } = require("./events");
+
+let player = null;
+let extractorsReady = false;
+let extractorsReadyPromise = null;
+
+async function getMusicPlayer(client) {
+  if (!player) {
+    player = new Player(client);
+    registerPlayerEvents(player);
+  }
+
+  if (!extractorsReady && !extractorsReadyPromise) {
+    extractorsReadyPromise = loadExtractors(player);
+  }
+
+  if (extractorsReadyPromise) {
+    await extractorsReadyPromise;
+  }
+
+  return player;
+}
+
+async function loadExtractors(activePlayer) {
+  try {
+    await activePlayer.extractors.register(YoutubeiExtractor, {});
+    await activePlayer.extractors.loadMulti(DefaultExtractors);
+    extractorsReady = true;
+  } finally {
+    extractorsReadyPromise = null;
+  }
+}
+
+module.exports = {
+  getMusicPlayer
+};
+

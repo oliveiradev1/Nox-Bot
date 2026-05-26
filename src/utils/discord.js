@@ -38,3 +38,4 @@ module.exports = {
   resolveGuildEmojiText,
   yesNo
 };
+

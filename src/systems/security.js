@@ -1,11 +1,14 @@
 const { PermissionsBitField } = require("discord.js");
 const { sendLog, userLogEmbed } = require("../utils/logs");
+const { isTrustedActor, triggerEmergencyMode } = require("./securityOps");
 
 const spamMap = new Map();
+const floodMap = new Map();
 
 async function runMessageSecurity(message, config) {
   const s = config.security;
   if (!s.enabled || message.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) return;
+  if (isTrustedActor(config, message.author.id, false)) return;
 
   const content = message.content.toLowerCase();
   const hasLink = /(https?:\/\/|discord\.gg\/|discord\.com\/invite\/)/i.test(content);
@@ -13,12 +16,12 @@ async function runMessageSecurity(message, config) {
   if (s.antiLinks && hasLink) {
     await applySecurityAction(message, s, "Anti links");
     await message.channel
-      .send(`${message.author}, links não são permitidos.`)
+      .send(`${message.author}, links n�o sao permitidos.`)
       .then(msg => setTimeout(() => msg.delete().catch(() => null), 5000))
       .catch(() => null);
     return sendLog(message.guild, "security", userLogEmbed("Anti links", message.member || message.author, [
       `Canal: ${message.channel}`,
-      "Ação: **mensagem removida**"
+      "Acao: **mensagem removida**"
     ], 0xff4d4f));
   }
 
@@ -26,27 +29,46 @@ async function runMessageSecurity(message, config) {
     await applySecurityAction(message, s, "Anti everyone/here");
     return sendLog(message.guild, "security", userLogEmbed("Anti everyone/here", message.member || message.author, [
       `Canal: ${message.channel}`,
-      "Ação: **tentou mencionar everyone/here**"
+      "Acao: **tentou mencionar everyone/here**"
     ], 0xff4d4f));
   }
 
-  if (s.antiSpam) {
-    const key = `${message.guild.id}:${message.author.id}`;
-    const now = Date.now();
-    const data = spamMap.get(key) || [];
-    const windowMs = Math.max(2, Number(s.spamWindowSeconds) || 6) * 1000;
-    const recent = data.filter(time => now - time < windowMs);
-    recent.push(now);
-    spamMap.set(key, recent);
+  if (!s.antiSpam) return;
 
-    if (recent.length >= Math.max(2, Number(s.spamLimit) || 6)) {
-      await applySecurityAction(message, s, "Anti spam");
-      spamMap.set(key, []);
-      return sendLog(message.guild, "security", userLogEmbed("Anti spam", message.member || message.author, [
-        `Canal: ${message.channel}`,
-        `Ação: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
-      ], 0xff4d4f));
-    }
+  const key = `${message.guild.id}:${message.author.id}`;
+  const now = Date.now();
+  const data = spamMap.get(key) || [];
+  const windowMs = Math.max(2, Number(s.spamWindowSeconds) || 6) * 1000;
+  const recent = data.filter(time => now - time < windowMs);
+  recent.push(now);
+  spamMap.set(key, recent);
+
+  if (recent.length >= Math.max(4, Number(s.spamLimit) || 4)) {
+    await applySecurityAction(message, s, "Anti spam");
+    spamMap.set(key, []);
+    return sendLog(message.guild, "security", userLogEmbed("Anti spam", message.member || message.author, [
+      `Canal: ${message.channel}`,
+      `Acao: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
+    ], 0xff4d4f));
+  }
+
+  const floodKey = `${message.guild.id}:${message.channel.id}:${message.author.id}`;
+  const floodWindowMs = 2_000;
+  const floodLimit = 4;
+  const floodData = floodMap.get(floodKey) || [];
+  const floodRecent = floodData.filter(time => now - time < floodWindowMs);
+  floodRecent.push(now);
+  floodMap.set(floodKey, floodRecent);
+
+  if (floodRecent.length >= floodLimit) {
+    await applySecurityAction(message, { ...s, action: s.action || "timeout" }, "Flood detectado (4 mensagens em 2s)");
+    floodMap.set(floodKey, []);
+    await triggerEmergencyMode(message.guild, "Flood rapido detectado");
+    return sendLog(message.guild, "security", userLogEmbed("Anti flood", message.member || message.author, [
+      `Canal: ${message.channel}`,
+      "Deteccao: **4 mensagens em ate 2 segundos**",
+      `Acao: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
+    ], 0xff4d4f));
   }
 }
 
@@ -70,3 +92,4 @@ async function applySecurityAction(message, settings, reason) {
 module.exports = {
   runMessageSecurity
 };
+

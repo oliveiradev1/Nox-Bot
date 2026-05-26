@@ -1,0 +1,6 @@
+const EMPTY_CHANNEL_TIMEOUT_MS = 60_000;
+
+module.exports = {
+  EMPTY_CHANNEL_TIMEOUT_MS
+};
+

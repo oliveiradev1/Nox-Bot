@@ -50,7 +50,7 @@ Somente usuarios adicionados com `nt!perm add @usuario` conseguem usar o menu. D
 
 O banco principal e o MongoDB configurado em `MONGO_URI`.
 
-As configuracoes sao separadas por bot e por servidor. No MongoDB, cada registro usa a chave interna `botId:guildId`, entao dois bots usando o mesmo codigo e o mesmo banco nao compartilham configuracao.
+As configuracoes sao separadas por bot e por servidor. No MongoDB, cada registro usa a chave interna `botId:guildId`, entao dois bots usando o mesmo codigo e o mesmo banco não compartilham configuracao.
 
 O arquivo `data/guilds-<botId>.json` fica como fallback automatico caso o MongoDB caia. Ele salva:
 
@@ -93,3 +93,4 @@ O bot detecta esses arquivos sozinho quando iniciar. Na SquareCloud, basta confi
 ## SquareCloud
 
 Envie estes arquivos para a SquareCloud e configure `DISCORD_TOKEN` e `MONGO_URI` no painel. O arquivo `squarecloud.app` ja esta pronto.
+

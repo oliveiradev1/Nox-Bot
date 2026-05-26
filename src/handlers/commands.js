@@ -1,4 +1,4 @@
-const {
+﻿const {
   ActionRowBuilder,
   AttachmentBuilder,
   ButtonBuilder,
@@ -26,6 +26,7 @@ const { normalizeColor, resolveGuildEmojiText } = require("../utils/discord");
 const { guildEmbed } = require("../utils/logs");
 const { runMessageSecurity } = require("../systems/security");
 const { getRecentErrors } = require("../systems/errorStore");
+const { alertIncident, isTrustedActor } = require("../systems/securityOps");
 const {
   createEmbedSession,
   createNewEmbedSession,
@@ -35,17 +36,15 @@ const {
   updateEmbedSession
 } = require("../systems/embedEditor");
 const {
-  playMusic,
-  setAutoplayMode,
-  setLoopMode,
-  stopMusic
-} = require("../systems/music");
+  handleMusicCommand
+} = require("../systems/music/commandRouter");
 
 const DEV_USER_IDS = new Set([
   "846883751866400768",
   "330118907438301185",
   "880169129242407014"
 ]);
+const commandRateMap = new Map();
 
 async function handleMessageCreate(message) {
   if (!message.guild || message.author.bot) return;
@@ -99,6 +98,10 @@ async function handleMessageCreate(message) {
 
   const [command, subcommand] = message.content.slice(config.prefix.length).trim().split(/\s+/);
   const cmd = command?.toLowerCase();
+  if (isBlockedByEmergencyMode(config, cmd, message.author.id)) {
+    return message.reply("Modo emergencia ativo: comandos sensiveis temporariamente bloqueados.").catch(() => null);
+  }
+  if (await hitSensitiveCommandRateLimit(message, config, cmd)) return;
 
   if (cmd === "menu") {
     if (!hasMenuAccess(message.member)) {
@@ -111,22 +114,7 @@ async function handleMessageCreate(message) {
     return message.reply({ embeds: [helpEmbed(message, config)] }).catch(() => null);
   }
 
-  if (cmd === "p" || cmd === "play") {
-    const query = message.content.slice(config.prefix.length + command.length).trim();
-    return playMusic(message, query, config);
-  }
-
-  if (cmd === "loop") {
-    return setLoopMode(message, config);
-  }
-
-  if (cmd === "autoplay") {
-    return setAutoplayMode(message, config);
-  }
-
-  if (cmd === "stop") {
-    return stopMusic(message);
-  }
+  if (await handleMusicCommand({ message, config, cmd, command })) return;
 
   if (cmd === "bot-call") {
     if (!hasMenuAccess(message.member)) {
@@ -251,6 +239,43 @@ async function handleMessageCreate(message) {
 
     return message.reply(`Use: \`${config.prefix}perm add @usuário\`, \`${config.prefix}perm remove @usuário\` ou \`${config.prefix}perm list\`.`).catch(() => null);
   }
+}
+
+function isBlockedByEmergencyMode(config, cmd, userId) {
+  const emergency = config.security?.emergencyMode;
+  if (!emergency?.enabled) return false;
+  if ((config.security?.trustedUserIds || []).includes(userId)) return false;
+  const blocked = new Set(["embed", "menu", "bot-call", "addemoji", "perm", "dev"]);
+  return blocked.has(cmd);
+}
+
+async function hitSensitiveCommandRateLimit(message, config, cmd) {
+  const limiter = config.security?.commandRateLimit || {};
+  if (!config.security?.enabled || !limiter.enabled) return false;
+  if (message.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) return false;
+  if (isTrustedActor(config, message.author.id, false)) return false;
+
+  const sensitive = new Set(["menu", "embed", "addemoji", "perm", "bot-call", "dev"]);
+  if (!sensitive.has(cmd)) return false;
+
+  const limit = Math.max(2, Number(limiter.limit) || 4);
+  const windowMs = Math.max(2, Number(limiter.windowSeconds) || 10) * 1000;
+  const key = `${message.guild.id}:${message.author.id}:cmd`;
+  const now = Date.now();
+  const recent = (commandRateMap.get(key) || []).filter(ts => now - ts < windowMs);
+  recent.push(now);
+  commandRateMap.set(key, recent);
+
+  if (recent.length < limit) return false;
+  commandRateMap.set(key, []);
+  await alertIncident(message.guild, "Rate-limit de comando sensivel", [
+    `Usuario: <@${message.author.id}>`,
+    `Comando: \`${cmd}\``,
+    `Limite: ${limit}/${Math.floor(windowMs / 1000)}s`
+  ]);
+  await message.member.timeout(Math.max(5, Number(config.security?.timeoutSeconds) || 60) * 1000, "Rate-limit de comandos sensiveis").catch(() => null);
+  await message.reply("Comandos sensiveis em excesso detectados. Voce foi temporariamente limitado.").catch(() => null);
+  return true;
 }
 
 async function handleDevCommand(message, config) {
@@ -802,9 +827,10 @@ function helpEmbed(message, config) {
     "Tickets e paineis",
     "Logs",
     "Seguranca",
+    "Seguranca avancada (allowlist, quarentena, anti-massa, rate-limit, backup, emergencia)",
     "Bem-vindo",
     "Auto cargo",
-    "Auto reações",
+    "Auto reacoes",
     "Auto mensagens",
     "Personalizacao"
   ];
@@ -898,3 +924,8 @@ module.exports = {
   handleMessageCreate,
   sanitizedConfigAttachment
 };
+
+
+
+
+

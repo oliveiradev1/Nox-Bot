@@ -17,3 +17,4 @@ function updateBotPresence(client, prefix = "nt!") {
 module.exports = {
   updateBotPresence
 };
+
