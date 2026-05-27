@@ -198,12 +198,20 @@ function defaultGuildConfig() {
     community: {
       whitelist: {
         enabled: true,
-        codeMode: false,
+        mode: "default",
         channelId: null,
         ticketsChannelId: null,
         logChannelId: null,
         approvedRoleId: null,
-        staffRoleIds: []
+        staffRoleIds: [],
+        questions: [],
+        selectedEmbedItemId: null,
+        embed: {
+          color: "#2B6CFF",
+          items: [
+            { id: "item_default", type: "text", title: "Verificação", description: "Clique no botão para iniciar a verificação." }
+          ]
+        }
       },
       register: {
         enabled: true,
@@ -211,19 +219,77 @@ function defaultGuildConfig() {
         channelId: null,
         logChannelId: null,
         registrarRoleIds: [],
-        leaderRoleId: null
+        leaderRoleId: null,
+        selectedEmbedItemId: null,
+        manual: {
+          command: "xregistrar | xreg",
+          pages: {
+            page1: [],
+            page2: [],
+            page3: [],
+            page4: [],
+            page5: [],
+            notRegistered: [],
+            registered: []
+          }
+        },
+        auto: {
+          pages: {
+            page1: [],
+            page2: [],
+            page3: [],
+            page4: [],
+            page5: [],
+            notRegistered: [],
+            registered: []
+          },
+          embed: {
+            color: "#2B6CFF",
+            items: [
+              { id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiência no servidor" }
+            ]
+          }
+        }
       },
       suggestion: {
         enabled: false,
-        channelId: null
+        channelId: null,
+        votes: {}
       },
       giveaway: {
         enabled: false,
         durationSeconds: 0,
         winners: 0,
         channelId: null,
+        fakeWinnerId: null,
         requiresVoice: false,
-        requiresMessages: false
+        requiresMessages: false,
+        embed: {
+          title: "Título",
+          description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+          image: null,
+          thumbnail: null,
+          color: "#2B6CFF"
+        }
+      },
+      staffScore: {
+        enabled: false,
+        allowedRoleIds: [],
+        logChannelId: null,
+        options: {
+          migration: false,
+          recruitment: false,
+          register: false,
+          movCall: false
+        },
+        customAreas: [],
+        rankEmbed: {
+          title: "Título",
+          description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+          image: null,
+          thumbnail: null,
+          color: "#2B6CFF"
+        }
       },
       instagramVerification: {
         channelId: null,
@@ -237,6 +303,7 @@ function defaultGuildConfig() {
           channelIds: [],
           logChannelId: null,
           messagesPerLevel: 100,
+          levelRoles: [],
           users: {}
         },
         call: {
@@ -244,6 +311,7 @@ function defaultGuildConfig() {
           rankChannelId: null,
           logChannelId: null,
           resetDays: 60,
+          topRoleId: null,
           users: {}
         },
         settings: {
@@ -251,7 +319,8 @@ function defaultGuildConfig() {
           mutedTimeCounts: false,
           categories: [],
           roleTimes: [],
-          lastGlobalResetAt: null
+          lastGlobalResetAt: null,
+          doubleTime: "N/A"
         },
         userPanel: {
           blockedUserIds: [],

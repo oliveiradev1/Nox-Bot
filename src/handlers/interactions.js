@@ -127,7 +127,10 @@ async function handleInteractionCreate(interaction) {
   try {
     if (interaction.isButton() || interaction.isAnySelectMenu()) {
       const publicTicketAction = /^(?:ticket|salesTicket):open(?:Button)?:/.test(interaction.customId) ||
-        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete", "ticket:reopen", "salesTicket:claim", "salesTicket:addMember", "salesTicket:addMemberSelect", "salesTicket:transfer", "salesTicket:transferSelect", "salesTicket:close", "salesTicket:delete", "salesTicket:reopen", "salesTicket:setBudget"].includes(interaction.customId);
+        ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete", "ticket:reopen", "salesTicket:claim", "salesTicket:addMember", "salesTicket:addMemberSelect", "salesTicket:transfer", "salesTicket:transferSelect", "salesTicket:close", "salesTicket:delete", "salesTicket:reopen", "salesTicket:setBudget", "community:register:start", "community:giveaway:join"].includes(interaction.customId) ||
+        interaction.customId?.startsWith("community:register:pick:") ||
+        interaction.customId?.startsWith("community:suggestion:vote:") ||
+        interaction.customId?.startsWith("community:suggestion:info:");
       const publicFeedbackAction = interaction.customId?.startsWith("feedback:rate:");
       const salesAction = interaction.customId?.startsWith("sales:");
       if (!publicTicketAction && !publicFeedbackAction && !(salesAction ? hasSalesAccess(interaction.member) : hasMenuAccess(interaction.member))) {
@@ -173,6 +176,58 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "community:giveaway:join") {
+    return interaction.reply({ content: "Sua participação no sorteio foi registrada.", flags: MessageFlags.Ephemeral });
+  }
+  if (interaction.customId.startsWith("community:suggestion:vote:")) {
+    const [, , , type, messageId] = interaction.customId.split(":");
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.suggestion.votes = cfg.community.suggestion.votes || {};
+      const row = cfg.community.suggestion.votes[messageId];
+      if (!row) return;
+      row.positiveUserIds = row.positiveUserIds || [];
+      row.negativeUserIds = row.negativeUserIds || [];
+      row.positiveUserIds = row.positiveUserIds.filter(id => id !== interaction.user.id);
+      row.negativeUserIds = row.negativeUserIds.filter(id => id !== interaction.user.id);
+      if (type === "up") row.positiveUserIds.push(interaction.user.id);
+      else row.negativeUserIds.push(interaction.user.id);
+      row.updatedAt = Date.now();
+    });
+    const voteRow = updated.community?.suggestion?.votes?.[messageId];
+    if (!voteRow) return interaction.reply({ content: "Sugestão não encontrada.", flags: MessageFlags.Ephemeral });
+    const total = (voteRow.positiveUserIds?.length || 0) + (voteRow.negativeUserIds?.length || 0);
+    const upPct = total ? ((voteRow.positiveUserIds.length / total) * 100).toFixed(1) : "0.0";
+    const downPct = total ? ((voteRow.negativeUserIds.length / total) * 100).toFixed(1) : "0.0";
+    const buttons = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${messageId}`).setLabel(`? (${upPct}%)`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${messageId}`).setLabel(`? (${downPct}%)`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`community:suggestion:info:${messageId}`).setLabel("Info").setStyle(ButtonStyle.Secondary)
+    );
+    return interaction.update({ components: [buttons] });
+  }
+  if (interaction.customId.startsWith("community:suggestion:info:")) {
+    const messageId = interaction.customId.split(":")[3];
+    const row = config.community?.suggestion?.votes?.[messageId];
+    if (!row) return interaction.reply({ content: "Sugestão não encontrada.", flags: MessageFlags.Ephemeral });
+    const up = row.positiveUserIds?.length ? row.positiveUserIds.map(id => `<@${id}>`).join(", ") : "Ninguém votou";
+    const down = row.negativeUserIds?.length ? row.negativeUserIds.map(id => `<@${id}>`).join(", ") : "Ninguém votou";
+    const total = (row.positiveUserIds?.length || 0) + (row.negativeUserIds?.length || 0);
+    const embed = new EmbedBuilder()
+      .setColor(normalizeColor(config.menuColor))
+      .setTitle("Informações - Ancer")
+      .setDescription([
+        "**Usuários que votaram Positivo:**",
+        up,
+        "",
+        "**Usuários que votaram Negativo:**",
+        down,
+        "",
+        "**Total de Votos**",
+        `\`${total}\``
+      ].join("\n"));
+    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+  }
   if (interaction.customId === "community:back") return interaction.update(communityMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId.startsWith("community:")) {
     if (interaction.customId.startsWith("community:soon:")) {
@@ -186,24 +241,103 @@ async function handleButton(interaction) {
       });
       return interaction.update(communitySectionMenu(updated, "whitelist"));
     }
-    if (interaction.customId === "community:whitelist:code") {
+    if (interaction.customId === "community:whitelist:mode") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
-        cfg.community.whitelist.codeMode = !cfg.community.whitelist.codeMode;
+        cfg.community.whitelist.mode = cfg.community.whitelist.mode === "custom" ? "default" : "custom";
       });
       return interaction.update(communitySectionMenu(updated, "whitelist"));
+    }
+    if (interaction.customId === "community:whitelist:channels") {
+      const w = config.community?.whitelist || {};
+      return interaction.showModal(modal("modal:community:whitelist:channels", "Configurar canais da whitelist", [
+        { id: "channelId", label: "Canal da whitelist", required: true, value: w.channelId || "", placeholder: "Informe o ID do canal da whitelist" },
+        { id: "ticketsChannelId", label: "Canal das fichas", required: true, value: w.ticketsChannelId || "", placeholder: "Informe o ID do canal de fichas" },
+        { id: "logChannelId", label: "Canal de logs", required: true, value: w.logChannelId || "", placeholder: "Informe o ID do canal de logs" }
+      ]));
+    }
+    if (interaction.customId === "community:whitelist:questions") {
+      return interaction.update(communitySectionMenu(config, "whitelist_questions"));
+    }
+    if (interaction.customId === "community:whitelist:back") {
+      return interaction.update(communitySectionMenu(config, "whitelist"));
+    }
+    if (interaction.customId === "community:whitelist:questionAdd") {
+      return interaction.showModal(modal("modal:community:whitelist:question:add", "Adicionar pergunta", [
+        { id: "question", label: "Pergunta (máx. 100 caracteres)", required: true, maxLength: 100 }
+      ]));
+    }
+    if (interaction.customId === "community:whitelist:questionRemove") {
+      return interaction.showModal(modal("modal:community:whitelist:question:remove", "Remover pergunta", [
+        { id: "index", label: "Número da pergunta", required: true, placeholder: "Ex.: 1" }
+      ]));
+    }
+    if (interaction.customId === "community:whitelist:approvedRole") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:whitelist:approvedRoleSelect")
+          .setPlaceholder("Selecione o cargo aprovado")
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o cargo aprovado.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:whitelist:addRole") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:whitelist:addRoleSelect")
+          .setPlaceholder("Selecione os cargos responsáveis para adicionar.")
+          .setMinValues(1)
+          .setMaxValues(10)
+      );
+      return interaction.reply({ content: "Selecione os cargos responsáveis para adicionar.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:whitelist:removeRole") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:whitelist:removeRoleSelect")
+          .setPlaceholder("Selecione os cargos responsáveis para remover.")
+          .setMinValues(1)
+          .setMaxValues(10)
+      );
+      return interaction.reply({ content: "Selecione os cargos responsáveis para remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:whitelist:embed") {
+      return interaction.update(communitySectionMenu(config, "whitelist_embed"));
+    }
+    if (interaction.customId === "community:whitelist:embed:color") {
+      const color = config.community?.whitelist?.embed?.color || config.menuColor || "#2B6CFF";
+      return interaction.showModal(modal("modal:community:whitelist:embed:color", "Cor da embed da whitelist", [
+        { id: "color", label: "Cor HEX", required: true, value: color, maxLength: 20 }
+      ]));
+    }
+    if (interaction.customId === "community:whitelist:embed:save") {
+      return interaction.reply({ content: "Configurações da embed salvas.", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:whitelist:embed:send") {
+      const w = config.community?.whitelist || {};
+      const channel = interaction.guild.channels.cache.get(w.channelId || interaction.channelId);
+      if (!channel?.isTextBased?.()) return interaction.reply({ content: "Canal da whitelist inválido. Configure os canais primeiro.", flags: MessageFlags.Ephemeral });
+      const payload = communitySectionMenu(config, "whitelist_embed");
+      await channel.send({ embeds: payload.embeds }).catch(() => null);
+      return interaction.reply({ content: `Embed enviada em ${channel}.`, flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:whitelist:reset") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
         cfg.community.whitelist = {
           enabled: true,
-          codeMode: false,
+          mode: "default",
           channelId: null,
           ticketsChannelId: null,
           logChannelId: null,
           approvedRoleId: null,
-          staffRoleIds: []
+          staffRoleIds: [],
+          questions: [],
+          embed: {
+            color: cfg.menuColor || "#2B6CFF",
+            items: [{ id: "item_default", type: "text", title: "Verificação", description: "Clique no botão para iniciar a verificação." }]
+          }
         };
       });
       return interaction.update(communitySectionMenu(updated, "whitelist"));
@@ -221,7 +355,113 @@ async function handleButton(interaction) {
         ensureCommunityConfig(cfg);
         cfg.community.register.mode = interaction.customId.endsWith(":auto") ? "auto" : "manual";
       });
-      return interaction.update(communitySectionMenu(updated, "register"));
+      return interaction.update(communitySectionMenu(updated, updated.community.register.mode === "auto" ? "register_auto" : "register_manual"));
+    }
+    if (interaction.customId === "community:register:back") {
+      return interaction.update(communitySectionMenu(config, "register"));
+    }
+    if (interaction.customId === "community:register:setup") {
+      return interaction.update(communitySectionMenu(config, "register_pages"));
+    }
+    if (interaction.customId === "community:register:auto:embed") {
+      return interaction.update(communitySectionMenu(config, "register_embed"));
+    }
+    if (interaction.customId === "community:register:auto:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.register.channelId = null;
+        cfg.community.register.auto = {
+          pages: defaultRegisterPages(),
+          embed: defaultRegisterEmbed(cfg.menuColor)
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "register_auto"));
+    }
+    if (interaction.customId === "community:register:logChannel") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:register:logChannelSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildText)
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:auto:channel") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:register:channelSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildText)
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:addRole") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:register:addRoleSelect")
+          .setPlaceholder("Selecione cargos...")
+          .setMinValues(1)
+          .setMaxValues(10)
+      );
+      return interaction.reply({ content: "Selecione cargos que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:removeRole") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:register:removeRoleSelect")
+          .setPlaceholder("Selecione cargos...")
+          .setMinValues(1)
+          .setMaxValues(10)
+      );
+      return interaction.reply({ content: "Selecione cargos que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:leader") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:register:leaderSelect")
+          .setPlaceholder("Selecione um cargo")
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o cargo líder.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId.startsWith("community:register:page:")) {
+      const pageKey = interaction.customId.split(":")[3];
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId(`community:register:pageSelect:${pageKey}`)
+          .setPlaceholder("Nome do cargo")
+          .setMinValues(0)
+          .setMaxValues(4)
+      );
+      return interaction.reply({ content: `Configure os cargos da ${registerPageLabel(pageKey)}.`, components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:pages:finish") {
+      const view = config.community?.register?.mode === "auto" ? "register_auto" : "register_manual";
+      return interaction.update(communitySectionMenu(config, view));
+    }
+    if (interaction.customId === "community:register:embed:color") {
+      const color = config.community?.register?.auto?.embed?.color || config.menuColor || "#2B6CFF";
+      return interaction.showModal(modal("modal:community:register:embed:color", "Cor da embed do registro", [
+        { id: "color", label: "Cor HEX", required: true, value: color, maxLength: 20 }
+      ]));
+    }
+    if (interaction.customId === "community:register:embed:save") {
+      return interaction.reply({ content: "Configurações da embed salvas.", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:embed:send") {
+      const chId = config.community?.register?.channelId;
+      const channel = interaction.guild.channels.cache.get(chId || interaction.channelId);
+      if (!channel?.isTextBased?.()) return interaction.reply({ content: "Canal de registro inválido.", flags: MessageFlags.Ephemeral });
+      const button = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("community:register:start").setLabel("Iniciar Registro").setStyle(ButtonStyle.Secondary)
+      );
+      await channel.send({ embeds: communitySectionMenu(config, "register_embed").embeds, components: [button] }).catch(() => null);
+      return interaction.reply({ content: `Painel enviado em ${channel}.`, flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:register:reset") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -232,13 +472,111 @@ async function handleButton(interaction) {
           channelId: null,
           logChannelId: null,
           registrarRoleIds: [],
-          leaderRoleId: null
+          leaderRoleId: null,
+          manual: { command: "xregistrar | xreg", pages: defaultRegisterPages() },
+          auto: { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) }
         };
       });
       return interaction.update(communitySectionMenu(updated, "register"));
     }
     if (interaction.customId === "community:register:resetRecords") {
       return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:register:start") {
+      const reg = config.community?.register || {};
+      const pages = reg.mode === "auto" ? (reg.auto?.pages || defaultRegisterPages()) : (reg.manual?.pages || defaultRegisterPages());
+      const view = registerProgressView(interaction, pages, 0, []);
+      return interaction.reply({ ...view, flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId.startsWith("community:register:pick:")) {
+      const [, , , pageKey, roleId] = interaction.customId.split(":");
+      const reg = config.community?.register || {};
+      const pages = reg.mode === "auto" ? (reg.auto?.pages || defaultRegisterPages()) : (reg.manual?.pages || defaultRegisterPages());
+      const order = registerPageFlow(pages);
+      const pageIndex = Number.parseInt(interaction.message?.embeds?.[0]?.footer?.text?.match(/Página - \[(\d+)\/(\d+)\]/)?.[1] || "1", 10) - 1;
+      const selected = new Set(parseMentionRoleIds(interaction.message?.embeds?.[0]?.description || ""));
+      if (roleId && roleId !== "none") selected.add(roleId);
+      const nextIndex = Math.min(pageIndex + 1, order.length - 1);
+      if (pageIndex >= order.length - 1) {
+        const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+        if (member) {
+          const manageable = Array.from(selected).filter(id => interaction.guild.roles.cache.has(id));
+          if (manageable.length) await member.roles.add(manageable).catch(() => null);
+        }
+        return interaction.update({
+          embeds: [new EmbedBuilder().setColor(normalizeColor(config.menuColor)).setTitle("Sistema de Registro - Ancer").setDescription(`Cargos Adicionados(s)\n${Array.from(selected).map(id => `<@&${id}>`).join("\n") || "`Nenhum`"}`)],
+          components: []
+        });
+      }
+      return interaction.update(registerProgressView(interaction, pages, nextIndex, Array.from(selected)));
+    }
+
+    if (interaction.customId === "community:staff:back") {
+      return interaction.update(communitySectionMenu(config, "staffScore"));
+    }
+    if (interaction.customId === "community:staff:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.staffScore.enabled = !cfg.community.staffScore.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "staffScore"));
+    }
+    if (interaction.customId === "community:staff:createArea") {
+      return interaction.showModal(modal("modal:community:staff:createArea", "Criar Nova Área", [
+        { id: "name", label: "Nome da nova Área", required: true, maxLength: 50, placeholder: "Suporte, Vendas, Moderação..." }
+      ]));
+    }
+    if (interaction.customId === "community:staff:configArea") {
+      return interaction.update(communitySectionMenu(config, "staffScore_areaType"));
+    }
+    if (interaction.customId === "community:staff:allowedRoles") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder().setCustomId("community:staff:allowedRolesSelect").setPlaceholder("Selecione algum cargo...").setMinValues(1).setMaxValues(5)
+      );
+      return interaction.reply({ content: "Selecione até 5 cargos que seráo permitidos para pontuação.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:staff:logChannel") {
+      return interaction.showModal(modal("modal:community:staff:logChannel", "Canal de Logs", [
+        { id: "channel", label: "ID ou menção do canal", required: true, placeholder: "#canal ou 123..." }
+      ]));
+    }
+    if (interaction.customId === "community:staff:listAreas") {
+      const areas = config.community?.staffScore?.customAreas || [];
+      const content = areas.length ? areas.map((a, i) => `${i + 1}. ${a.name} (${a.enabled ? "Ativado" : "Desativado"})`).join("\n")
+        : "Nenhuma Área customizada encontrada!\n\nVocê pode criar Áreas usando o botão \"Criar Nova Área\".";
+      return interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:staff:sendRank") {
+      return interaction.update(communitySectionMenu(config, "staffScore_embed"));
+    }
+    if (interaction.customId === "community:staff:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.staffScore = defaultStaffScoreConfig(cfg.menuColor);
+      });
+      return interaction.update(communitySectionMenu(updated, "staffScore"));
+    }
+    if (interaction.customId === "community:staff:areas:default") {
+      return interaction.showModal(modal("modal:community:staff:toggleDefault", "Áreas Padrão", [
+        { id: "value", label: "Ativar/desativar: migracao,recrutamento,registro,movcall", required: true, placeholder: "migracao,registro" }
+      ]));
+    }
+    if (interaction.customId === "community:staff:areas:custom") {
+      return interaction.reply({ content: "Use \"Criar Nova Área\" para adicionar Áreas personalizadas.", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId.startsWith("community:staff:embed:")) {
+      const field = interaction.customId.split(":")[3];
+      if (field === "send") {
+        const data = config.community?.staffScore?.rankEmbed || {};
+        const embed = new EmbedBuilder().setTitle(data.title || "Título").setColor(normalizeColor(data.color || config.menuColor)).setDescription(data.description || "");
+        if (data.image) embed.setImage(data.image);
+        if (data.thumbnail) embed.setThumbnail(data.thumbnail);
+        await interaction.channel.send({ embeds: [embed] }).catch(() => null);
+        return interaction.reply({ content: "Embed enviada.", flags: MessageFlags.Ephemeral });
+      }
+      return interaction.showModal(modal(`modal:community:staff:embed:${field}`, "Configurar Embed", [
+        { id: "value", label: field === "title" ? "Título" : field === "description" ? "Descrição" : "URL da imagem", required: true, style: field === "description" ? TextInputStyle.Paragraph : TextInputStyle.Short }
+      ]));
     }
 
     if (interaction.customId === "community:suggestion:toggle") {
@@ -248,12 +586,88 @@ async function handleButton(interaction) {
       });
       return interaction.update(communitySectionMenu(updated, "suggestion"));
     }
+    if (interaction.customId === "community:suggestion:channel") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:suggestion:channelSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildText)
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
     if (interaction.customId === "community:suggestion:reset") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
-        cfg.community.suggestion = { enabled: false, channelId: null };
+        cfg.community.suggestion = { enabled: false, channelId: null, votes: {} };
       });
       return interaction.update(communitySectionMenu(updated, "suggestion"));
+    }
+
+    if (interaction.customId === "community:giveaway:back") {
+      return interaction.update(communitySectionMenu(config, "giveaway"));
+    }
+    if (interaction.customId === "community:giveaway:fake") {
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:fake");
+      return interaction.reply({ content: "Envie no chat o (@usuario/id) do ganhador desejado\nPara desativar o sorteio fake digite: `desativar`", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:giveaway:duration") {
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:duration");
+      return interaction.reply({ content: "Envie no chat o tempo desejado para o sorteio!\nExemplo: `10s` ou `10m` ou `10h` ou `10d`\nOu digite `cancelar` para cancelar a operação.", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:giveaway:winners") {
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:winners");
+      return interaction.reply({ content: "Defina o número de ganhadores que deseja sortear.\nPara cancelar a operação digite: `cancelar`", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:giveaway:channel") {
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:channel");
+      return interaction.reply({ content: "Envie no chat o (#canal/id) do canal desejado\nPara cancelar a operação digite: `cancelar`", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:giveaway:requirements") {
+      return interaction.update(communitySectionMenu(config, "giveaway_requirements"));
+    }
+    if (interaction.customId === "community:giveaway:req:call") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.giveaway.requiresVoice = !cfg.community.giveaway.requiresVoice;
+      });
+      return interaction.update(communitySectionMenu(updated, "giveaway_requirements"));
+    }
+    if (interaction.customId === "community:giveaway:req:messages") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.giveaway.requiresMessages = !cfg.community.giveaway.requiresMessages;
+      });
+      return interaction.update(communitySectionMenu(updated, "giveaway_requirements"));
+    }
+    if (interaction.customId === "community:giveaway:embed") {
+      const g = config.community?.giveaway || {};
+      if (!g.channelId || !(Number(g.durationSeconds) > 0) || !(Number(g.winners) > 0)) {
+        return interaction.reply({ content: "Para liberar o Configurar Embed, defina primeiro: canal, duração e número de ganhadores.", flags: MessageFlags.Ephemeral });
+      }
+      return interaction.update(communitySectionMenu(config, "giveaway_embed"));
+    }
+    if (interaction.customId.startsWith("community:giveaway:embed:")) {
+      const field = interaction.customId.split(":")[3];
+      if (field === "send") {
+        const g = config.community?.giveaway || {};
+        const e = g.embed || {};
+        const channel = interaction.guild.channels.cache.get(g.channelId || interaction.channelId);
+        if (!channel?.isTextBased?.()) return interaction.reply({ content: "Canal de sorteio inválido.", flags: MessageFlags.Ephemeral });
+        const embed = new EmbedBuilder()
+          .setTitle(e.title || "Sorteio")
+          .setColor(normalizeColor(e.color || config.menuColor))
+          .setDescription(e.description || "Participe do sorteio clicando no botão abaixo.")
+          .setFooter({ text: `Ganhadores: ${Number(g.winners) || 1} - Duração: ${Number(g.durationSeconds) || 0}s` });
+        if (e.image) embed.setImage(e.image);
+        if (e.thumbnail) embed.setThumbnail(e.thumbnail);
+        await channel.send({ embeds: [embed], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("community:giveaway:join").setLabel("Participar").setStyle(ButtonStyle.Success))] }).catch(() => null);
+        return interaction.reply({ content: `Sorteio enviado em ${channel}.`, flags: MessageFlags.Ephemeral });
+      }
+      return interaction.showModal(modal(`modal:community:giveaway:embed:${field}`, "Configurar Embed", [
+        { id: "value", label: field === "title" ? "Título" : field === "description" ? "Descrição" : "URL da imagem", required: true, style: field === "description" ? TextInputStyle.Paragraph : TextInputStyle.Short }
+      ]));
     }
 
     if (interaction.customId === "community:giveaway:reset") {
@@ -264,24 +678,19 @@ async function handleButton(interaction) {
           durationSeconds: 0,
           winners: 0,
           channelId: null,
+          fakeWinnerId: null,
           requiresVoice: false,
-          requiresMessages: false
+          requiresMessages: false,
+          embed: {
+            title: "Título",
+            description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+            image: null,
+            thumbnail: null,
+            color: cfg.menuColor || "#2B6CFF"
+          }
         };
       });
       return interaction.update(communitySectionMenu(updated, "giveaway"));
-    }
-
-    if (interaction.customId === "community:instagram:reset") {
-      const updated = saveGuildConfig(interaction.guild.id, cfg => {
-        ensureCommunityConfig(cfg);
-        cfg.community.instagramVerification = {
-          channelId: null,
-          verifiedRoleId: null,
-          logChannelId: null,
-          authorizedRoleIds: []
-        };
-      });
-      return interaction.update(communitySectionMenu(updated, "instagramVerification"));
     }
 
     if (interaction.customId === "community:ranks:back") {
@@ -344,6 +753,186 @@ async function handleButton(interaction) {
       });
       return interaction.update(communitySectionMenu(updated, "ranks_settings"));
     }
+    if (interaction.customId === "community:ranks:settings:roles") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:ranks:settings:rolesSelect")
+          .setPlaceholder("Selecione cargos...")
+          .setMinValues(1)
+          .setMaxValues(10)
+      );
+      return interaction.reply({ content: "Selecione cargos que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:settings:categories") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:ranks:settings:categoriesSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildCategory, ChannelType.GuildVoice, ChannelType.GuildStageVoice)
+          .setMinValues(1)
+          .setMaxValues(25)
+      );
+      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:settings:hours") {
+      return interaction.showModal(modal("modal:community:ranks:settings:hours", "Horário de Tempo em Dobro", [
+        { id: "value", label: "Ex.: 20:00-22:00 ou N/A", required: true, value: config.community?.ranks?.settings?.doubleTime || "N/A" }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:settings:list") {
+      const s = config.community?.ranks?.settings || {};
+      return interaction.reply({ embeds: [logEmbed("Listar Configs - Rank Call", [
+        `Status: ${s.enabled ? "Ativado" : "Desativado"}`,
+        `Categorias/canais contáveis: ${(s.categories || []).length}`,
+        `Cargos configurados: ${(s.roleTimes || []).length}`,
+        `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`,
+        `Horário dobro: ${s.doubleTime || "N/A"}`
+      ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:settings:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.settings = {
+          enabled: true,
+          mutedTimeCounts: false,
+          categories: [],
+          roleTimes: [],
+          lastGlobalResetAt: null,
+          doubleTime: "N/A"
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_settings"));
+    }
+    if (interaction.customId === "community:ranks:call:channels") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:ranks:call:channelsSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildText)
+          .setMinValues(1)
+          .setMaxValues(2)
+      );
+      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:call:resetTime") {
+      return interaction.showModal(modal("modal:community:ranks:call:resetDays", "Tempo Reset", [
+        { id: "days", label: "Dias para reset global", required: true, value: String(config.community?.ranks?.call?.resetDays || 60) }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:call:roles") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:ranks:call:rolesSelect")
+          .setPlaceholder("Selecione cargos...")
+          .setMinValues(1)
+          .setMaxValues(10)
+      );
+      return interaction.reply({ content: "Selecione cargos que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:call:top1") {
+      const row = new ActionRowBuilder().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId("community:ranks:call:top1Select")
+          .setPlaceholder("Selecione um cargo")
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o cargo Top1.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:call:list") {
+      const c = config.community?.ranks?.call || {};
+      return interaction.reply({ embeds: [logEmbed("Listar Configs - Mov Call", [
+        `Status: ${c.enabled ? "Ativado" : "Desativado"}`,
+        `Canal de rank: ${c.rankChannelId ? `<#${c.rankChannelId}>` : "Não definido"}`,
+        `Canal de logs: ${c.logChannelId ? `<#${c.logChannelId}>` : "Não definido"}`,
+        `Cargo Top1: ${c.topRoleId ? `<@&${c.topRoleId}>` : "Não definido"}`,
+        `Reset global (dias): ${Number(c.resetDays) || 60}`
+      ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:chat:channels") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:ranks:chat:channelsSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildText)
+          .setMinValues(1)
+          .setMaxValues(25)
+      );
+      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:chat:messages") {
+      return interaction.showModal(modal("modal:community:ranks:chat:messages", "Configurar Mensagens por Level", [
+        { id: "value", label: "Mensagens por level", required: true, value: String(config.community?.ranks?.chat?.messagesPerLevel || 100) }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:chat:levels") {
+      return interaction.showModal(modal("modal:community:ranks:chat:levelRole", "Configurar Cargo por Level", [
+        { id: "role", label: "ID do cargo", required: true },
+        { id: "level", label: "Level", required: true }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:chat:log") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:ranks:chat:logSelect")
+          .setPlaceholder("Selecione um canal")
+          .setChannelTypes(ChannelType.GuildText)
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o canal de logs.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:chat:list") {
+      const c = config.community?.ranks?.chat || {};
+      return interaction.reply({ embeds: [logEmbed("Listar Configurações - Rank Chat", [
+        `Status: ${c.enabled ? "Ativado" : "Desativado"}`,
+        `Canais de contagem: ${(c.channelIds || []).length}`,
+        `Canal de logs: ${c.logChannelId ? `<#${c.logChannelId}>` : "Não definido"}`,
+        `Mensagens por level: ${Number(c.messagesPerLevel) || 100}`,
+        `Cargos por level: ${(c.levelRoles || []).length}`
+      ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:chat:deleteLevelRole") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.chat.levelRoles = [];
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_chat"));
+    }
+    if (interaction.customId === "community:ranks:user:log") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder().setCustomId("community:ranks:user:logSelect").setPlaceholder("Selecione um canal").setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o canal de logs.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:user:add" || interaction.customId === "community:ranks:user:remove" || interaction.customId === "community:ranks:user:set") {
+      const mode = interaction.customId.split(":")[3];
+      return interaction.showModal(modal(`modal:community:ranks:user:${mode}`, mode === "set" ? "Setar Level" : mode === "add" ? "Adicionar Level" : "Remover Level", [
+        { id: "user", label: "ID do usuário", required: true },
+        { id: "value", label: "Quantidade de level", required: true }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:user:blacklist") {
+      return interaction.showModal(modal("modal:community:ranks:user:blacklist", "Blacklist de Usuário", [
+        { id: "user", label: "ID do usuário", required: true }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:levelup:channel") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder().setCustomId("community:ranks:levelup:channelSelect").setPlaceholder("Selecione um canal").setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o canal.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:levelup:message") {
+      return interaction.showModal(modal("modal:community:ranks:levelup:message", "Setar Mensagem de Level Up", [
+        { id: "value", label: "Mensagem", required: true, style: TextInputStyle.Paragraph, value: config.community?.ranks?.levelUp?.message || "Eii {member}, Você subiu para o level {level}!" }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:levelup:time") {
+      return interaction.showModal(modal("modal:community:ranks:levelup:time", "Setar Tempo de Exclusão", [
+        { id: "value", label: "Segundos (0 para não excluir)", required: true, value: String(config.community?.ranks?.levelUp?.deleteAfterSeconds || 0) }
+      ]));
+    }
     if (interaction.customId === "community:ranks:levelup:reset") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
@@ -358,12 +947,12 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:ranks:chat:send") {
       const lines = buildTopLines(config.community?.ranks?.chat?.users || {}, "messages");
-      await interaction.reply({ embeds: [logEmbed("🏆 Ranking de Mensagens", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
+      await interaction.reply({ embeds: [logEmbed("Ranking de Mensagens", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
       return null;
     }
     if (interaction.customId === "community:ranks:call:send") {
       const lines = buildTopLines(config.community?.ranks?.call?.users || {}, "seconds");
-      await interaction.reply({ embeds: [logEmbed("🏆 Ranking de Tempo em Call", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
+      await interaction.reply({ embeds: [logEmbed("Ranking de Tempo em Call", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
       return null;
     }
 
@@ -2152,6 +2741,237 @@ async function handleSelect(interaction) {
     return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section));
   }
 
+  if (interaction.customId === "community:register:logChannelSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.logChannelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Canal de logs definido.", components: [] }).catch(() => interaction.reply({ content: "Canal de logs definido.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:register:channelSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.channelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Canal de registro definido.", components: [] }).catch(() => interaction.reply({ content: "Canal de registro definido.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:suggestion:channelSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.suggestion.channelId = interaction.values[0] || null;
+    });
+    const channel = updated.community?.suggestion?.channelId;
+    return interaction.update({ content: `Canais atualizados:\nAdicionados: ${channel ? `<#${channel}>` : "Nenhum"}\nRemovidos: Nenhum`, components: [] })
+      .catch(() => interaction.reply({ content: "Canal de sugestão definido.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:settings:rolesSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.settings.roleTimes = interaction.values.map(roleId => ({ roleId, secondsRequired: 3600 }));
+    });
+    return interaction.update({ content: "Cargos configurados.", components: [] }).catch(() => interaction.reply({ content: "Cargos configurados.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:settings:categoriesSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.settings.categories = interaction.values;
+    });
+    return interaction.update({ content: "Categorias/canais configurados para contagem de call.", components: [] }).catch(() => interaction.reply({ content: "Categorias/canais configurados para contagem de call.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:call:channelsSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.call.rankChannelId = interaction.values[0] || null;
+      cfg.community.ranks.call.logChannelId = interaction.values[1] || cfg.community.ranks.call.logChannelId || null;
+    });
+    return interaction.update({ content: "Canais de mov call configurados.", components: [] }).catch(() => interaction.reply({ content: "Canais de mov call configurados.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:call:rolesSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.settings.roleTimes = interaction.values.map(roleId => ({ roleId, secondsRequired: 3600 }));
+    });
+    return interaction.update({ content: "Cargos de mov call configurados.", components: [] }).catch(() => interaction.reply({ content: "Cargos de mov call configurados.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:call:top1Select") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.call.topRoleId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Cargo Top1 configurado.", components: [] }).catch(() => interaction.reply({ content: "Cargo Top1 configurado.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:chat:channelsSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.chat.channelIds = interaction.values;
+    });
+    return interaction.update({ content: "Canais de contagem configurados.", components: [] }).catch(() => interaction.reply({ content: "Canais de contagem configurados.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:chat:logSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.chat.logChannelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Canal de logs configurado.", components: [] }).catch(() => interaction.reply({ content: "Canal de logs configurado.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:user:logSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.userPanel.logChannelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Canal de logs configurado.", components: [] }).catch(() => interaction.reply({ content: "Canal de logs configurado.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:ranks:levelup:channelSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.levelUp.channelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Canal de level up configurado.", components: [] }).catch(() => interaction.reply({ content: "Canal de level up configurado.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:register:addRoleSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      const set = new Set(cfg.community.register.registrarRoleIds || []);
+      for (const id of interaction.values) set.add(id);
+      cfg.community.register.registrarRoleIds = Array.from(set).slice(0, 20);
+    });
+    return interaction.update({ content: "Cargos de registrador adicionados.", components: [] }).catch(() => interaction.reply({ content: "Cargos de registrador adicionados.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:register:removeRoleSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      const remove = new Set(interaction.values);
+      cfg.community.register.registrarRoleIds = (cfg.community.register.registrarRoleIds || []).filter(id => !remove.has(id));
+    });
+    return interaction.update({ content: "Cargos de registrador removidos.", components: [] }).catch(() => interaction.reply({ content: "Cargos de registrador removidos.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:register:leaderSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.leaderRoleId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Cargo líder definido.", components: [] }).catch(() => interaction.reply({ content: "Cargo líder definido.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:staff:allowedRolesSelect") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.staffScore.allowedRoleIds = interaction.values.slice(0, 5);
+    });
+    return interaction.update({ content: "Cargos permitidos definidos.", components: [] }).catch(() => interaction.reply({ content: "Cargos permitidos definidos.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId.startsWith("community:register:pageSelect:")) {
+    const pageKey = interaction.customId.split(":")[3];
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.manual = cfg.community.register.manual || { command: "xregistrar | xreg", pages: defaultRegisterPages() };
+      cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
+      const target = cfg.community.register.mode === "auto" ? cfg.community.register.auto.pages : cfg.community.register.manual.pages;
+      target[pageKey] = interaction.values.slice(0, 4);
+    });
+    return interaction.update({ content: `${registerPageLabel(pageKey)} configurada.`, components: [] }).catch(() => interaction.reply({ content: `${registerPageLabel(pageKey)} configurada.`, flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:whitelist:approvedRoleSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.approvedRoleId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: "Cargo aprovado definido com sucesso.", components: [] }).catch(() => interaction.reply({ content: "Cargo aprovado definido com sucesso.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:whitelist:addRoleSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      const current = new Set(cfg.community.whitelist.staffRoleIds || []);
+      for (const id of interaction.values) current.add(id);
+      cfg.community.whitelist.staffRoleIds = Array.from(current).slice(0, 20);
+    });
+    return interaction.update({ content: "Cargos responsáveis adicionados.", components: [] }).catch(() => interaction.reply({ content: "Cargos responsáveis adicionados.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:whitelist:removeRoleSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      const remove = new Set(interaction.values);
+      cfg.community.whitelist.staffRoleIds = (cfg.community.whitelist.staffRoleIds || []).filter(id => !remove.has(id));
+    });
+    return interaction.update({ content: "Cargos responsáveis removidos.", components: [] }).catch(() => interaction.reply({ content: "Cargos responsáveis removidos.", flags: MessageFlags.Ephemeral }));
+  }
+
+  if (interaction.customId === "community:whitelist:embed:add") {
+    const value = interaction.values[0];
+    if (value === "reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.whitelist.embed = {
+          color: cfg.menuColor || "#2B6CFF",
+          items: []
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "whitelist_embed"));
+    }
+    if (value === "remove") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        const itemId = cfg.community.whitelist.selectedEmbedItemId;
+        const data = cfg.community.whitelist.embed || {};
+        if (!itemId || !Array.isArray(data.items)) return;
+        data.items = data.items.filter(item => item.id !== itemId);
+        cfg.community.whitelist.selectedEmbedItemId = null;
+      });
+      return interaction.update(communitySectionMenu(updated, "whitelist_embed"));
+    }
+    if (value === "separator") {
+      return interaction.showModal(modal("modal:community:whitelist:embed:separator:new", "Adicionar separador", [
+        { id: "type", label: "Tipo: linha ou espaço", required: true, value: "linha" }
+      ]));
+    }
+    if (value === "text") {
+      return interaction.showModal(modal("modal:community:whitelist:embed:text:new", "Adicionar texto / seção", [
+        { id: "title", label: "Título", required: true },
+        { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true }
+      ]));
+    }
+  }
+
+  if (interaction.customId === "community:whitelist:embed:edit") {
+    const itemId = interaction.values[0];
+    if (itemId === "none") return interaction.reply({ content: "Nenhum item criado.", flags: MessageFlags.Ephemeral });
+    const cfg = getGuildConfig(interaction.guild.id);
+    const items = normalizeWhitelistEmbedItems(cfg.community?.whitelist?.embed?.items || []);
+    const item = items.find(entry => entry.id === itemId);
+    if (!item) return interaction.reply({ content: "Item não encontrado.", flags: MessageFlags.Ephemeral });
+    saveGuildConfig(interaction.guild.id, view => {
+      ensureCommunityConfig(view);
+      view.community.whitelist.selectedEmbedItemId = itemId;
+    });
+    if (item.type === "separator") {
+      return interaction.showModal(modal(`modal:community:whitelist:embed:separator:${itemId}`, "Editar separador", [
+        { id: "type", label: "Tipo: linha, espaço ou remover", required: true, value: item.line ? "linha" : "espaço" }
+      ]));
+    }
+    return interaction.showModal(modal(`modal:community:whitelist:embed:text:${itemId}`, "Editar texto / seção", [
+      { id: "title", label: "Título", required: true, value: item.title || "" },
+      { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true, value: item.description || "" }
+    ]));
+  }
+
   if (interaction.customId === "security:open") {
     const value = interaction.values[0];
     if (value === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
@@ -2724,6 +3544,57 @@ async function handleSelect(interaction) {
     return interaction.update({ content: null, ...ticketManageMenu(config, panelId) });
   }
 
+  if (interaction.customId === "community:register:embed:add") {
+    const value = interaction.values[0];
+    if (value === "reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
+        cfg.community.register.auto.embed = defaultRegisterEmbed(cfg.menuColor);
+      });
+      return interaction.update(communitySectionMenu(updated, "register_embed"));
+    }
+    if (value === "remove") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        const itemId = cfg.community.register.selectedEmbedItemId;
+        const items = cfg.community.register.auto?.embed?.items || [];
+        cfg.community.register.auto.embed.items = items.filter(item => item.id !== itemId);
+      });
+      return interaction.update(communitySectionMenu(updated, "register_embed"));
+    }
+    if (value === "text") {
+      return interaction.showModal(modal("modal:community:register:embed:text:new", "Adicionar texto / seção", [
+        { id: "title", label: "Título", required: true },
+        { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true }
+      ]));
+    }
+    if (value === "separator") {
+      return interaction.showModal(modal("modal:community:register:embed:separator:new", "Adicionar separador", [
+        { id: "type", label: "Tipo: linha ou espaço", required: true, value: "linha" }
+      ]));
+    }
+  }
+
+  if (interaction.customId === "community:register:embed:edit") {
+    const itemId = interaction.values[0];
+    if (itemId === "none") return interaction.reply({ content: "Nenhum item criado.", flags: MessageFlags.Ephemeral });
+    const cfg = getGuildConfig(interaction.guild.id);
+    const items = normalizeWhitelistEmbedItems(cfg.community?.register?.auto?.embed?.items || []);
+    const item = items.find(entry => entry.id === itemId);
+    if (!item) return interaction.reply({ content: "Item não encontrado.", flags: MessageFlags.Ephemeral });
+    saveGuildConfig(interaction.guild.id, view => { view.community.register.selectedEmbedItemId = itemId; });
+    if (item.type === "separator") {
+      return interaction.showModal(modal(`modal:community:register:embed:separator:${itemId}`, "Editar separador", [
+        { id: "type", label: "Tipo: linha, espaço ou remover", required: true, value: item.line ? "linha" : "espaço" }
+      ]));
+    }
+    return interaction.showModal(modal(`modal:community:register:embed:text:${itemId}`, "Editar texto / seção", [
+      { id: "title", label: "Título", required: true, value: item.title || "" },
+      { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true, value: item.description || "" }
+    ]));
+  }
+
   if (interaction.customId === "salesTicket:createChannel") {
     const panelChannelId = interaction.values[0];
     const panelId = `sales_panel_${Date.now()}`;
@@ -2879,7 +3750,7 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal:salesTicketBudget") {
     const amount = parseMoney(interaction.fields.getTextInputValue("amount"));
-    if (amount <= 0) return interaction.reply({ content: "Informe um valor valido para o orcamento.", flags: MessageFlags.Ephemeral });
+    if (amount <= 0) return interaction.reply({ content: "Informe um valor válido para o orçamento.", flags: MessageFlags.Ephemeral });
     return sendSalePaymentForAmount(interaction, amount);
   }
 
@@ -2917,6 +3788,308 @@ async function handleModal(interaction) {
     return interaction.update(customizeMenu(config, interaction.user, interaction.client.user));
   }
 
+  if (interaction.customId === "modal:community:whitelist:channels") {
+    const channelId = parseUserId(interaction.fields.getTextInputValue("channelId"));
+    const ticketsChannelId = parseUserId(interaction.fields.getTextInputValue("ticketsChannelId"));
+    const logChannelId = parseUserId(interaction.fields.getTextInputValue("logChannelId"));
+    if (!channelId || !ticketsChannelId || !logChannelId) {
+      return interaction.reply({ content: "Informe IDs válidos para os 3 canais.", flags: MessageFlags.Ephemeral });
+    }
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.channelId = channelId;
+      cfg.community.whitelist.ticketsChannelId = ticketsChannelId;
+      cfg.community.whitelist.logChannelId = logChannelId;
+    });
+    return interaction.update(communitySectionMenu(updated, "whitelist"));
+  }
+
+  if (interaction.customId === "modal:community:whitelist:question:add") {
+    const question = interaction.fields.getTextInputValue("question").trim();
+    if (!question) return interaction.reply({ content: "Pergunta inválida.", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.questions = cfg.community.whitelist.questions || [];
+      if (cfg.community.whitelist.questions.length >= 5) return;
+      cfg.community.whitelist.questions.push(question.slice(0, 100));
+    });
+    return interaction.update(communitySectionMenu(updated, "whitelist_questions"));
+  }
+
+  if (interaction.customId === "modal:community:whitelist:question:remove") {
+    const index = Number.parseInt(interaction.fields.getTextInputValue("index").trim(), 10) - 1;
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.questions = cfg.community.whitelist.questions || [];
+      if (index >= 0 && index < cfg.community.whitelist.questions.length) cfg.community.whitelist.questions.splice(index, 1);
+    });
+    return interaction.update(communitySectionMenu(updated, "whitelist_questions"));
+  }
+
+  if (interaction.customId === "modal:community:whitelist:embed:color") {
+    const color = interaction.fields.getTextInputValue("color").trim();
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.embed = cfg.community.whitelist.embed || { color: cfg.menuColor || "#2B6CFF", items: [] };
+      cfg.community.whitelist.embed.color = normalizeColor(color, cfg.community.whitelist.embed.color || cfg.menuColor || "#2B6CFF");
+    });
+    return interaction.update(communitySectionMenu(updated, "whitelist_embed"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:whitelist:embed:text:")) {
+    const itemId = interaction.customId.split(":").pop();
+    const title = embedText(interaction, interaction.fields.getTextInputValue("title"));
+    const description = embedText(interaction, interaction.fields.getTextInputValue("description"));
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.embed = cfg.community.whitelist.embed || { color: cfg.menuColor || "#2B6CFF", items: [] };
+      cfg.community.whitelist.embed.items = normalizeWhitelistEmbedItems(cfg.community.whitelist.embed.items || []);
+      const data = cfg.community.whitelist.embed.items;
+      if (itemId === "new") {
+        data.push({ id: `wl_item_${Date.now()}`, type: "text", title, description });
+        return;
+      }
+      const item = data.find(entry => entry.id === itemId);
+      if (item) {
+        item.type = "text";
+        item.title = title;
+        item.description = description;
+      }
+    });
+    return interaction.update(communitySectionMenu(updated, "whitelist_embed"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:whitelist:embed:separator:")) {
+    const itemId = interaction.customId.split(":").pop();
+    const value = interaction.fields.getTextInputValue("type").trim().toLowerCase();
+    const remove = value === "remover";
+    const line = value !== "espaço" && value !== "espaco";
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.whitelist.embed = cfg.community.whitelist.embed || { color: cfg.menuColor || "#2B6CFF", items: [] };
+      cfg.community.whitelist.embed.items = normalizeWhitelistEmbedItems(cfg.community.whitelist.embed.items || []);
+      const data = cfg.community.whitelist.embed.items;
+      if (itemId === "new") {
+        data.push({ id: `wl_sep_${Date.now()}`, type: "separator", line });
+        return;
+      }
+      const index = data.findIndex(entry => entry.id === itemId);
+      if (index < 0) return;
+      if (remove) data.splice(index, 1);
+      else data[index] = { ...data[index], type: "separator", line };
+    });
+    return interaction.update(communitySectionMenu(updated, "whitelist_embed"));
+  }
+
+  if (interaction.customId === "modal:community:register:embed:color") {
+    const color = interaction.fields.getTextInputValue("color").trim();
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
+      cfg.community.register.auto.embed = cfg.community.register.auto.embed || defaultRegisterEmbed(cfg.menuColor);
+      cfg.community.register.auto.embed.color = normalizeColor(color, cfg.community.register.auto.embed.color || cfg.menuColor || "#2B6CFF");
+    });
+    return interaction.update(communitySectionMenu(updated, "register_embed"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:register:embed:text:")) {
+    const itemId = interaction.customId.split(":").pop();
+    const title = embedText(interaction, interaction.fields.getTextInputValue("title"));
+    const description = embedText(interaction, interaction.fields.getTextInputValue("description"));
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
+      cfg.community.register.auto.embed = cfg.community.register.auto.embed || defaultRegisterEmbed(cfg.menuColor);
+      cfg.community.register.auto.embed.items = normalizeWhitelistEmbedItems(cfg.community.register.auto.embed.items || []);
+      const data = cfg.community.register.auto.embed.items;
+      if (itemId === "new") {
+        data.push({ id: `reg_item_${Date.now()}`, type: "text", title, description });
+        return;
+      }
+      const item = data.find(entry => entry.id === itemId);
+      if (item) {
+        item.type = "text";
+        item.title = title;
+        item.description = description;
+      }
+    });
+    return interaction.update(communitySectionMenu(updated, "register_embed"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:register:embed:separator:")) {
+    const itemId = interaction.customId.split(":").pop();
+    const value = interaction.fields.getTextInputValue("type").trim().toLowerCase();
+    const remove = value === "remover";
+    const line = value !== "espaço" && value !== "espaco";
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
+      cfg.community.register.auto.embed = cfg.community.register.auto.embed || defaultRegisterEmbed(cfg.menuColor);
+      cfg.community.register.auto.embed.items = normalizeWhitelistEmbedItems(cfg.community.register.auto.embed.items || []);
+      const data = cfg.community.register.auto.embed.items;
+      if (itemId === "new") {
+        data.push({ id: `reg_sep_${Date.now()}`, type: "separator", line });
+        return;
+      }
+      const index = data.findIndex(entry => entry.id === itemId);
+      if (index < 0) return;
+      if (remove) data.splice(index, 1);
+      else data[index] = { ...data[index], type: "separator", line };
+    });
+    return interaction.update(communitySectionMenu(updated, "register_embed"));
+  }
+
+  if (interaction.customId === "modal:community:staff:createArea") {
+    const name = interaction.fields.getTextInputValue("name").trim();
+    if (!name) return interaction.reply({ content: "Nome inválido.", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      const areas = cfg.community.staffScore.customAreas || [];
+      if (areas.length >= 5) return;
+      if (areas.some(area => area.name.toLowerCase() === name.toLowerCase())) return;
+      areas.push({ id: `staff_area_${Date.now()}`, name: name.slice(0, 50), enabled: true });
+      cfg.community.staffScore.customAreas = areas;
+    });
+    return interaction.update(communitySectionMenu(updated, "staffScore"));
+  }
+
+  if (interaction.customId === "modal:community:staff:logChannel") {
+    const channelId = parseUserId(interaction.fields.getTextInputValue("channel"));
+    if (!channelId) return interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.staffScore.logChannelId = channelId;
+    });
+    return interaction.update(communitySectionMenu(updated, "staffScore"));
+  }
+
+  if (interaction.customId === "modal:community:staff:toggleDefault") {
+    const raw = interaction.fields.getTextInputValue("value").toLowerCase();
+    const parts = raw.split(/[,\s]+/).filter(Boolean);
+    const map = { migracao: "migration", recrutamento: "recruitment", registro: "register", movcall: "movCall" };
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      for (const part of parts) {
+        const key = map[part];
+        if (key) cfg.community.staffScore.options[key] = !cfg.community.staffScore.options[key];
+      }
+    });
+    return interaction.update(communitySectionMenu(updated, "staffScore"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:staff:embed:")) {
+    const field = interaction.customId.split(":")[4];
+    const value = interaction.fields.getTextInputValue("value").trim();
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.staffScore.rankEmbed = cfg.community.staffScore.rankEmbed || {};
+      if (field === "description" || field === "title") cfg.community.staffScore.rankEmbed[field] = embedText(interaction, value);
+      if (field === "image" || field === "thumbnail") cfg.community.staffScore.rankEmbed[field] = value;
+    });
+    return interaction.update(communitySectionMenu(updated, "staffScore_embed"));
+  }
+
+  if (interaction.customId === "modal:community:ranks:settings:hours") {
+    const value = interaction.fields.getTextInputValue("value").trim() || "N/A";
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.settings.doubleTime = value;
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_settings"));
+  }
+
+  if (interaction.customId === "modal:community:ranks:call:resetDays") {
+    const days = Math.max(1, Number.parseInt(interaction.fields.getTextInputValue("days").trim(), 10) || 60);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.call.resetDays = days;
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_call"));
+  }
+
+  if (interaction.customId === "modal:community:ranks:chat:messages") {
+    const value = Math.max(1, Number.parseInt(interaction.fields.getTextInputValue("value").trim(), 10) || 100);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.chat.messagesPerLevel = value;
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_chat"));
+  }
+
+  if (interaction.customId === "modal:community:ranks:chat:levelRole") {
+    const roleId = parseUserId(interaction.fields.getTextInputValue("role"));
+    const level = Math.max(1, Number.parseInt(interaction.fields.getTextInputValue("level").trim(), 10) || 1);
+    if (!roleId) return interaction.reply({ content: "ID do cargo inválido.", flags: MessageFlags.Ephemeral });
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.chat.levelRoles = cfg.community.ranks.chat.levelRoles || [];
+      cfg.community.ranks.chat.levelRoles = cfg.community.ranks.chat.levelRoles.filter(item => item.level !== level);
+      cfg.community.ranks.chat.levelRoles.push({ level, roleId });
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_chat"));
+  }
+
+  if (interaction.customId === "modal:community:ranks:levelup:message") {
+    const value = embedText(interaction, interaction.fields.getTextInputValue("value"));
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.levelUp.message = value;
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_levelup"));
+  }
+
+  if (interaction.customId === "modal:community:ranks:levelup:time") {
+    const value = Math.max(0, Number.parseInt(interaction.fields.getTextInputValue("value").trim(), 10) || 0);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.levelUp.deleteAfterSeconds = value;
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_levelup"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:ranks:user:")) {
+    const action = interaction.customId.split(":")[4];
+    const userId = parseUserId(interaction.fields.getTextInputValue("user"));
+    if (!userId) return interaction.reply({ content: "ID de usuário inválido.", flags: MessageFlags.Ephemeral });
+    const valueRaw = action === "blacklist" ? "0" : interaction.fields.getTextInputValue("value");
+    const value = Math.max(0, Number.parseInt(String(valueRaw).trim(), 10) || 0);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.ranks.chat.users = cfg.community.ranks.chat.users || {};
+      const row = cfg.community.ranks.chat.users[userId] || { messages: 0, level: 0 };
+      if (action === "add") row.level = Math.max(0, Number(row.level || 0) + value);
+      if (action === "remove") row.level = Math.max(0, Number(row.level || 0) - value);
+      if (action === "set") row.level = value;
+      cfg.community.ranks.chat.users[userId] = row;
+      if (action === "blacklist") {
+        cfg.community.ranks.userPanel.blockedUserIds = cfg.community.ranks.userPanel.blockedUserIds || [];
+        const has = cfg.community.ranks.userPanel.blockedUserIds.includes(userId);
+        cfg.community.ranks.userPanel.blockedUserIds = has
+          ? cfg.community.ranks.userPanel.blockedUserIds.filter(id => id !== userId)
+          : [...cfg.community.ranks.userPanel.blockedUserIds, userId];
+      }
+    });
+    return interaction.update(communitySectionMenu(updated, "ranks_userpanel"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:giveaway:embed:")) {
+    const field = interaction.customId.split(":")[4];
+    const value = interaction.fields.getTextInputValue("value").trim();
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.giveaway.embed = cfg.community.giveaway.embed || {
+        title: "Título",
+        description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+        image: null,
+        thumbnail: null,
+        color: cfg.menuColor || "#2B6CFF"
+      };
+      if (field === "title" || field === "description") cfg.community.giveaway.embed[field] = embedText(interaction, value);
+      if (field === "image" || field === "thumbnail") cfg.community.giveaway.embed[field] = value;
+    });
+    return interaction.update(communitySectionMenu(updated, "giveaway_embed"));
+  }
+
   if (interaction.customId === "modal:salesPixMp") {
     const token = interaction.fields.getTextInputValue("token").trim();
     const config = saveGuildConfig(interaction.guild.id, cfg => {
@@ -2939,7 +4112,7 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal:salesTicketRename") {
     const name = interaction.fields.getTextInputValue("name").trim().slice(0, 100);
-    if (!name) return interaction.reply({ content: "Nome invalido.", flags: MessageFlags.Ephemeral });
+    if (!name) return interaction.reply({ content: "Nome inválido.", flags: MessageFlags.Ephemeral });
     const config = saveSalesTicketConfig(interaction.guild.id, view => {
       const panelId = view.ticket.selectedPanelId;
       if (!panelId || !view.ticketPanels[panelId]) return;
@@ -3762,6 +4935,15 @@ function normalizeTicketEmbedItems(items) {
     }));
 }
 
+function normalizeWhitelistEmbedItems(items) {
+  return (items || [])
+    .filter(item => item && typeof item === "object")
+    .map((item, index) => ({
+      ...item,
+      id: item.id || `wl_legacy_${index}`
+    }));
+}
+
 function parseImageLinks(value) {
   return String(value || "")
     .split(/[\n,]+/)
@@ -3791,6 +4973,93 @@ function parseMoney(value) {
     ? raw.replace(/\./g, "").replace(",", ".")
     : raw;
   return Math.max(0, Number.parseFloat(normalized) || 0);
+}
+
+function defaultRegisterPages() {
+  return {
+    page1: [],
+    page2: [],
+    page3: [],
+    page4: [],
+    page5: [],
+    notRegistered: [],
+    registered: []
+  };
+}
+
+function defaultRegisterEmbed(menuColor) {
+  return {
+    color: menuColor || "#2B6CFF",
+    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiência no servidor" }]
+  };
+}
+
+function defaultStaffScoreConfig(menuColor) {
+  return {
+    enabled: false,
+    allowedRoleIds: [],
+    logChannelId: null,
+    options: {
+      migration: false,
+      recruitment: false,
+      register: false,
+      movCall: false
+    },
+    customAreas: [],
+    rankEmbed: {
+      title: "Título",
+      description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+      image: null,
+      thumbnail: null,
+      color: menuColor || "#2B6CFF"
+    }
+  };
+}
+
+function registerPageLabel(pageKey) {
+  const map = {
+    page1: "Página 1",
+    page2: "Página 2",
+    page3: "Página 3",
+    page4: "Página 4",
+    page5: "Página 5",
+    notRegistered: "Página Não Registrado",
+    registered: "Página Registrado"
+  };
+  return map[pageKey] || "Página";
+}
+
+function registerPageFlow(pages) {
+  const order = ["page1", "page2", "page3", "page4", "page5", "notRegistered", "registered"];
+  return order.filter(key => Array.isArray(pages?.[key]) && pages[key].length);
+}
+
+function registerProgressView(interaction, pages, pageIndex, selectedRoles) {
+  const order = registerPageFlow(pages);
+  if (!order.length) {
+    return {
+      content: "Nenhuma página de cargos foi configurada."
+    };
+  }
+  const key = order[pageIndex] || order[0];
+  const roles = pages[key] || [];
+  const row = new ActionRowBuilder().addComponents(
+    roles.slice(0, 5).map(roleId => new ButtonBuilder().setCustomId(`community:register:pick:${key}:${roleId}`).setLabel(interaction.guild.roles.cache.get(roleId)?.name?.slice(0, 80) || "Cargo").setStyle(ButtonStyle.Secondary))
+  );
+  const embed = new EmbedBuilder()
+    .setColor(normalizeColor(getGuildConfig(interaction.guild.id).menuColor))
+    .setTitle("Sistema de Registro - Ancer")
+    .setDescription([
+      `Membro: ${interaction.member?.displayName || interaction.user.username}`,
+      `Usuário: ${interaction.user}`,
+      selectedRoles?.length ? `Cargos Adicionados(s)\n${selectedRoles.map(id => `<@&${id}>`).join("\n")}` : null
+    ].filter(Boolean).join("\n\n"))
+    .setFooter({ text: `Página - [${pageIndex + 1}/${order.length}]` });
+  return { embeds: [embed], components: [row] };
+}
+
+function parseMentionRoleIds(text) {
+  return Array.from(String(text || "").matchAll(/<@&(\d{17,20})>/g)).map(match => match[1]);
 }
 
 function getSelectedSalesProduct(config) {
@@ -3884,12 +5153,18 @@ function ensureCommunityConfig(cfg) {
   cfg.community = cfg.community || {};
   cfg.community.whitelist = cfg.community.whitelist || {
     enabled: true,
-    codeMode: false,
+    mode: "default",
     channelId: null,
     ticketsChannelId: null,
     logChannelId: null,
     approvedRoleId: null,
-    staffRoleIds: []
+    staffRoleIds: [],
+    questions: [],
+    selectedEmbedItemId: null,
+    embed: {
+      color: cfg.menuColor || "#2B6CFF",
+      items: [{ id: "item_default", type: "text", title: "Verificação", description: "Clique no botão para iniciar a verificação." }]
+    }
   };
   cfg.community.register = cfg.community.register || {
     enabled: true,
@@ -3897,17 +5172,36 @@ function ensureCommunityConfig(cfg) {
     channelId: null,
     logChannelId: null,
     registrarRoleIds: [],
-    leaderRoleId: null
+    leaderRoleId: null,
+    selectedEmbedItemId: null,
+    manual: {
+      command: "xregistrar | xreg",
+      pages: defaultRegisterPages()
+    },
+    auto: {
+      pages: defaultRegisterPages(),
+      embed: defaultRegisterEmbed(cfg.menuColor)
+    }
   };
-  cfg.community.suggestion = cfg.community.suggestion || { enabled: false, channelId: null };
+  cfg.community.suggestion = cfg.community.suggestion || { enabled: false, channelId: null, votes: {} };
+  cfg.community.suggestion.votes = cfg.community.suggestion.votes || {};
   cfg.community.giveaway = cfg.community.giveaway || {
     enabled: false,
     durationSeconds: 0,
     winners: 0,
     channelId: null,
+    fakeWinnerId: null,
     requiresVoice: false,
-    requiresMessages: false
+    requiresMessages: false,
+    embed: {
+      title: "Título",
+      description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+      image: null,
+      thumbnail: null,
+      color: cfg.menuColor || "#2B6CFF"
+    }
   };
+  cfg.community.staffScore = cfg.community.staffScore || defaultStaffScoreConfig(cfg.menuColor);
   cfg.community.instagramVerification = cfg.community.instagramVerification || {
     channelId: null,
     verifiedRoleId: null,
@@ -3920,6 +5214,7 @@ function ensureCommunityConfig(cfg) {
     channelIds: [],
     logChannelId: null,
     messagesPerLevel: 100,
+    levelRoles: [],
     users: {}
   };
   cfg.community.ranks.call = cfg.community.ranks.call || {
@@ -3927,6 +5222,7 @@ function ensureCommunityConfig(cfg) {
     rankChannelId: null,
     logChannelId: null,
     resetDays: 60,
+    topRoleId: null,
     users: {}
   };
   cfg.community.ranks.settings = cfg.community.ranks.settings || {
@@ -3934,7 +5230,8 @@ function ensureCommunityConfig(cfg) {
     mutedTimeCounts: false,
     categories: [],
     roleTimes: [],
-    lastGlobalResetAt: null
+    lastGlobalResetAt: null,
+    doubleTime: "N/A"
   };
   cfg.community.ranks.userPanel = cfg.community.ranks.userPanel || {
     blockedUserIds: [],
@@ -3959,8 +5256,8 @@ function buildTopLines(store, metric) {
     .slice(0, 10);
   if (!entries.length) return ["Nenhum dado ainda."];
   return entries.map((item, index) => {
-    if (metric === "seconds") return `${index + 1}. <@${item.userId}> • Tempo: ${formatDuration(item.value)}`;
-    return `${index + 1}. <@${item.userId}> • Mensagens: ${item.value}`;
+    if (metric === "seconds") return `${index + 1}. <@${item.userId}> - Tempo: ${formatDuration(item.value)}`;
+    return `${index + 1}. <@${item.userId}> - Mensagens: ${item.value}`;
   });
 }
 
@@ -3975,4 +5272,5 @@ function formatDuration(totalSeconds) {
 module.exports = {
   handleInteractionCreate
 };
+
 

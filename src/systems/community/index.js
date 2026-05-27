@@ -1,9 +1,15 @@
 const { communityMenu } = require("./mainMenu");
-const { communityWhitelistMenu } = require("./whitelistMenu");
-const { communityRegisterMenu } = require("./registerMenu");
+const { communityWhitelistMenu, communityWhitelistQuestionsMenu, communityWhitelistEmbedMenu } = require("./whitelistMenu");
+const {
+  communityRegisterMenu,
+  communityRegisterManualMenu,
+  communityRegisterAutoMenu,
+  communityRegisterPagesMenu,
+  communityRegisterEmbedMenu
+} = require("./registerMenu");
 const { communitySuggestionMenu } = require("./suggestionMenu");
-const { communityGiveawayMenu } = require("./giveawayMenu");
-const { communityInstagramMenu } = require("./instagramMenu");
+const { communityGiveawayMenu, communityGiveawayRequirementsMenu, communityGiveawayEmbedMenu } = require("./giveawayMenu");
+const { communityStaffScoreMenu, communityStaffScoreAreaTypeMenu, communityStaffScoreEmbedMenu } = require("./staffScoreMenu");
 const { communitySoonMenu } = require("./soonMenu");
 const {
   communityRanksMenu,
@@ -18,10 +24,20 @@ function communitySectionMenu(config, section, panelHeader) {
   const c = config.community || {};
   if (section === "home") return communityMenu(config, null, null, panelHeader);
   if (section === "whitelist") return communityWhitelistMenu(config, c.whitelist || {});
+  if (section === "whitelist_questions") return communityWhitelistQuestionsMenu(config, c.whitelist || {});
+  if (section === "whitelist_embed") return communityWhitelistEmbedMenu(config, c.whitelist || {});
   if (section === "register") return communityRegisterMenu(config, c.register || {});
+  if (section === "register_manual") return communityRegisterManualMenu(config, c.register || {});
+  if (section === "register_auto") return communityRegisterAutoMenu(config, c.register || {});
+  if (section === "register_pages") return communityRegisterPagesMenu(config, c.register || {});
+  if (section === "register_embed") return communityRegisterEmbedMenu(config, c.register || {});
   if (section === "suggestion") return communitySuggestionMenu(config, c.suggestion || {});
   if (section === "giveaway") return communityGiveawayMenu(config, c.giveaway || {});
-  if (section === "instagramVerification") return communityInstagramMenu(config, c.instagramVerification || {});
+  if (section === "giveaway_requirements") return communityGiveawayRequirementsMenu(config, c.giveaway || {});
+  if (section === "giveaway_embed") return communityGiveawayEmbedMenu(config, c.giveaway || {});
+  if (section === "staffScore") return communityStaffScoreMenu(config, c.staffScore || {});
+  if (section === "staffScore_areaType") return communityStaffScoreAreaTypeMenu(config, c.staffScore || {});
+  if (section === "staffScore_embed") return communityStaffScoreEmbedMenu(config, c.staffScore || {});
   if (section === "ranks") return communityRanksMenu(config);
   if (section === "ranks_chat") return communityRanksChatMenu(config, c.ranks || {});
   if (section === "ranks_call") return communityRanksCallMenu(config, c.ranks || {});
@@ -35,4 +51,3 @@ module.exports = {
   communityMenu,
   communitySectionMenu
 };
-

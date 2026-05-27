@@ -1,4 +1,4 @@
-﻿const {
+const {
   ActionRowBuilder,
   AttachmentBuilder,
   ButtonBuilder,
@@ -61,6 +61,50 @@ async function handleMessageCreate(message) {
 
   const uploadSession = takeUploadSession(message.guild.id, message.author.id);
   if (uploadSession) {
+    if (uploadSession.type?.startsWith("community:giveaway:")) {
+      const text = message.content.trim();
+      const lower = text.toLowerCase();
+      if (lower === "cancelar") return message.reply("Operação cancelada.").catch(() => null);
+      if (uploadSession.type === "community:giveaway:fake") {
+        const updated = saveGuildConfig(message.guild.id, cfg => {
+          cfg.community = cfg.community || {};
+          cfg.community.giveaway = cfg.community.giveaway || {};
+          cfg.community.giveaway.fakeWinnerId = lower === "desativar" ? null : (parseUserId(text) || cfg.community.giveaway.fakeWinnerId || null);
+        });
+        return message.reply({ content: `Sorteio fake: ${updated.community?.giveaway?.fakeWinnerId ? "ativado" : "desativado"}.` }).catch(() => null);
+      }
+      if (uploadSession.type === "community:giveaway:winners") {
+        const winners = Math.max(1, Math.min(20, Number.parseInt(text, 10) || 0));
+        if (!winners) return message.reply("Número inválido.").catch(() => null);
+        saveGuildConfig(message.guild.id, cfg => {
+          cfg.community = cfg.community || {};
+          cfg.community.giveaway = cfg.community.giveaway || {};
+          cfg.community.giveaway.winners = winners;
+        });
+        return message.reply(`Número de ganhadores definido: ${winners}.`).catch(() => null);
+      }
+      if (uploadSession.type === "community:giveaway:duration") {
+        const durationSeconds = parseDurationToSeconds(text);
+        if (!durationSeconds) return message.reply("Tempo inválido. Use exemplos como 10s, 10m, 10h ou 10d.").catch(() => null);
+        saveGuildConfig(message.guild.id, cfg => {
+          cfg.community = cfg.community || {};
+          cfg.community.giveaway = cfg.community.giveaway || {};
+          cfg.community.giveaway.durationSeconds = durationSeconds;
+        });
+        return message.reply(`Duração definida: ${durationSeconds} segundos.`).catch(() => null);
+      }
+      if (uploadSession.type === "community:giveaway:channel") {
+        const channelId = parseChannelId(text);
+        if (!channelId) return message.reply("Canal inválido.").catch(() => null);
+        saveGuildConfig(message.guild.id, cfg => {
+          cfg.community = cfg.community || {};
+          cfg.community.giveaway = cfg.community.giveaway || {};
+          cfg.community.giveaway.channelId = channelId;
+        });
+        return message.reply(`Canal do sorteio definido: <#${channelId}>`).catch(() => null);
+      }
+      return null;
+    }
     if (uploadSession.type?.startsWith("ticket:")) {
       return handleTicketChatInput(message, uploadSession);
     }
@@ -149,7 +193,7 @@ async function handleMessageCreate(message) {
       .setTitle("Nox Tweaks")
       .setDescription([
         "Acesse o site oficial da Nox Tweaks pelo botão abaixo.",
-        "Produtos, suporte e novidades ficam centralizados por l?."
+        "Produtos, suporte e novidades ficam centralizados por lá."
       ].join("\n"))
       .setColor(config.menuColor)
       .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
@@ -172,7 +216,7 @@ async function handleMessageCreate(message) {
     }
 
     if (!message.member.permissions.has(PermissionsBitField.Flags.ManageGuildExpressions)) {
-      return message.reply("Você precisa da permissão Gerenciar Express?es para adicionar emojis.").catch(() => null);
+      return message.reply("Você precisa da permissão Gerenciar Expressões para adicionar emojis.").catch(() => null);
     }
 
     const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
@@ -353,7 +397,7 @@ function buildDevHomeEmbed(guild, config, options = {}) {
     .setThumbnail((options.botUser || client.user)?.displayAvatarURL({ size: 256 }))
     .setDescription([
       options.requester ? `Solicitado por: ${options.requester}` : null,
-      "Central do desenvolvedor verificado para revisar sa?de, permissão, tickets e configurações do bot.",
+      "Central do desenvolvedor verificado para revisar saúde, permissão, tickets e configurações do bot.",
       "",
       invalid.length ? `Atenção: **${invalid.length}** ponto(s) precisam de revisão.` : "Checklist básico OK."
     ].filter(Boolean).join("\n"))
@@ -974,6 +1018,30 @@ async function getRepliedUserId(message) {
   if (!message.reference?.messageId) return null;
   const referenced = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
   return referenced?.author?.id || null;
+}
+
+function parseUserId(value) {
+  const match = String(value || "").match(/\d{17,20}/);
+  return match?.[0] || null;
+}
+
+function parseChannelId(value) {
+  const match = String(value || "").match(/\d{17,20}/);
+  return match?.[0] || null;
+}
+
+function parseDurationToSeconds(value) {
+  const text = String(value || "").trim().toLowerCase();
+  const match = text.match(/^(\d+)\s*([smhd])$/);
+  if (!match) return 0;
+  const amount = Number.parseInt(match[1], 10);
+  const unit = match[2];
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  if (unit === "s") return amount;
+  if (unit === "m") return amount * 60;
+  if (unit === "h") return amount * 3600;
+  if (unit === "d") return amount * 86400;
+  return 0;
 }
 
 module.exports = {

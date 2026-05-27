@@ -8,7 +8,23 @@ function communitySuggestionMenu(config, s) {
     new ButtonBuilder().setCustomId("community:suggestion:channel").setLabel("Configurar Canal").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:suggestion:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger)
   );
-  return { embeds: [new EmbedBuilder().setTitle("Sistema de Sugestão").setColor(normalizeColor(config.menuColor)).setDescription(`Status: ${s.enabled ? "Ativado" : "Desativado"}`)], components: [row] };
+  const embed = new EmbedBuilder()
+    .setTitle("Sistema de Sugestão - Ancer")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription([
+      "**Informações:**",
+      `Status: ${s.enabled ? "(Ativado)" : "(Desativado)"}`,
+      `Canal de Sugestão: ${s.channelId ? `<#${s.channelId}>` : "`Não foi definido.`"}`,
+      "",
+      "**Observações**",
+      "**Canal de Sugestões:** O canal que você escolher será",
+      "onde as mensagens dos usuários seráo convertidas em",
+      "sugestões. Certifique-se de que os usuários saibam que",
+      "suas mensagens seráo transformadas e enviadas como",
+      "sugestões para o canal de sugestões apropriado."
+    ].join("\n"));
+  return { embeds: [embed], components: [row] };
 }
 
 module.exports = { communitySuggestionMenu };
+
