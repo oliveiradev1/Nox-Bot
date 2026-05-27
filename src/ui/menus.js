@@ -5,6 +5,8 @@
   EmbedBuilder,
   StringSelectMenuBuilder
 } = require("discord.js");
+const fs = require("fs");
+const path = require("path");
 const { normalizeColor } = require("../utils/discord");
 
 const EMBED_SEPARATOR_LINE = "\u2501".repeat(34);
@@ -237,7 +239,8 @@ function securityMenu(config, requester = null, botUser = null) {
       { label: "Anti criar cargos", value: "antiRoleCreate" },
       { label: "Anti webhook", value: "antiWebhookCreate" },
       { label: "Anti criação em massa", value: "antiMassCreateEnabled" },
-      { label: "Anti ban", value: "antiBan" }
+      { label: "Anti ban", value: "antiBan" },
+      { label: "Backup/Restore Automático", value: "backupRestoreAuto" }
     );
 
   return { embeds: [panelHeader(config, requester, botUser)], components: [new ActionRowBuilder().addComponents(select)] };

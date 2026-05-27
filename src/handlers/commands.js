@@ -119,7 +119,8 @@ async function handleMessageCreate(message) {
         since: Date.now()
       };
     });
-    return message.reply(`${message.author}, seu AFK foi setado como: \`${reason.slice(0, 200)}\``).catch(() => null);
+    await message.delete().catch(() => null);
+    return message.channel.send(`${message.author}, seu AFK foi setado como: \`${reason.slice(0, 200)}\``).catch(() => null);
   }
 
   if (cmd === "menu") {

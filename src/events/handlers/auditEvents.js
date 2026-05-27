@@ -40,15 +40,23 @@ function registerAuditEvents(client) {
 
   client.on("channelUpdate", async (oldChannel, newChannel) => {
     const config = getGuildConfig(newChannel.guild.id);
-    const executor = await findAuditExecutor(newChannel.guild, AuditLogEvent.ChannelUpdate, newChannel.id);
+    const executor = await findAuditExecutorWithRetry(newChannel.guild, AuditLogEvent.ChannelUpdate, newChannel.id);
     const embed = executor
       ? userLogEmbed("Canal atualizado", executor, [
         `Canal: ${newChannel}`,
+        `Nome: **${newChannel.name}**`,
         `ID canal: \`${newChannel.id}\``,
         `Antes: \`${oldChannel.name}\``,
         `Depois: \`${newChannel.name}\``
       ], config.menuColor)
-      : logEmbed("Canal atualizado", `Canal ${newChannel} foi atualizado.\nAntes: \`${oldChannel.name}\`\nDepois: \`${newChannel.name}\``, config.menuColor);
+      : logEmbed("Canal atualizado", [
+        `Canal: ${newChannel}`,
+        `Nome: **${newChannel.name}**`,
+        `ID canal: \`${newChannel.id}\``,
+        `Antes: \`${oldChannel.name}\``,
+        `Depois: \`${newChannel.name}\``,
+        `Data: <t:${Math.floor(Date.now() / 1000)}:F>`
+      ].join("\n"), config.menuColor);
     await sendLog(newChannel.guild, "channelUpdate", embed);
   });
 
@@ -155,6 +163,19 @@ async function handleMassCreate(config, guild, executor, eventKey, reason) {
   };
   await handleAntiNuke(config, guild, executor, settingByEvent[eventKey] || "antiChannelCreate", reason);
   await triggerEmergencyMode(guild, reason);
+}
+
+async function findAuditExecutorWithRetry(guild, auditType, targetId, attempts = 2, delayMs = 900) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const executor = await findAuditExecutor(guild, auditType, targetId);
+    if (executor) return executor;
+    if (attempt < attempts - 1) await wait(delayMs);
+  }
+  return null;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 module.exports = {

@@ -136,7 +136,8 @@ function defaultGuildConfig() {
         enabled: true,
         intervalMinutes: 360,
         keep: 20,
-        channelId: null
+        channelId: null,
+        allowedRoleIds: []
       }
     },
     ticket: {
