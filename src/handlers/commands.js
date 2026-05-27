@@ -51,6 +51,9 @@ async function handleMessageCreate(message) {
   const config = getGuildConfig(message.guild.id);
   const rawContent = message.content.trim();
   const lowerContent = rawContent.toLowerCase();
+  const hasPrefix = message.content.startsWith(config.prefix);
+  const [command] = hasPrefix ? message.content.slice(config.prefix.length).trim().split(/\s+/) : [];
+  const cmd = command?.toLowerCase();
 
   if (isDevCommand(lowerContent, config.prefix)) {
     return handleDevCommand(message, config);
@@ -93,15 +96,31 @@ async function handleMessageCreate(message) {
     return message.reply("Não consegui aplicar esse arquivo. Verifique se o bot tem suporte a banner.").catch(() => null);
   }
 
-  await runMessageSecurity(message, config);
-  if (!message.content.startsWith(config.prefix)) return;
+  await maybeNotifyAfkMentions(message, config);
+  await maybeClearAfkOnReturn(message, config, cmd, hasPrefix);
 
-  const [command, subcommand] = message.content.slice(config.prefix.length).trim().split(/\s+/);
-  const cmd = command?.toLowerCase();
+  await runMessageSecurity(message, config);
+  if (!hasPrefix) return;
+
+  const [, subcommand] = message.content.slice(config.prefix.length).trim().split(/\s+/);
   if (isBlockedByEmergencyMode(config, cmd, message.author.id)) {
     return message.reply("Modo emergência ativo: comandos sensíveis temporariamente bloqueados.").catch(() => null);
   }
   if (await hitSensitiveCommandRateLimit(message, config, cmd)) return;
+
+  if (cmd === "afk") {
+    const reasonRaw = message.content.slice(config.prefix.length).trim().split(/\s+/).slice(1).join(" ").trim();
+    const reason = reasonRaw || "Estou AFK no momento.";
+    saveGuildConfig(message.guild.id, cfg => {
+      cfg.afk = cfg.afk || { users: {} };
+      cfg.afk.users = cfg.afk.users || {};
+      cfg.afk.users[message.author.id] = {
+        reason: reason.slice(0, 200),
+        since: Date.now()
+      };
+    });
+    return message.reply(`${message.author}, seu AFK foi setado como: \`${reason.slice(0, 200)}\``).catch(() => null);
+  }
 
   if (cmd === "menu") {
     if (!hasMenuAccess(message.member)) {
@@ -802,7 +821,8 @@ function helpEmbed(message, config) {
     ["Principal", [
       [`${p}help`, "Mostra esta lista."],
       [`${p}menu`, "Abre a central de configuração."],
-      [`${p}site`, "Mostra o link oficial da Nox Tweaks."]
+      [`${p}site`, "Mostra o link oficial da Nox Tweaks."],
+      [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
     ]],
     ["Musica", [
       [`${p}p <link ou nome>`, "Toca ou adiciona uma música na fila."],
@@ -911,6 +931,48 @@ function sanitizeEmojiName(value) {
     .replace(/^_+|_+$/g, "")
     .slice(0, 32);
   return name.length >= 2 ? name : null;
+}
+
+async function maybeNotifyAfkMentions(message, config) {
+  const afkUsers = config.afk?.users || {};
+  const alreadyNotified = new Set();
+
+  for (const user of message.mentions.users.values()) {
+    const afk = afkUsers[user.id];
+    if (!afk || user.id === message.author.id || alreadyNotified.has(user.id)) continue;
+    alreadyNotified.add(user.id);
+    const since = afk.since ? `<t:${Math.floor(Number(afk.since) / 1000)}:R>` : null;
+    const reason = String(afk.reason || "Estou AFK no momento.").slice(0, 200);
+    await message.reply(`${message.author}, ${user.tag} está AFK${since ? ` (${since})` : ""}: \`${reason}\``).catch(() => null);
+  }
+
+  const repliedUserId = await getRepliedUserId(message);
+  if (!repliedUserId || repliedUserId === message.author.id || alreadyNotified.has(repliedUserId)) return;
+  const afk = afkUsers[repliedUserId];
+  if (!afk) return;
+  const user = await message.client.users.fetch(repliedUserId).catch(() => null);
+  const since = afk.since ? `<t:${Math.floor(Number(afk.since) / 1000)}:R>` : null;
+  const reason = String(afk.reason || "Estou AFK no momento.").slice(0, 200);
+  await message.reply(`${message.author}, ${user?.tag || `<@${repliedUserId}>`} está AFK${since ? ` (${since})` : ""}: \`${reason}\``).catch(() => null);
+}
+
+async function maybeClearAfkOnReturn(message, config, cmd, hasPrefix) {
+  const afk = config.afk?.users?.[message.author.id];
+  if (!afk) return;
+  if (hasPrefix && cmd === "afk") return;
+
+  saveGuildConfig(message.guild.id, cfg => {
+    cfg.afk = cfg.afk || { users: {} };
+    cfg.afk.users = cfg.afk.users || {};
+    delete cfg.afk.users[message.author.id];
+  });
+  await message.reply(`${message.author}, seu AFK foi desativado.`).catch(() => null);
+}
+
+async function getRepliedUserId(message) {
+  if (!message.reference?.messageId) return null;
+  const referenced = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
+  return referenced?.author?.id || null;
 }
 
 module.exports = {

@@ -245,27 +245,89 @@ function securityMenu(config, requester = null, botUser = null) {
 
 function securityOptionMenu(config, key) {
   const labels = {
-    enabled: "Sistema inteiro",
-    antiLinks: "Anti links",
-    antiEveryone: "Anti everyone/here",
-    antiSpam: "Anti spam",
-    antiBotJoin: "Anti bot join",
-    antiChannelDelete: "Anti deletar canais",
-    antiRoleDelete: "Anti deletar cargos",
-    antiChannelCreate: "Anti criar canais",
-    antiRoleCreate: "Anti criar cargos",
-    antiWebhookCreate: "Anti webhook",
-    antiMassCreateEnabled: "Anti criação em massa",
-    antiBan: "Anti ban"
+    enabled: "Sistema de Segurança",
+    antiLinks: "Anti Links",
+    antiEveryone: "Anti Everyone/Here",
+    antiSpam: "Anti Spam",
+    antiBotJoin: "Anti Bot Join",
+    antiChannelDelete: "Anti Deletar Canais",
+    antiRoleDelete: "Anti Deletar Cargos",
+    antiChannelCreate: "Anti Criar Canais",
+    antiRoleCreate: "Anti Criar Cargos",
+    antiWebhookCreate: "Anti Webhook",
+    antiMassCreateEnabled: "Anti Criação em Massa",
+    antiBan: "Anti Ban"
   };
+  const themes = {
+    enabled: {
+      emoji: "🛡️",
+      note: "Controla o estado geral do sistema de segurança do bot."
+    },
+    antiLinks: {
+      emoji: "🔗",
+      note: "Bloqueia links suspeitos e ajuda a reduzir divulgação indevida."
+    },
+    antiEveryone: {
+      emoji: "📣",
+      note: "Evita abuso com menções em massa usando @everyone e @here."
+    },
+    antiSpam: {
+      emoji: "🚫",
+      note: "Detecta spam em janela curta de mensagens e aplica a ação definida."
+    },
+    antiBotJoin: {
+      emoji: "🤖",
+      note: "Impede entrada de bots não autorizados quando ativado."
+    },
+    antiChannelDelete: {
+      emoji: "🧱",
+      note: "Protege o servidor contra deleção indevida de canais."
+    },
+    antiRoleDelete: {
+      emoji: "🏷️",
+      note: "Protege contra exclusão maliciosa de cargos."
+    },
+    antiChannelCreate: {
+      emoji: "📁",
+      note: "Bloqueia criação indevida de canais em massa."
+    },
+    antiRoleCreate: {
+      emoji: "🛠️",
+      note: "Bloqueia criação indevida de cargos em massa."
+    },
+    antiWebhookCreate: {
+      emoji: "🪝",
+      note: "Evita criação de webhooks usados para spam e invasão."
+    },
+    antiMassCreateEnabled: {
+      emoji: "⚠️",
+      note: "Limita criação em massa de cargos/canais em curto período."
+    },
+    antiBan: {
+      emoji: "⛔",
+      note: "Impede bans indevidos feitos por contas comprometidas."
+    }
+  };
+  const theme = themes[key] || { emoji: "🛡️", note: "Proteção de segurança do servidor." };
   const active = key === "antiMassCreateEnabled"
     ? Boolean(config.security?.antiMassCreate?.enabled)
     : Boolean(config.security[key]);
+  const statusText = active ? "(Ativado)" : "(Desativado)";
+  const statusIcon = active ? "🟢" : "🔴";
+  const logsChannel = config.logs?.security ? `<#${config.logs.security}>` : "`não configurado`";
+
   const embed = new EmbedBuilder()
-    .setTitle(`Segurança - ${labels[key] || key}`)
+    .setTitle(`${theme.emoji} Painel de ${labels[key] || key}`)
     .setColor(active ? 0x28a745 : 0xff4d4f)
     .setDescription([
-      `Status: **${active ? "ativado" : "desativado"}**`,
+      "**Informações**",
+      `Status: ${statusIcon} \`${statusText}\``,
+      `Canal de Logs: ${logsChannel}`,
+      "",
+      "**Observações**",
+      theme.note,
+      "",
+      "**Detalhes Técnicos**",
       `Ação: **${config.security.action || "timeout"}**`,
       `Modo observar: **${config.security.observeOnly ? "Sim" : "Não"}**`,
       `Spam: **${config.security.spamLimit || 4} msg / ${config.security.spamWindowSeconds || 2}s**`,
@@ -276,14 +338,17 @@ function securityOptionMenu(config, key) {
       key === "enabled" ? `DM segurança: dono **${config.security?.incidentAlerts?.dmOwner ? "on" : "off"}** + **${(config.security?.incidentAlerts?.userIds || []).length}** IDs` : null,
       key === "enabled" ? `Backup: **${config.security?.configBackups?.enabled ? "on" : "off"}** em ${config.security?.configBackups?.channelId ? `<#${config.security.configBackups.channelId}>` : "`sem canal`"}` : null,
       key === "enabled" ? `Emergência: **${config.security?.emergencyMode?.enabled ? "on" : "off"}**` : null,
-      "Use os botões abaixo para modificar esta proteção."
+      "",
+      "Use os botões abaixo para ajustar este módulo."
     ].filter(Boolean).join("\n"));
+  if (config.ticket?.thumbnailImage) embed.setThumbnail(config.ticket.thumbnailImage);
+
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`security:set:${key}:on`).setLabel("Ativar").setStyle(ButtonStyle.Success).setDisabled(active),
-    new ButtonBuilder().setCustomId(`security:set:${key}:off`).setLabel("Desativar").setStyle(ButtonStyle.Danger).setDisabled(!active),
-    new ButtonBuilder().setCustomId("security:back").setLabel("Voltar segurança").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("security:settings").setLabel("Punições/Limites").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("security:advanced").setLabel("Avancado").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("security:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`security:set:${key}:${active ? "off" : "on"}`).setLabel(active ? "Desativar" : "Ativar").setStyle(active ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`security:setLogChannel:${key}`).setLabel("Definir Logs").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("security:settings").setLabel("Punições/Limites").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("security:advanced").setLabel("Avançado").setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row] };
 }

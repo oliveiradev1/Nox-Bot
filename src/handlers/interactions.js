@@ -1058,6 +1058,23 @@ async function handleButton(interaction) {
     return interaction.update(securityOptionMenu(updated, key));
   }
 
+  if (interaction.customId.startsWith("security:setLogChannel:")) {
+    const [, , key] = interaction.customId.split(":");
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId(`security:setLogChannelSelect:${key || "enabled"}`)
+        .setPlaceholder("Escolha o canal de logs de segurança")
+        .setChannelTypes(ChannelType.GuildText)
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.update({
+      content: "Selecione abaixo o canal de logs para segurança.",
+      embeds: interaction.message.embeds,
+      components: [row]
+    });
+  }
+
   if (interaction.customId === "security:settings") {
     return interaction.showModal(modal("modal:securitySettings", "Punições e limites", [
       { id: "action", label: "Ação: delete, timeout, kick, ban, log", value: config.security.action || "timeout", required: true },
@@ -2529,6 +2546,17 @@ async function handleSelect(interaction) {
       `Proteção: \`${key}\``,
       `Status: **${updated.security[key] ? "on" : "off"}**`
     ], updated.menuColor));
+  }
+
+  if (interaction.customId.startsWith("security:setLogChannelSelect:")) {
+    const key = interaction.customId.split(":")[2] || "enabled";
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.logs.security = interaction.values[0] || null;
+    });
+    await sendLog(interaction.guild, "security", userLogEmbed("Canal de log de segurança atualizado", interaction.member || interaction.user, [
+      `Novo canal: ${updated.logs.security ? `<#${updated.logs.security}>` : "`não configurado`"}`
+    ], updated.menuColor));
+    return interaction.update({ content: null, ...securityOptionMenu(updated, key) });
   }
 
   if (interaction.customId === "server:logs") {

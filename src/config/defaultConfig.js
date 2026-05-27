@@ -65,6 +65,9 @@ function defaultGuildConfig() {
       items: [],
       selectedItemId: null
     },
+    afk: {
+      users: {}
+    },
     messageCleanup: {
       enabled: false,
       targets: [],
