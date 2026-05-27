@@ -3143,7 +3143,7 @@ async function handleSelect(interaction) {
 
     if (value === "title") {
       return interaction.showModal(modal(`modal:embedBuilder:title:${ownerId}`, "Definir Título", [
-        { id: "value", label: "Título", required: true, value: session.title || "" }
+        { id: "value", label: "Título", required: false, value: session.title || "" }
       ]));
     }
     if (value === "description") {

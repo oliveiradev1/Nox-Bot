@@ -15,12 +15,13 @@ function sessionKey(guildId, userId) {
 }
 
 function createEmbedSession(guildId, userId, channelId, messageId, embed) {
+  const parsed = parseSessionText(embed);
   const data = {
     channelId,
     messageId,
     mode: "edit",
-    title: embed?.title || "Nox Tweaks",
-    description: embed?.description || "Configure esta embed.",
+    title: parsed.title,
+    description: parsed.description,
     color: embed?.hexColor || "#2B6CFF",
     image: embed?.image?.url || null,
     thumbnail: embed?.thumbnail?.url || null,
@@ -38,7 +39,7 @@ function createNewEmbedSession(guildId, userId, channelId) {
     channelId,
     messageId: null,
     mode: "create",
-    title: "Nox Tweaks",
+    title: null,
     description: "Configure esta embed.",
     color: "#2B6CFF",
     image: null,
@@ -67,7 +68,7 @@ function updateEmbedSession(guildId, userId, updater) {
 
 function buildSessionEmbed(session) {
   const embed = new EmbedBuilder()
-    .setDescription(renderHeadingDescription(session.title || "Nox Tweaks", session.description || "Configure esta embed."))
+    .setDescription(renderHeadingDescription(session.title, session.description || "Configure esta embed."))
     .setColor(normalizeColor(session.color || "#2B6CFF"));
   if (session.image) embed.setImage(session.image);
   if (session.thumbnail) embed.setThumbnail(session.thumbnail);
@@ -89,6 +90,32 @@ function renderHeadingDescription(title, description) {
 function renderHeading(value) {
   const text = String(value || "").trim();
   return text.startsWith("#") ? text : `# ${text}`;
+}
+
+function parseSessionText(embed) {
+  const rawTitle = embed?.title ?? null;
+  const rawDescription = String(embed?.description || "");
+  if (rawTitle) {
+    return {
+      title: rawTitle,
+      description: rawDescription
+    };
+  }
+
+  const lines = rawDescription.split(/\r?\n/);
+  const first = String(lines[0] || "").trim();
+  const heading = first.match(/^#\s+(.+)$/);
+  if (!heading) {
+    return {
+      title: null,
+      description: rawDescription
+    };
+  }
+
+  return {
+    title: heading[1].trim() || null,
+    description: lines.slice(1).join("\n").trim()
+  };
 }
 
 function buildSessionComponents(session) {
