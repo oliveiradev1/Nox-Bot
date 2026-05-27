@@ -1,6 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
-const { sendLog, userLogEmbed } = require("../utils/logs");
-const { isTrustedActor, triggerEmergencyMode } = require("./securityOps");
+const { sendLog, userLogEmbed } = require("../../utils/logs");
+const { isTrustedActor, triggerEmergencyMode } = require("./ops");
 
 const spamMap = new Map();
 const floodMap = new Map();

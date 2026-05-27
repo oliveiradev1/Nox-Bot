@@ -195,6 +195,76 @@ function defaultGuildConfig() {
       enabled: true,
       channelId: null
     },
+    community: {
+      whitelist: {
+        enabled: true,
+        codeMode: false,
+        channelId: null,
+        ticketsChannelId: null,
+        logChannelId: null,
+        approvedRoleId: null,
+        staffRoleIds: []
+      },
+      register: {
+        enabled: true,
+        mode: "manual",
+        channelId: null,
+        logChannelId: null,
+        registrarRoleIds: [],
+        leaderRoleId: null
+      },
+      suggestion: {
+        enabled: false,
+        channelId: null
+      },
+      giveaway: {
+        enabled: false,
+        durationSeconds: 0,
+        winners: 0,
+        channelId: null,
+        requiresVoice: false,
+        requiresMessages: false
+      },
+      instagramVerification: {
+        channelId: null,
+        verifiedRoleId: null,
+        logChannelId: null,
+        authorizedRoleIds: []
+      },
+      ranks: {
+        chat: {
+          enabled: false,
+          channelIds: [],
+          logChannelId: null,
+          messagesPerLevel: 100,
+          users: {}
+        },
+        call: {
+          enabled: false,
+          rankChannelId: null,
+          logChannelId: null,
+          resetDays: 60,
+          users: {}
+        },
+        settings: {
+          enabled: true,
+          mutedTimeCounts: false,
+          categories: [],
+          roleTimes: [],
+          lastGlobalResetAt: null
+        },
+        userPanel: {
+          blockedUserIds: [],
+          logChannelId: null
+        },
+        levelUp: {
+          enabled: false,
+          channelId: null,
+          deleteAfterSeconds: 0,
+          message: "Eii {member}, Você subiu para o level {level}!"
+        }
+      }
+    },
     sales: {
       ticket: {
         categoryId: null,

@@ -24,6 +24,8 @@ const {
 const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
 const {
   buildCustomEmbed,
+  communityMenu,
+  communitySectionMenu,
   customizeMenu,
   embedMenu,
   feedbackMenu,
@@ -91,11 +93,11 @@ const {
   sendSalePaymentForAmount,
   sendTicketPanel,
   transferTicket
-} = require("../systems/tickets");
+} = require("../systems/ticket");
 const {
   defaultSalesTicketPanel,
   saveSalesTicketWorkspace
-} = require("../systems/salesTickets");
+} = require("../systems/sales");
 const {
   buildSessionEmbed,
   buildSessionComponents,
@@ -163,6 +165,7 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:back") return interaction.update(mainMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:personalizar") return interaction.update(customizeMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:servidor") return interaction.update(serverMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "menu:comunidade") return interaction.update(communityMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:seguranca") return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:ticket") return interaction.update(ticketMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:feedback") return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
@@ -170,6 +173,202 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId === "community:back") return interaction.update(communityMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId.startsWith("community:")) {
+    if (interaction.customId.startsWith("community:soon:")) {
+      return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
+    }
+
+    if (interaction.customId === "community:whitelist:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.whitelist.enabled = !cfg.community.whitelist.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "whitelist"));
+    }
+    if (interaction.customId === "community:whitelist:code") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.whitelist.codeMode = !cfg.community.whitelist.codeMode;
+      });
+      return interaction.update(communitySectionMenu(updated, "whitelist"));
+    }
+    if (interaction.customId === "community:whitelist:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.whitelist = {
+          enabled: true,
+          codeMode: false,
+          channelId: null,
+          ticketsChannelId: null,
+          logChannelId: null,
+          approvedRoleId: null,
+          staffRoleIds: []
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "whitelist"));
+    }
+
+    if (interaction.customId === "community:register:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.register.enabled = !cfg.community.register.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "register"));
+    }
+    if (interaction.customId === "community:register:manual" || interaction.customId === "community:register:auto") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.register.mode = interaction.customId.endsWith(":auto") ? "auto" : "manual";
+      });
+      return interaction.update(communitySectionMenu(updated, "register"));
+    }
+    if (interaction.customId === "community:register:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.register = {
+          enabled: true,
+          mode: "manual",
+          channelId: null,
+          logChannelId: null,
+          registrarRoleIds: [],
+          leaderRoleId: null
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "register"));
+    }
+    if (interaction.customId === "community:register:resetRecords") {
+      return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
+    }
+
+    if (interaction.customId === "community:suggestion:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.suggestion.enabled = !cfg.community.suggestion.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "suggestion"));
+    }
+    if (interaction.customId === "community:suggestion:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.suggestion = { enabled: false, channelId: null };
+      });
+      return interaction.update(communitySectionMenu(updated, "suggestion"));
+    }
+
+    if (interaction.customId === "community:giveaway:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.giveaway = {
+          enabled: false,
+          durationSeconds: 0,
+          winners: 0,
+          channelId: null,
+          requiresVoice: false,
+          requiresMessages: false
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "giveaway"));
+    }
+
+    if (interaction.customId === "community:instagram:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.instagramVerification = {
+          channelId: null,
+          verifiedRoleId: null,
+          logChannelId: null,
+          authorizedRoleIds: []
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "instagramVerification"));
+    }
+
+    if (interaction.customId === "community:ranks:back") {
+      return interaction.update(communitySectionMenu(config, "ranks"));
+    }
+    if (interaction.customId === "community:ranks:chat:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.chat.enabled = !cfg.community.ranks.chat.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_chat"));
+    }
+    if (interaction.customId === "community:ranks:call:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.call.enabled = !cfg.community.ranks.call.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_call"));
+    }
+    if (interaction.customId === "community:ranks:settings:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.settings.enabled = !cfg.community.ranks.settings.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_settings"));
+    }
+    if (interaction.customId === "community:ranks:levelup:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.levelUp.enabled = !cfg.community.ranks.levelUp.enabled;
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_levelup"));
+    }
+    if (interaction.customId === "community:ranks:chat:reset" || interaction.customId === "community:ranks:chat:resetAll") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.chat.users = {};
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_chat"));
+    }
+    if (interaction.customId === "community:ranks:call:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.call.users = {};
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_call"));
+    }
+    if (interaction.customId === "community:ranks:settings:resetGlobal") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.call.users = {};
+        cfg.community.ranks.settings.lastGlobalResetAt = Date.now();
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_settings"));
+    }
+    if (interaction.customId === "community:ranks:settings:muted") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.settings.mutedTimeCounts = !cfg.community.ranks.settings.mutedTimeCounts;
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_settings"));
+    }
+    if (interaction.customId === "community:ranks:levelup:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.levelUp = {
+          enabled: false,
+          channelId: null,
+          deleteAfterSeconds: 0,
+          message: "Eii {member}, Você subiu para o level {level}!"
+        };
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_levelup"));
+    }
+    if (interaction.customId === "community:ranks:chat:send") {
+      const lines = buildTopLines(config.community?.ranks?.chat?.users || {}, "messages");
+      await interaction.reply({ embeds: [logEmbed("🏆 Ranking de Mensagens", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
+      return null;
+    }
+    if (interaction.customId === "community:ranks:call:send") {
+      const lines = buildTopLines(config.community?.ranks?.call?.users || {}, "seconds");
+      await interaction.reply({ embeds: [logEmbed("🏆 Ranking de Tempo em Call", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
+      return null;
+    }
+
+    return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
+  }
 
   if (interaction.customId === "botcall:set") {
     const row = new ActionRowBuilder().addComponents(
@@ -1058,6 +1257,61 @@ async function handleButton(interaction) {
     return interaction.update(securityOptionMenu(updated, key));
   }
 
+  if (interaction.customId.startsWith("security:backup:toggle:")) {
+    const state = interaction.customId.endsWith(":on");
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.configBackups = cfg.security.configBackups || {};
+      cfg.security.configBackups.enabled = state;
+    });
+    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto"));
+  }
+
+  if (interaction.customId === "security:backup:setLogs") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("security:backup:setLogsSelect")
+        .setPlaceholder("Escolha o canal de logs do backup")
+        .setChannelTypes(ChannelType.GuildText)
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.update({ content: "Selecione abaixo o canal de logs do backup.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:backup:setRoles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("security:backup:setRolesSelect")
+        .setPlaceholder("Escolha os cargos permitidos")
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({ content: "Selecione os cargos permitidos para restore.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:backup:setInterval") {
+    const currentHours = Math.max(1, Math.floor((Number(config.security?.configBackups?.intervalMinutes) || 360) / 60));
+    return interaction.showModal(modal("modal:securityBackupInterval", "Intervalo do Backup", [
+      { id: "hours", label: "Backup a cada X horas", required: true, value: String(currentHours) }
+    ]));
+  }
+
+  if (interaction.customId === "security:backup:reset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.configBackups = {
+        enabled: true,
+        intervalMinutes: 360,
+        keep: 20,
+        channelId: null,
+        allowedRoleIds: [],
+        lastBackupAt: null
+      };
+    });
+    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto"));
+  }
+
   if (interaction.customId.startsWith("security:setLogChannel:")) {
     const [, , key] = interaction.customId.split(":");
     const row = new ActionRowBuilder().addComponents(
@@ -1080,7 +1334,7 @@ async function handleButton(interaction) {
       { id: "action", label: "Ação: delete, timeout, kick, ban, log", value: config.security.action || "timeout", required: true },
       { id: "spam", label: "Spam: limite,janelaSeg. Ex: 4,2", value: `${config.security.spamLimit || 4},${config.security.spamWindowSeconds || 2}`, required: true },
       { id: "timeout", label: "Timeout em segundos", value: String(config.security.timeoutSeconds || 60), required: true },
-      { id: "observe", label: "Modo observar: sim ou não", value: config.security.observeOnly ? "sim" : "nao", required: true }
+      { id: "observe", label: "Modo observar: sim ou não", value: config.security.observeOnly ? "sim" : "não", required: true }
     ]));
   }
 
@@ -1544,7 +1798,7 @@ async function handleButton(interaction) {
       { id: "trustedBots", label: "IDs confiáveis (bots, csv)", required: false, value: trustedBots.slice(0, 4000) },
       { id: "dmUsers", label: "DM segurança (IDs, csv)", required: false, value: dmUsers.slice(0, 4000) },
       { id: "backup", label: "Backup: on,360,20,canalId", required: true, value: `${backup.enabled !== false ? "on" : "off"},${backup.intervalMinutes || 360},${backup.keep || 20},${backup.channelId || ""}` },
-      { id: "controls", label: "q,m,r,dm,e", required: true, value: `q:${quarantine.enabled !== false ? "on" : "off"}|${quarantine.minutes || 15}|${quarantine.removeDangerousRoles !== false ? "sim" : "nao"};m:${antiMass.enabled !== false ? "on" : "off"}|${antiMass.limit || 3}|${antiMass.windowSeconds || 15};r:${rate.enabled !== false ? "on" : "off"}|${rate.limit || 4}|${rate.windowSeconds || 10};dm:${incident.dmOwner !== false ? "on" : "off"};e:${emergency.durationMinutes || 30}`.slice(0, 4000) }
+      { id: "controls", label: "q,m,r,dm,e", required: true, value: `q:${quarantine.enabled !== false ? "on" : "off"}|${quarantine.minutes || 15}|${quarantine.removeDangerousRoles !== false ? "sim" : "não"};m:${antiMass.enabled !== false ? "on" : "off"}|${antiMass.limit || 3}|${antiMass.windowSeconds || 15};r:${rate.enabled !== false ? "on" : "off"}|${rate.limit || 4}|${rate.windowSeconds || 10};dm:${incident.dmOwner !== false ? "on" : "off"};e:${emergency.durationMinutes || 30}`.slice(0, 4000) }
     ]));
   }
 
@@ -1715,7 +1969,7 @@ function devPanelViewComponents(guildId, current) {
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
         { label: "Últimos Erros", value: "errors", default: current === "errors" },
-        { label: "Configuracoes", value: "config", default: current === "config" },
+        { label: "Configurações", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
   );
@@ -1741,7 +1995,7 @@ async function handleFeedbackRating(interaction) {
   }
   return interaction.showModal(modal(`modal:feedback:${guildId}:${ticketChannelId}:${rating}`, "Feedback do atendimento", [
     { id: "comment", label: "Comentário sobre o atendimento", style: TextInputStyle.Paragraph, required: false, maxLength: 500 },
-    { id: "suggestion", label: "Sugestao de melhoria", style: TextInputStyle.Paragraph, required: false, maxLength: 500 }
+    { id: "suggestion", label: "Sugestão de melhoria", style: TextInputStyle.Paragraph, required: false, maxLength: 500 }
   ]));
 }
 
@@ -1781,7 +2035,7 @@ async function handleFeedbackModal(interaction) {
       "**Comentário**",
       comment || "`Não informado`",
       "",
-      "**Sugestao de melhoria**",
+      "**Sugestão de melhoria**",
       suggestion || "`Não informado`"
     ].join("\n"))
     .setTimestamp();
@@ -1806,6 +2060,7 @@ async function handleSelect(interaction) {
     if (area === "inicio") return interaction.update(mainMenu(config, interaction.user, interaction.client.user));
     if (area === "personalizar") return interaction.update(customizeMenu(config, interaction.user, interaction.client.user));
     if (area === "servidor") return interaction.update(serverMenu(config, interaction.user, interaction.client.user));
+    if (area === "comunidade") return interaction.update(communityMenu(config, interaction.user, interaction.client.user));
     if (area === "seguranca") return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
     if (area === "ticket") return interaction.update(ticketMenu(config, interaction.user, interaction.client.user));
     if (area === "feedback") return interaction.update(feedbackMenu(config, interaction.user, interaction.client.user));
@@ -1883,6 +2138,18 @@ async function handleSelect(interaction) {
     if (section === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
     if (section === "home") return interaction.update(serverMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
     return interaction.update(serverSectionMenu(getGuildConfig(interaction.guild.id), section));
+  }
+
+  if (interaction.customId === "community:open") {
+    const section = interaction.values[0];
+    if (section === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
+    if (section === "home") return interaction.update(communityMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section));
+  }
+
+  if (interaction.customId === "community:ranks:open") {
+    const section = interaction.values[0];
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section));
   }
 
   if (interaction.customId === "security:open") {
@@ -2097,7 +2364,7 @@ async function handleSelect(interaction) {
       return interaction.showModal(modal(`modal:embedBuilder:field:${ownerId}`, "Adicionar Field", [
         { id: "name", label: "Nome", required: true },
         { id: "value", label: "Valor", style: TextInputStyle.Paragraph, required: true },
-        { id: "inline", label: "Inline? sim ou não", value: "nao" }
+        { id: "inline", label: "Inline? sim ou não", value: "não" }
       ]));
     }
     if (value === "fieldClear") {
@@ -2559,6 +2826,24 @@ async function handleSelect(interaction) {
     return interaction.update({ content: null, ...securityOptionMenu(updated, key) });
   }
 
+  if (interaction.customId === "security:backup:setLogsSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.configBackups = cfg.security.configBackups || {};
+      cfg.security.configBackups.channelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "backupRestoreAuto") });
+  }
+
+  if (interaction.customId === "security:backup:setRolesSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.configBackups = cfg.security.configBackups || {};
+      cfg.security.configBackups.allowedRoleIds = interaction.values.slice(0, 10);
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "backupRestoreAuto") });
+  }
+
   if (interaction.customId === "server:logs") {
     return interaction.showModal(modal(`modal:log:${interaction.values[0]}`, "Configurar log", [
       { id: "channel", label: "ID do canal de log", required: true }
@@ -2945,6 +3230,16 @@ async function handleModal(interaction) {
       cfg.security.observeOnly = yesNo(interaction.fields.getTextInputValue("observe"));
     });
     return interaction.update(securityMenu(config));
+  }
+
+  if (interaction.customId === "modal:securityBackupInterval") {
+    const hours = Math.max(1, Math.min(168, Number(interaction.fields.getTextInputValue("hours").trim()) || 6));
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.configBackups = cfg.security.configBackups || {};
+      cfg.security.configBackups.intervalMinutes = hours * 60;
+    });
+    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto"));
   }
 
   if (interaction.customId === "modal:securityAdvanced") {
@@ -3583,6 +3878,98 @@ function defaultTicketAutomaticMessage() {
     description: "Olá, sou o Assistente Virtual da Nox.\n\nTenho algumas perguntas para te fazer. Elas precisam ser respondidas para agilizar seu atendimento.",
     color: "#2B6CFF"
   };
+}
+
+function ensureCommunityConfig(cfg) {
+  cfg.community = cfg.community || {};
+  cfg.community.whitelist = cfg.community.whitelist || {
+    enabled: true,
+    codeMode: false,
+    channelId: null,
+    ticketsChannelId: null,
+    logChannelId: null,
+    approvedRoleId: null,
+    staffRoleIds: []
+  };
+  cfg.community.register = cfg.community.register || {
+    enabled: true,
+    mode: "manual",
+    channelId: null,
+    logChannelId: null,
+    registrarRoleIds: [],
+    leaderRoleId: null
+  };
+  cfg.community.suggestion = cfg.community.suggestion || { enabled: false, channelId: null };
+  cfg.community.giveaway = cfg.community.giveaway || {
+    enabled: false,
+    durationSeconds: 0,
+    winners: 0,
+    channelId: null,
+    requiresVoice: false,
+    requiresMessages: false
+  };
+  cfg.community.instagramVerification = cfg.community.instagramVerification || {
+    channelId: null,
+    verifiedRoleId: null,
+    logChannelId: null,
+    authorizedRoleIds: []
+  };
+  cfg.community.ranks = cfg.community.ranks || {};
+  cfg.community.ranks.chat = cfg.community.ranks.chat || {
+    enabled: false,
+    channelIds: [],
+    logChannelId: null,
+    messagesPerLevel: 100,
+    users: {}
+  };
+  cfg.community.ranks.call = cfg.community.ranks.call || {
+    enabled: false,
+    rankChannelId: null,
+    logChannelId: null,
+    resetDays: 60,
+    users: {}
+  };
+  cfg.community.ranks.settings = cfg.community.ranks.settings || {
+    enabled: true,
+    mutedTimeCounts: false,
+    categories: [],
+    roleTimes: [],
+    lastGlobalResetAt: null
+  };
+  cfg.community.ranks.userPanel = cfg.community.ranks.userPanel || {
+    blockedUserIds: [],
+    logChannelId: null
+  };
+  cfg.community.ranks.levelUp = cfg.community.ranks.levelUp || {
+    enabled: false,
+    channelId: null,
+    deleteAfterSeconds: 0,
+    message: "Eii {member}, Você subiu para o level {level}!"
+  };
+}
+
+function buildTopLines(store, metric) {
+  const entries = Object.entries(store || {})
+    .map(([userId, data]) => ({
+      userId,
+      value: Number(data?.[metric] || 0)
+    }))
+    .filter(item => item.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+  if (!entries.length) return ["Nenhum dado ainda."];
+  return entries.map((item, index) => {
+    if (metric === "seconds") return `${index + 1}. <@${item.userId}> • Tempo: ${formatDuration(item.value)}`;
+    return `${index + 1}. <@${item.userId}> • Mensagens: ${item.value}`;
+  });
+}
+
+function formatDuration(totalSeconds) {
+  const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return `${h} h ${m} m ${s} s`;
 }
 
 module.exports = {

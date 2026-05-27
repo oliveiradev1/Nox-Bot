@@ -1,4 +1,4 @@
-const { getGuildConfig } = require("../../database/guildStore");
+const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
 const { sendLog, userLogEmbed } = require("../../utils/logs");
 const { handleMessageCreate } = require("../../handlers/commands");
 
@@ -33,6 +33,21 @@ function registerMessageEvents(client) {
   client.on("messageCreate", async (message) => {
     if (!message.guild || message.author.bot) return;
     const config = getGuildConfig(message.guild.id);
+    const ranks = config.community?.ranks?.chat;
+    if (ranks?.enabled && (!ranks.channelIds?.length || ranks.channelIds.includes(message.channel.id))) {
+      saveGuildConfig(message.guild.id, cfg => {
+        cfg.community = cfg.community || {};
+        cfg.community.ranks = cfg.community.ranks || {};
+        cfg.community.ranks.chat = cfg.community.ranks.chat || { enabled: false, channelIds: [], logChannelId: null, messagesPerLevel: 100, users: {} };
+        cfg.community.ranks.chat.users = cfg.community.ranks.chat.users || {};
+        const row = cfg.community.ranks.chat.users[message.author.id] || { messages: 0, level: 0 };
+        row.messages = Number(row.messages || 0) + 1;
+        const perLevel = Math.max(1, Number(cfg.community.ranks.chat.messagesPerLevel) || 100);
+        row.level = Math.floor(row.messages / perLevel);
+        cfg.community.ranks.chat.users[message.author.id] = row;
+      });
+    }
+
     if (config.autoReactions?.enabled) {
       for (const item of config.autoReactions.items || []) {
         if (item.channelId && item.channelId !== message.channel.id) continue;

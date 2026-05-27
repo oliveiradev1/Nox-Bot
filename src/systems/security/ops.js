@@ -1,8 +1,8 @@
 const fs = require("fs");
 const path = require("path");
 const { PermissionsBitField } = require("discord.js");
-const { getGuildConfig, saveGuildConfig } = require("../database/guildStore");
-const { sendLog, userLogEmbed } = require("../utils/logs");
+const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
+const { sendLog, userLogEmbed } = require("../../utils/logs");
 
 const BACKUP_DIR = path.join(__dirname, "..", "..", "data", "backups");
 

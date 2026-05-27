@@ -1,6 +1,6 @@
 const { getGuildConfig } = require("../../database/guildStore");
 const { sendLog, userLogEmbed } = require("../../utils/logs");
-const { isTrustedActor, alertIncident } = require("../../systems/securityOps");
+const { isTrustedActor, alertIncident } = require("../../systems/security/ops");
 const { AuditLogEvent } = require("discord.js");
 
 function registerModerationEvents(client) {

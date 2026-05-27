@@ -1,7 +1,7 @@
 const { getGuildConfig } = require("../../database/guildStore");
 const { sendLog, userLogEmbed, logEmbed } = require("../../utils/logs");
 const { formatWelcome } = require("../helpers/common");
-const { isTrustedActor, quarantineBotMember } = require("../../systems/securityOps");
+const { isTrustedActor, quarantineBotMember } = require("../../systems/security/ops");
 
 function registerMemberEvents(client) {
   client.on("guildMemberAdd", async (member) => {

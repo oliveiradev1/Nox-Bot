@@ -9,10 +9,10 @@
   PermissionsBitField,
   StringSelectMenuBuilder
 } = require("discord.js");
-const { getGuildConfig, saveGuildConfig } = require("../database/guildStore");
-const { normalizeColor, safeChannel } = require("../utils/discord");
-const { isTicketStaff } = require("../utils/permissions");
-const { logEmbed, sendLog, userLogEmbed } = require("../utils/logs");
+const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
+const { normalizeColor, safeChannel } = require("../../utils/discord");
+const { isTicketStaff } = require("../../utils/permissions");
+const { logEmbed, sendLog, userLogEmbed } = require("../../utils/logs");
 
 const TICKET_CHANNEL_PERMISSIONS = [
   PermissionsBitField.Flags.ViewChannel,

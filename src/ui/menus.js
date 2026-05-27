@@ -8,6 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const { normalizeColor } = require("../utils/discord");
+const { communityMenu: buildCommunityMenu, communitySectionMenu: buildCommunitySectionMenu } = require("../systems/community");
 
 const EMBED_SEPARATOR_LINE = "\u2501".repeat(34);
 
@@ -52,6 +53,14 @@ function serverMenu(config, requester = null, botUser = null) {
       new ActionRowBuilder().addComponents(select)
     ]
   };
+}
+
+function communityMenu(config, requester = null, botUser = null) {
+  return buildCommunityMenu(config, requester, botUser, panelHeader);
+}
+
+function communitySectionMenu(config, section) {
+  return buildCommunitySectionMenu(config, section, panelHeader);
 }
 
 function serverSectionMenu(config, section) {
@@ -247,6 +256,7 @@ function securityMenu(config, requester = null, botUser = null) {
 }
 
 function securityOptionMenu(config, key) {
+  if (key === "backupRestoreAuto") return securityBackupRestoreAutoMenu(config);
   const labels = {
     enabled: "Sistema de Segurança",
     antiLinks: "Anti Links",
@@ -354,6 +364,55 @@ function securityOptionMenu(config, key) {
     new ButtonBuilder().setCustomId("security:advanced").setLabel("Avançado").setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row] };
+}
+
+function securityBackupRestoreAutoMenu(config) {
+  const backup = config.security?.configBackups || {};
+  const enabled = backup.enabled !== false;
+  const lastTs = backup.lastBackupAt ? Math.floor(Number(backup.lastBackupAt) / 1000) : null;
+  const intervalMinutes = Math.max(30, Number(backup.intervalMinutes) || 360);
+  const hours = Math.max(1, Math.floor(intervalMinutes / 60));
+  const found = lastTs ? true : hasAnyBackupFile();
+  const allowedRoles = backup.allowedRoleIds || [];
+
+  const embed = new EmbedBuilder()
+    .setTitle("Backup/Restore")
+    .setColor(enabled ? 0x22c55e : 0xef4444)
+    .setDescription([
+      "**Informações**",
+      `Status: ${enabled ? "🟢 `(Ativado)`" : "🔴 `(Desativado)`"}`,
+      `Backup: ${found ? "`Backup encontrado`" : "`Nenhum backup encontrado`"}`,
+      `Canal de Logs: ${backup.channelId ? `<#${backup.channelId}>` : "`Não foi definido.`"}`,
+      `Backup a cada: \`${hours} hora(s)\``,
+      `Cargos Permitidos: \`${allowedRoles.length} cargo(s)\``,
+      `Último Backup: ${lastTs ? `<t:${lastTs}:F>` : "`Nunca`"}`,
+      "",
+      "**Observações**",
+      "O sistema fará backups automáticos do servidor no intervalo configurado e poderá restaurar canais/cargos excluídos por usuários não autorizados."
+    ].join("\n"));
+  if (config.ticket?.thumbnailImage) embed.setThumbnail(config.ticket.thumbnailImage);
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("security:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`security:backup:toggle:${enabled ? "off" : "on"}`).setLabel(enabled ? "Desativar" : "Ativar").setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("security:backup:setRoles").setLabel("Definir Cargos").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("security:backup:setInterval").setLabel("Definir Intervalo").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("security:backup:setLogs").setLabel("Definir Logs").setStyle(ButtonStyle.Secondary)
+  );
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("security:backup:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger)
+  );
+  return { embeds: [embed], components: [row1, row2] };
+}
+
+function hasAnyBackupFile() {
+  try {
+    const backupDir = path.join(__dirname, "..", "..", "data", "backups");
+    if (!fs.existsSync(backupDir)) return false;
+    return fs.readdirSync(backupDir).some(name => name.endsWith(".json"));
+  } catch {
+    return false;
+  }
 }
 
 function logMenu(config, requester = null, botUser = null) {
@@ -508,7 +567,7 @@ function salesMenu(config, requester = null, botUser = null) {
   const products = Object.keys(sales.products || {});
   const salesTickets = Object.keys(sales.ticketPanels || {});
   const embed = panelHeader(config, requester, botUser)
-    .setTitle("Configuracoes - Vendas")
+    .setTitle("Configurações - Vendas")
     .setDescription([
       requester ? `Solicitado por: ${requester}` : null,
       "**Loja**",
@@ -1525,6 +1584,7 @@ function navigationRow(current = "inicio") {
         { label: "Voltar para o Início", value: "inicio", default: current === "inicio" },
         { label: "Personalizar", value: "personalizar", default: current === "personalizar" },
         { label: "Servidor", value: "servidor", default: current === "servidor" },
+        { label: "Comunidade", value: "comunidade", default: current === "comunidade" },
         { label: "Segurança", value: "seguranca", default: current === "seguranca" },
         { label: "Ticket", value: "ticket", default: current === "ticket" },
         { label: "Feedback", value: "feedback", default: current === "feedback" },
@@ -1561,6 +1621,8 @@ function renderEmbedHeadingDescription(title, description) {
 
 module.exports = {
   buildCustomEmbed,
+  communityMenu,
+  communitySectionMenu,
   customizeMenu,
   embedMenu,
   feedbackMenu,
@@ -1607,12 +1669,3 @@ module.exports = {
   ticketSelectOptionMenu,
   ticketMenu
 };
-
-
-
-
-
-
-
-
-

@@ -2,7 +2,7 @@ const { ChannelType } = require("discord.js");
 const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
 const { logEmbed, sendLog, userLogEmbed } = require("../../utils/logs");
 const { startCall24hAutoReconnect } = require("../../systems/call24h");
-const { writeGuildConfigBackup } = require("../../systems/securityOps");
+const { writeGuildConfigBackup } = require("../../systems/security/ops");
 const { wait } = require("../helpers/common");
 
 function startSchedulers(client) {
@@ -183,8 +183,12 @@ function startConfigBackupScheduler(client) {
 
       const backupChannel = backupCfg.channelId ? guild.channels.cache.get(backupCfg.channelId) : null;
       if (backupChannel?.isTextBased?.()) {
+        const nextMs = now + intervalMs;
         await backupChannel.send({
-          content: `Backup de configuração gerado em <t:${Math.floor(now / 1000)}:F>.`,
+          embeds: [logEmbed("Backup Automático Realizado", [
+            `Data: <t:${Math.floor(now / 1000)}:F>`,
+            `Próximo Backup: <t:${Math.floor(nextMs / 1000)}:F>`
+          ].join("\n"), config.menuColor)],
           files: [backupFile]
         }).catch(() => null);
       }
@@ -195,4 +199,5 @@ function startConfigBackupScheduler(client) {
 module.exports = {
   startSchedulers
 };
+
 

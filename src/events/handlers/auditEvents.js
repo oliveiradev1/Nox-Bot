@@ -2,7 +2,7 @@ const { AuditLogEvent } = require("discord.js");
 const { getGuildConfig } = require("../../database/guildStore");
 const { logEmbed, sendLog, userLogEmbed } = require("../../utils/logs");
 const { findAuditExecutor } = require("../helpers/audit");
-const { alertIncident, isTrustedActor, triggerEmergencyMode } = require("../../systems/securityOps");
+const { alertIncident, isTrustedActor, triggerEmergencyMode } = require("../../systems/security/ops");
 
 const massCreateMap = new Map();
 

@@ -24,9 +24,9 @@ const {
 const { hasMenuAccess } = require("../utils/permissions");
 const { normalizeColor, resolveGuildEmojiText } = require("../utils/discord");
 const { guildEmbed } = require("../utils/logs");
-const { runMessageSecurity } = require("../systems/security");
+const { runMessageSecurity } = require("../systems/security/core");
 const { getRecentErrors } = require("../systems/errorStore");
-const { alertIncident, isTrustedActor } = require("../systems/securityOps");
+const { alertIncident, isTrustedActor } = require("../systems/security/ops");
 const {
   createEmbedSession,
   createNewEmbedSession,
@@ -289,7 +289,7 @@ async function hitSensitiveCommandRateLimit(message, config, cmd) {
   if (recent.length < limit) return false;
   commandRateMap.set(key, []);
   await alertIncident(message.guild, "Rate-limit de comando sensivel", [
-    `Usuario: <@${message.author.id}>`,
+    `Usuário: <@${message.author.id}>`,
     `Comando: \`${cmd}\``,
     `Limite: ${limit}/${Math.floor(windowMs / 1000)}s`
   ]);
@@ -398,7 +398,7 @@ function devPanelComponents(guildId, current = "inicio") {
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
         { label: "Últimos Erros", value: "errors", default: current === "errors" },
-        { label: "Configuracoes", value: "config", default: current === "config" },
+        { label: "Configurações", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
   );

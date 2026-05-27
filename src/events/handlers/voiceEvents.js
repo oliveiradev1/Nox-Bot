@@ -1,10 +1,13 @@
-const { getGuildConfig } = require("../../database/guildStore");
+const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
 const { sendLog, userLogEmbed } = require("../../utils/logs");
 const { handleMusicVoiceStateUpdate } = require("../../systems/music");
+
+const callPresence = new Map();
 
 function registerVoiceEvents(client) {
   client.on("voiceStateUpdate", async (oldState, newState) => {
     handleMusicVoiceStateUpdate(oldState, newState);
+    await trackVoiceRank(oldState, newState);
 
     if (!oldState.channelId && newState.channelId) {
       const config = getGuildConfig(newState.guild.id);
@@ -29,6 +32,60 @@ function registerVoiceEvents(client) {
       ], config.menuColor));
     }
   });
+}
+
+async function trackVoiceRank(oldState, newState) {
+  const member = newState.member || oldState.member;
+  if (!member || member.user?.bot) return;
+  const guildId = newState.guild.id;
+  const userId = member.id;
+  const key = `${guildId}:${userId}`;
+  const now = Date.now();
+  const config = getGuildConfig(guildId);
+  const callCfg = config.community?.ranks?.call;
+  if (!callCfg?.enabled) {
+    callPresence.delete(key);
+    return;
+  }
+
+  const wasIn = Boolean(oldState.channelId);
+  const isIn = Boolean(newState.channelId);
+
+  if (!wasIn && isIn) {
+    callPresence.set(key, now);
+    return;
+  }
+  if (wasIn && !isIn) {
+    const start = callPresence.get(key) || now;
+    const diffSec = Math.max(0, Math.floor((now - start) / 1000));
+    callPresence.delete(key);
+    if (!diffSec) return;
+    saveGuildConfig(guildId, cfg => {
+      cfg.community = cfg.community || {};
+      cfg.community.ranks = cfg.community.ranks || {};
+      cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
+      cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
+      const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
+      row.seconds = Number(row.seconds || 0) + diffSec;
+      cfg.community.ranks.call.users[userId] = row;
+    });
+    return;
+  }
+  if (wasIn && isIn && oldState.channelId !== newState.channelId) {
+    const start = callPresence.get(key) || now;
+    const diffSec = Math.max(0, Math.floor((now - start) / 1000));
+    callPresence.set(key, now);
+    if (!diffSec) return;
+    saveGuildConfig(guildId, cfg => {
+      cfg.community = cfg.community || {};
+      cfg.community.ranks = cfg.community.ranks || {};
+      cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
+      cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
+      const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
+      row.seconds = Number(row.seconds || 0) + diffSec;
+      cfg.community.ranks.call.users[userId] = row;
+    });
+  }
 }
 
 module.exports = {
