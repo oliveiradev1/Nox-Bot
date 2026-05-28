@@ -484,6 +484,7 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:register:start") {
       const reg = config.community?.register || {};
+      if (!reg.enabled) return interaction.reply({ content: "O sistema de registro está desativado.", flags: MessageFlags.Ephemeral });
       const pages = reg.mode === "auto" ? (reg.auto?.pages || defaultRegisterPages()) : (reg.manual?.pages || defaultRegisterPages());
       const view = registerProgressView(interaction, pages, 0, []);
       return interaction.reply({ ...view, flags: MessageFlags.Ephemeral });
@@ -499,9 +500,21 @@ async function handleButton(interaction) {
       const nextIndex = Math.min(pageIndex + 1, order.length - 1);
       if (pageIndex >= order.length - 1) {
         const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+        const addedRoles = Array.from(selected);
         if (member) {
-          const manageable = Array.from(selected).filter(id => interaction.guild.roles.cache.has(id));
+          const manageable = addedRoles.filter(id => interaction.guild.roles.cache.has(id));
           if (manageable.length) await member.roles.add(manageable).catch(() => null);
+        }
+        const logChannelId = reg.logChannelId;
+        const logChannel = logChannelId ? interaction.guild.channels.cache.get(logChannelId) : null;
+        if (logChannel?.isTextBased?.()) {
+          await logChannel.send({
+            embeds: [userLogEmbed("Cargo adicionado", member || interaction.user, [
+              `Modo: \`${reg.mode === "auto" ? "Automático" : "Manual"}\``,
+              `Cargo(s): ${addedRoles.length ? addedRoles.map(id => `<@&${id}>`).join(", ") : "`Nenhum`"}`,
+              `Adicionado por: ${interaction.client.user ? `${interaction.client.user} (\`${interaction.client.user.id}\`)` : "`Bot`"}`
+            ], config.menuColor)]
+          }).catch(() => null);
         }
         return interaction.update({
           embeds: [new EmbedBuilder().setColor(normalizeColor(config.menuColor)).setTitle("Sistema de Registro - Ancer").setDescription(`Cargos Adicionados(s)\n${Array.from(selected).map(id => `<@&${id}>`).join("\n") || "`Nenhum`"}`)],
@@ -2742,19 +2755,20 @@ async function handleSelect(interaction) {
   }
 
   if (interaction.customId === "community:register:logChannelSelect") {
-    saveGuildConfig(interaction.guild.id, cfg => {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
       ensureCommunityConfig(cfg);
       cfg.community.register.logChannelId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Canal de logs definido.", components: [] }).catch(() => interaction.reply({ content: "Canal de logs definido.", flags: MessageFlags.Ephemeral }));
+    const view = updated.community?.register?.mode === "auto" ? "register_auto" : "register_manual";
+    return interaction.update(communitySectionMenu(updated, view)).catch(() => interaction.reply({ content: "Canal de logs definido.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:channelSelect") {
-    saveGuildConfig(interaction.guild.id, cfg => {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
       ensureCommunityConfig(cfg);
       cfg.community.register.channelId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Canal de registro definido.", components: [] }).catch(() => interaction.reply({ content: "Canal de registro definido.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_auto")).catch(() => interaction.reply({ content: "Canal de registro definido.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:suggestion:channelSelect") {
@@ -2841,22 +2855,22 @@ async function handleSelect(interaction) {
   }
 
   if (interaction.customId === "community:register:addRoleSelect") {
-    saveGuildConfig(interaction.guild.id, cfg => {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
       ensureCommunityConfig(cfg);
       const set = new Set(cfg.community.register.registrarRoleIds || []);
       for (const id of interaction.values) set.add(id);
       cfg.community.register.registrarRoleIds = Array.from(set).slice(0, 20);
     });
-    return interaction.update({ content: "Cargos de registrador adicionados.", components: [] }).catch(() => interaction.reply({ content: "Cargos de registrador adicionados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_manual")).catch(() => interaction.reply({ content: "Cargos de registrador adicionados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:removeRoleSelect") {
-    saveGuildConfig(interaction.guild.id, cfg => {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
       ensureCommunityConfig(cfg);
       const remove = new Set(interaction.values);
       cfg.community.register.registrarRoleIds = (cfg.community.register.registrarRoleIds || []).filter(id => !remove.has(id));
     });
-    return interaction.update({ content: "Cargos de registrador removidos.", components: [] }).catch(() => interaction.reply({ content: "Cargos de registrador removidos.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_manual")).catch(() => interaction.reply({ content: "Cargos de registrador removidos.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:leaderSelect") {
@@ -2884,7 +2898,7 @@ async function handleSelect(interaction) {
       const target = cfg.community.register.mode === "auto" ? cfg.community.register.auto.pages : cfg.community.register.manual.pages;
       target[pageKey] = interaction.values.slice(0, 4);
     });
-    return interaction.update({ content: `${registerPageLabel(pageKey)} configurada.`, components: [] }).catch(() => interaction.reply({ content: `${registerPageLabel(pageKey)} configurada.`, flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_pages")).catch(() => interaction.reply({ content: `${registerPageLabel(pageKey)} configurada.`, flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:whitelist:approvedRoleSelect") {
@@ -3579,6 +3593,17 @@ async function handleSelect(interaction) {
   if (interaction.customId === "community:register:embed:edit") {
     const itemId = interaction.values[0];
     if (itemId === "none") return interaction.reply({ content: "Nenhum item criado.", flags: MessageFlags.Ephemeral });
+    if (itemId === "__delete_selected__") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        const selectedId = cfg.community?.register?.selectedEmbedItemId;
+        const items = cfg.community?.register?.auto?.embed?.items || [];
+        if (!selectedId) return;
+        cfg.community.register.auto.embed.items = items.filter(item => item.id !== selectedId);
+        cfg.community.register.selectedEmbedItemId = null;
+      });
+      return interaction.update(communitySectionMenu(updated, "register_embed"));
+    }
     const cfg = getGuildConfig(interaction.guild.id);
     const items = normalizeWhitelistEmbedItems(cfg.community?.register?.auto?.embed?.items || []);
     const item = items.find(entry => entry.id === itemId);
@@ -5044,7 +5069,7 @@ function registerProgressView(interaction, pages, pageIndex, selectedRoles) {
   const key = order[pageIndex] || order[0];
   const roles = pages[key] || [];
   const row = new ActionRowBuilder().addComponents(
-    roles.slice(0, 5).map(roleId => new ButtonBuilder().setCustomId(`community:register:pick:${key}:${roleId}`).setLabel(interaction.guild.roles.cache.get(roleId)?.name?.slice(0, 80) || "Cargo").setStyle(ButtonStyle.Secondary))
+    roles.slice(0, 4).map(roleId => new ButtonBuilder().setCustomId(`community:register:pick:${key}:${roleId}`).setLabel(interaction.guild.roles.cache.get(roleId)?.name?.slice(0, 80) || "Cargo").setStyle(ButtonStyle.Secondary))
   );
   const embed = new EmbedBuilder()
     .setColor(normalizeColor(getGuildConfig(interaction.guild.id).menuColor))

@@ -121,15 +121,36 @@ function communityRegisterEmbedMenu(config, r) {
     { label: "Resetar tudo", value: "reset" }
   );
   const edit = new StringSelectMenuBuilder().setCustomId("community:register:embed:edit").setPlaceholder("Editar item").setDisabled(!items.length).addOptions(
-    items.length ? items.slice(0, 25).map((item, index) => ({ label: `${index + 1}. ${item.title || "Item"}`.slice(0, 100), value: item.id })) : [{ label: "Nenhum item criado", value: "none" }]
+    items.length
+      ? [
+          ...items.slice(0, 24).map((item, index) => ({ label: `${index + 1}. ${item.title || "Item"}`.slice(0, 100), value: item.id })),
+          { label: "Apagar item selecionado", value: "__delete_selected__" }
+        ]
+      : [{ label: "Nenhum item criado", value: "none" }]
   );
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:register:embed:color").setLabel("Cor").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:register:embed:save").setLabel("Salvar").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId("community:register:embed:send").setLabel("Enviar").setStyle(ButtonStyle.Primary)
   );
-  const embed = new EmbedBuilder().setColor(normalizeColor(data.color || config.menuColor)).setDescription("Configure a embed do registro.");
+  const embed = renderRegisterEmbedPreview(config, r);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(add), new ActionRowBuilder().addComponents(edit), row] };
+}
+
+function renderRegisterEmbedPreview(config, r) {
+  const data = r.auto?.embed || {
+    color: config.menuColor || "#2B6CFF",
+    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiÃªncia no servidor" }]
+  };
+  const lines = (data.items || [])
+    .filter(Boolean)
+    .map(item => item.type === "separator"
+      ? "----------------------------------"
+      : [item.title ? `# ${item.title}` : null, item.description || null].filter(Boolean).join("\n"))
+    .filter(Boolean);
+  return new EmbedBuilder()
+    .setColor(normalizeColor(data.color || config.menuColor))
+    .setDescription(lines.join("\n\n") || "Configure a embed do registro.");
 }
 
 function defaultPages() {
