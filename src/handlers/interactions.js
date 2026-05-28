@@ -431,14 +431,15 @@ async function handleButton(interaction) {
     }
     if (interaction.customId.startsWith("community:register:page:")) {
       const pageKey = interaction.customId.split(":")[3];
-      const row = new ActionRowBuilder().addComponents(
-        new RoleSelectMenuBuilder()
-          .setCustomId(`community:register:pageSelect:${pageKey}`)
-          .setPlaceholder("Nome do cargo")
-          .setMinValues(0)
-          .setMaxValues(4)
-      );
-      return interaction.reply({ content: `Configure os cargos da ${registerPageLabel(pageKey)}.`, components: [row], flags: MessageFlags.Ephemeral });
+      const reg = config.community?.register || {};
+      const pages = reg.mode === "auto" ? (reg.auto?.pages || defaultRegisterPages()) : (reg.manual?.pages || defaultRegisterPages());
+      const selected = (pages[pageKey] || []).slice(0, 4);
+      return interaction.showModal(modal(`modal:community:register:page:${pageKey}`, registerPageLabel(pageKey), [
+        { id: "role1", label: "Cargo 1", required: false, value: selected[0] ? `<@&${selected[0]}>` : "", placeholder: "Mencao ou ID do cargo" },
+        { id: "role2", label: "Cargo 2", required: false, value: selected[1] ? `<@&${selected[1]}>` : "", placeholder: "Mencao ou ID do cargo" },
+        { id: "role3", label: "Cargo 3", required: false, value: selected[2] ? `<@&${selected[2]}>` : "", placeholder: "Mencao ou ID do cargo" },
+        { id: "role4", label: "Cargo 4", required: false, value: selected[3] ? `<@&${selected[3]}>` : "", placeholder: "Mencao ou ID do cargo" }
+      ]));
     }
     if (interaction.customId === "community:register:pages:finish") {
       const view = config.community?.register?.mode === "auto" ? "register_auto" : "register_manual";
@@ -3915,6 +3916,21 @@ async function handleModal(interaction) {
       cfg.community.register.auto.embed.color = normalizeColor(color, cfg.community.register.auto.embed.color || cfg.menuColor || "#2B6CFF");
     });
     return interaction.update(communitySectionMenu(updated, "register_embed"));
+  }
+
+  if (interaction.customId.startsWith("modal:community:register:page:")) {
+    const pageKey = interaction.customId.split(":").pop();
+    const roleIds = ["role1", "role2", "role3", "role4"]
+      .map(id => parseUserId(interaction.fields.getTextInputValue(id)))
+      .filter(Boolean);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.register.manual = cfg.community.register.manual || { command: "xregistrar | xreg", pages: defaultRegisterPages() };
+      cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
+      const target = cfg.community.register.mode === "auto" ? cfg.community.register.auto.pages : cfg.community.register.manual.pages;
+      target[pageKey] = Array.from(new Set(roleIds)).slice(0, 4);
+    });
+    return interaction.update(communitySectionMenu(updated, "register_pages"));
   }
 
   if (interaction.customId.startsWith("modal:community:register:embed:text:")) {

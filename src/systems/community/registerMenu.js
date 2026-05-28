@@ -12,17 +12,17 @@ function communityRegisterMenu(config, r) {
     new ButtonBuilder().setCustomId("community:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:register:toggle").setLabel(r.enabled ? "Desativar" : "Ativar").setStyle(r.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
     new ButtonBuilder().setCustomId("community:register:manual").setLabel("Configurar Registro (Manual)").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:auto").setLabel("Configurar Registro (Automático)").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("community:register:auto").setLabel("Configurar Registro (Automatico)").setStyle(ButtonStyle.Secondary)
   );
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle("Central de Configuracoes - Ancer")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Status**",
       `${r.enabled ? "Ativado" : "Desativado"}`,
       "",
-      "**Informações**",
-      "Clique no botão conforme o modo de registro desejado"
+      "**Informacoes**",
+      "Clique no botao conforme o modo de registro desejado"
     ].join("\n"));
   return { embeds: [embed], components: [row] };
 }
@@ -35,21 +35,21 @@ function communityRegisterManualMenu(config, r) {
     new ButtonBuilder().setCustomId("community:register:removeRole").setLabel("Remover Cargo (Registrador)").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("community:register:leader").setLabel("Definir Cargo Líder").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:leader").setLabel("Definir Cargo Lider").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:register:setup").setLabel("Configurar Registro").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId("community:register:reset").setLabel("Resetar Configuracoes").setStyle(ButtonStyle.Danger),
     new ButtonBuilder().setCustomId("community:register:resetRecords").setLabel("Resetar Registros").setStyle(ButtonStyle.Danger)
   );
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle("Central de Configuracoes - Ancer")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informações**",
+      "**Informacoes**",
       `Status: ${r.enabled ? "(Ativado)" : "(Desativado)"}`,
       `Canal de Logs: ${channelText(r.logChannelId)}`,
       `Cargos de Registradores: ${rolesText(r.registrarRoleIds)}`,
-      `Cargo Líder Registro: ${roleText(r.leaderRoleId)}`,
-      `Registro: \`${r.manual?.pages ? "Configurado" : "Não configurado"}\``,
+      `Cargo Lider Registro: ${roleText(r.leaderRoleId)}`,
+      `Registro: \`${r.manual?.pages ? "Configurado" : "Nao configurado"}\``,
       "",
       "**Modo de Usar:**",
       `Comando do Registrador: \`${r.manual?.command || "xregistrar | xreg"}\``
@@ -69,40 +69,43 @@ function communityRegisterAutoMenu(config, r) {
     new ButtonBuilder().setCustomId("community:register:auto:reset").setLabel("Resetar").setStyle(ButtonStyle.Danger)
   );
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle("Central de Configuracoes - Ancer")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informações**",
+      "**Informacoes**",
       `Status: ${r.enabled ? "(Ativado)" : "(Desativado)"}`,
       `Canal do Registro: ${channelText(r.channelId)}`,
       `Canal de Logs: ${channelText(r.logChannelId)}`,
-      `Registro: \`${r.auto?.pages ? "Configurado" : "Não configurado"}\``
+      `Registro: \`${r.auto?.pages ? "Configurado" : "Nao configurado"}\``
     ].join("\n"));
   return { embeds: [embed], components: [row1, row2] };
 }
 
 function communityRegisterPagesMenu(config, r) {
   const pages = r.mode === "auto" ? (r.auto?.pages || defaultPages()) : (r.manual?.pages || defaultPages());
-  const pageNames = ["Página 1", "Página 2", "Página 3", "Página 4", "Página 5", "Página Não Registrado", "Página Registrado"];
-  const chunks = pageNames.map((name, idx) => {
-    const key = pageKeyByIndex(idx);
-    const roles = (pages[key] || []).slice(0, 4).map(role => `<@&${role}>`).join("\n") || "`Nenhum`";
-    return `**${name}**\n${roles}`;
-  });
+  const pageNames = ["Pagina 1", "Pagina 2", "Pagina 3", "Pagina 4", "Pagina 5", "Pagina Nao Registrado", "Pagina Registrado"];
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle("Central de Configuracoes - Ancer")
     .setColor(normalizeColor(config.menuColor))
-    .setDescription(chunks.join("\n\n"));
+    .setDescription("Configure os cargos de cada pagina (ate 4 cargos por pagina).");
+
+  pageNames.forEach((name, idx) => {
+    const key = pageKeyByIndex(idx);
+    const selected = (pages[key] || []).slice(0, 4);
+    const roles = Array.from({ length: 4 }, (_, slot) => selected[slot] ? `<@&${selected[slot]}>` : "`Nenhum`").join("\n");
+    embed.addFields({ name: `📁 ${name}`, value: roles, inline: true });
+  });
+
   const row1 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("community:register:page:page1").setLabel("Página 1").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:page:page2").setLabel("Página 2").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:page:page3").setLabel("Página 3").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:page:page4").setLabel("Página 4").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("community:register:page:page1").setLabel("Pagina 1").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:page:page2").setLabel("Pagina 2").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:page:page3").setLabel("Pagina 3").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:page:page4").setLabel("Pagina 4").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("community:register:page:page5").setLabel("Página 5").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:page:notRegistered").setLabel("Página Não Registrado").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:register:page:registered").setLabel("Página Registrado").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:page:page5").setLabel("Pagina 5").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:page:notRegistered").setLabel("Pagina Nao Registrado").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:register:page:registered").setLabel("Pagina Registrado").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:register:pages:finish").setLabel("Finalizar").setStyle(ButtonStyle.Success)
   );
   return { embeds: [embed], components: [row1, row2] };
@@ -111,11 +114,11 @@ function communityRegisterPagesMenu(config, r) {
 function communityRegisterEmbedMenu(config, r) {
   const data = r.auto?.embed || {
     color: config.menuColor || "#2B6CFF",
-    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiência no servidor" }]
+    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiencia no servidor" }]
   };
   const items = (data.items || []).map((item, index) => ({ ...item, id: item.id || `reg_item_${index}` }));
   const add = new StringSelectMenuBuilder().setCustomId("community:register:embed:add").setPlaceholder("Adicionar item").addOptions(
-    { label: "Texto / Seção", value: "text" },
+    { label: "Texto / Secao", value: "text" },
     { label: "Separador", value: "separator" },
     { label: "Remover item selecionado", value: "remove" },
     { label: "Resetar tudo", value: "reset" }
@@ -140,7 +143,7 @@ function communityRegisterEmbedMenu(config, r) {
 function renderRegisterEmbedPreview(config, r) {
   const data = r.auto?.embed || {
     color: config.menuColor || "#2B6CFF",
-    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiÃªncia no servidor" }]
+    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiencia no servidor" }]
   };
   const lines = (data.items || [])
     .filter(Boolean)
@@ -162,11 +165,11 @@ function pageKeyByIndex(index) {
 }
 
 function channelText(id) {
-  return id ? `<#${id}>` : "`Não foi definido.`";
+  return id ? `<#${id}>` : "`Nao foi definido.`";
 }
 
 function roleText(id) {
-  return id ? `<@&${id}>` : "`Não foi definido.`";
+  return id ? `<@&${id}>` : "`Nao foi definido.`";
 }
 
 function rolesText(ids) {
@@ -180,4 +183,3 @@ module.exports = {
   communityRegisterPagesMenu,
   communityRegisterEmbedMenu
 };
-
