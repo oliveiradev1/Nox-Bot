@@ -215,7 +215,7 @@ async function updateCallRankBoard(guild, config) {
   const channel = guild.channels.cache.get(callCfg.rankChannelId);
   if (!channel?.isTextBased?.()) return;
   const lines = buildTopLines(config.community?.ranks?.call?.users || {}, "seconds");
-  const payload = { embeds: [logEmbed("🏆 Ranking de Tempo em Call", lines.join("\n"), config.menuColor)] };
+  const payload = { embeds: [logEmbed(" Ranking de Tempo em Call", lines.join("\n"), config.menuColor)] };
 
   let message = null;
   if (callCfg.rankMessageId) {
@@ -241,7 +241,7 @@ async function updateChatRankBoard(guild, config) {
   const channel = guild.channels.cache.get(chatCfg.logChannelId);
   if (!channel?.isTextBased?.()) return;
   const lines = buildTopLines(config.community?.ranks?.chat?.users || {}, "messages");
-  const payload = { embeds: [logEmbed("💬 Ranking de Mensagens", lines.join("\n"), config.menuColor)] };
+  const payload = { embeds: [logEmbed("Ranking de Mensagens", lines.join("\n"), config.menuColor)] };
 
   let message = null;
   if (chatCfg.rankMessageId) {
@@ -269,7 +269,7 @@ function buildTopLines(store, metric) {
     .slice(0, 10);
   if (!entries.length) return ["Nenhum dado ainda."];
   return entries.map((item, index) => {
-    if (metric === "seconds") return `${index + 1}. <@${item.userId}>\n🕐 Tempo: ${formatDuration(item.value)}`;
+    if (metric === "seconds") return `${index + 1}. <@${item.userId}>\n Tempo: ${formatDuration(item.value)}`;
     return `${index + 1}. <@${item.userId}> - Mensagens: ${item.value}`;
   });
 }

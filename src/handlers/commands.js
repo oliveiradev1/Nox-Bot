@@ -27,6 +27,7 @@ const { guildEmbed } = require("../utils/logs");
 const { runMessageSecurity } = require("../systems/security/core");
 const { getRecentErrors } = require("../systems/errorStore");
 const { alertIncident, isTrustedActor } = require("../systems/security/ops");
+const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
 const {
   createEmbedSession,
   createNewEmbedSession,
@@ -190,16 +191,10 @@ async function handleMessageCreate(message) {
   if (cmd === "rank") {
     const targetId = message.mentions.users.first()?.id || parseUserId(message.content.slice(config.prefix.length).trim().split(/\s+/)[1]) || message.author.id;
     const targetUser = await message.client.users.fetch(targetId).catch(() => null) || message.author;
-    const callSeconds = Number(config.community?.ranks?.call?.users?.[targetId]?.seconds || 0);
     const chatMessages = Number(config.community?.ranks?.chat?.users?.[targetId]?.messages || 0);
-    const callHours = Math.floor(callSeconds / 3600);
     const botName = message.client.user?.username || "Nox Tweaks";
-    const callEnabled = Boolean(config.community?.ranks?.call?.enabled);
     const chatEnabled = Boolean(config.community?.ranks?.chat?.enabled);
     const lines = [];
-
-    if (callEnabled) lines.push(`O usuário esteve por \`${callHours}\` horas em call.`);
-    else lines.push("(o sistema de rank call ainda não foi ativado)");
 
     if (chatEnabled) lines.push(`O usuário enviou \`${chatMessages}\` mensagens.`);
     else lines.push("(o sistema de rank chat ainda não foi ativado)");
@@ -215,7 +210,49 @@ async function handleMessageCreate(message) {
         "",
         `Sistema Rank - ${botName}`
       ].join("\n"));
-    return message.reply({ embeds: [embed] }).catch(() => null);
+    return replyAndDelete(message, { embeds: [embed] }, 15_000);
+  }
+
+  if (cmd === "tempo") {
+    const targetId = message.mentions.users.first()?.id || parseUserId(message.content.slice(config.prefix.length).trim().split(/\s+/)[1]) || message.author.id;
+    const targetUser = await message.client.users.fetch(targetId).catch(() => null) || message.author;
+    const callEnabled = Boolean(config.community?.ranks?.call?.enabled);
+    const botName = message.client.user?.username || "Nox Tweaks";
+    const persistedSeconds = Number(config.community?.ranks?.call?.users?.[targetId]?.seconds || 0);
+    const rankingPosition = getRankPosition(config.community?.ranks?.call?.users || {}, targetId, "seconds");
+    const runtime = getVoiceRankRuntime(message.guild.id, targetId);
+    const member = await message.guild.members.fetch(targetId).catch(() => null);
+    const connectedChannel = member?.voice?.channel || null;
+    const totalSeconds = persistedSeconds + (connectedChannel ? runtime.cacheSeconds : 0);
+
+    const lines = [];
+    if (!callEnabled) {
+      lines.push("(o sistema de rank call ainda não foi ativado)");
+    } else {
+      lines.push("Ranking:");
+      lines.push(rankingPosition ? `#${rankingPosition}` : "Sem posição no ranking");
+      lines.push("");
+      lines.push(`Tempo Total:\n${formatRankDuration(totalSeconds)}`);
+      lines.push("");
+      lines.push(`Tempo em Cache:\n${formatRankDuration(connectedChannel ? runtime.cacheSeconds : 0)}`);
+      lines.push("");
+      lines.push(`Tempo da Call Atual:\n${formatRankDuration(connectedChannel ? runtime.sessionSeconds : 0)}`);
+      lines.push("");
+      lines.push(`| Conectado em: ${connectedChannel ? `${connectedChannel}` : "Nenhuma call"}`);
+    }
+    lines.push("");
+    lines.push(`Sistema Rank - ${botName}`);
+
+    const embed = new EmbedBuilder()
+      .setColor(normalizeColor(config.menuColor))
+      .setAuthor({
+        name: `Tempo em call de: ${targetUser.username}`,
+        iconURL: targetUser.displayAvatarURL?.({ size: 128 }) || null
+      })
+      .setDescription(lines.join("\n"))
+      .setThumbnail(targetUser.displayAvatarURL?.({ size: 256 }) || null);
+
+    return replyAndDelete(message, { embeds: [embed] }, 15_000);
   }
 
   if (await handleMusicCommand({ message, config, cmd, command })) return;
@@ -430,6 +467,7 @@ function buildDevHomeEmbed(guild, config, options = {}) {
   const databaseLine = database.online
     ? `${database.type} online${database.pingMs !== null ? ` (${database.pingMs}ms)` : ""}`
     : `${database.type} offline${database.error ? `: ${database.error}` : ""}`;
+  const maintenance = config.dev?.maintenance || { enabled: false };
 
   return new EmbedBuilder()
     .setTitle("Painel Dev")
@@ -466,6 +504,13 @@ function buildDevHomeEmbed(guild, config, options = {}) {
         `Armazenamento: **${process.env.MONGO_URI ? "MongoDB" : "JSON local"}**`
       ].join("\n").slice(0, 1024), inline: false }
     )
+    .addFields({
+      name: "Manutenção",
+      value: maintenance.enabled
+        ? `ATIVA por <@${maintenance.updatedBy || "desconhecido"}>\nMotivo: ${maintenance.reason || "Não informado"}`
+        : "Desativada",
+      inline: false
+    })
     .addFields({ name: "Erros recentes", value: recentErrors.length ? recentErrors.map(error => `- ${error.source}: ${error.message}`).join("\n").slice(0, 700) : "Nenhum erro registrado.", inline: false })
     .setFooter({ text: `Node ${process.version}` })
     .setTimestamp();
@@ -479,15 +524,19 @@ function devPanelComponents(guildId, current = "inicio") {
       .addOptions(
         { label: "Início", value: "inicio", default: current === "inicio" },
         { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
+        { label: "Saúde em tempo real", value: "health", default: current === "health" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
         { label: "Últimos Erros", value: "errors", default: current === "errors" },
+        { label: "Manutenção", value: "maintenance", default: current === "maintenance" },
         { label: "Configurações", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
   );
   const actions = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Atualizar").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`dev:maintenance:${guildId}`).setLabel("Manutenção").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`dev:fixConfig:${guildId}`).setLabel("Auto-corrigir").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
@@ -500,12 +549,12 @@ function devSupportEmbed(guild, config) {
   const openTickets = Object.values(config.tickets || {}).filter(ticket => ticket?.open).length;
   const closedTickets = Object.values(config.tickets || {}).filter(ticket => ticket && !ticket.open).length;
   return new EmbedBuilder()
-    .setTitle("Relatorio de Suporte")
+    .setTitle("Relatório de Suporte")
     .setColor(config.menuColor || "#2B6CFF")
     .setDescription([
       `Servidor: **${guild.name}** (\`${guild.id}\`)`,
       `Tickets: **${openTickets}** abertos / **${closedTickets}** fechados`,
-      `Paineis de ticket: **${Object.keys(config.ticketPanels || {}).length}**`,
+      `Painéis de ticket: **${Object.keys(config.ticketPanels || {}).length}**`,
       `Logs configurados: **${Object.values(config.logs || {}).filter(Boolean).length}**`,
       `Segurança: **${config.security?.enabled ? "ativada" : "desativada"}**`,
       `Problemas encontrados: **${invalid.length}**`,
@@ -532,6 +581,7 @@ function findInvalidConfig(guild, config) {
 function buildDevDiagnostic(guild, config) {
   const invalid = findInvalidConfig(guild, config);
   const errors = getRecentErrors(5);
+  const maintenance = config.dev?.maintenance || { enabled: false };
   return new EmbedBuilder()
     .setTitle("Diagnóstico Dev")
     .setColor(config.menuColor || "#2B6CFF")
@@ -543,6 +593,7 @@ function buildDevDiagnostic(guild, config) {
       `Banco/config: **${process.env.MONGO_URI ? "MongoDB configurado" : "JSON local"}**`,
       `DISCORD_TOKEN: **${process.env.DISCORD_TOKEN ? "definido" : "faltando"}**`,
       `Devs autorizados: **${DEV_USER_IDS.size}**`,
+      `Manutenção: **${maintenance.enabled ? "ativa" : "desativada"}**`,
       "",
       "**Configurações inválidas**",
       invalid.length ? invalid.slice(0, 12).map(item => `- ${item}`).join("\n") : "Nenhuma encontrada.",
@@ -559,7 +610,7 @@ function buildDevTickets(guild, config) {
     .setTitle("Tickets - Suporte Dev")
     .setColor(config.menuColor || "#2B6CFF")
     .setDescription([
-      `Paineis: **${Object.keys(config.ticketPanels || {}).length}**`,
+      `Painéis: **${Object.keys(config.ticketPanels || {}).length}**`,
       `Abertos: **${open.length}**`,
       `Fechados: **${tickets.length - open.length}**`,
       "",
@@ -618,6 +669,103 @@ function buildDevConfig(guild, config) {
       "",
       "Use **Editar Config** para alterar esses valores por ID."
     ].join("\n"));
+}
+
+function buildDevHealth(guild, config) {
+  const wsPing = Math.round(guild.client.ws.ping);
+  const uptime = formatDuration(process.uptime() * 1000);
+  const memoryRss = Math.round(process.memoryUsage().rss / 1024 / 1024);
+  const memoryHeap = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
+  const member = guild.members.me;
+  return new EmbedBuilder()
+    .setTitle("Saúde em tempo real")
+    .setColor(config.menuColor || "#2B6CFF")
+    .setDescription([
+      `Ping WS: **${wsPing}ms**`,
+      `Uptime: **${uptime}**`,
+      `Memória RSS: **${memoryRss} MB**`,
+      `Heap em uso: **${memoryHeap} MB**`,
+      `Guilds no cache: **${guild.client.guilds.cache.size}**`,
+      `Canais no cache: **${guild.channels.cache.size}**`,
+      `Membros no cache: **${guild.members.cache.size}**`,
+      `Permissão Enviar Mensagens: **${member?.permissions?.has(PermissionsBitField.Flags.SendMessages) ? "OK" : "FALTA"}**`,
+      `Permissão EmbedLinks: **${member?.permissions?.has(PermissionsBitField.Flags.EmbedLinks) ? "OK" : "FALTA"}**`,
+      "",
+      "Use Atualizar para obter uma nova leitura."
+    ].join("\n"))
+    .setTimestamp();
+}
+
+function buildDevMaintenance(guild, config, userId) {
+  const maintenance = config.dev?.maintenance || { enabled: false };
+  const roleLevel = resolveDevRoleLevel(guild, userId);
+  return new EmbedBuilder()
+    .setTitle("Manutenção e Segurança")
+    .setColor(config.menuColor || "#2B6CFF")
+    .setDescription([
+      `Nível atual: **${roleLevel}**`,
+      `Estado: **${maintenance.enabled ? "ATIVA" : "DESATIVADA"}**`,
+      `Motivo: ${maintenance.reason || "Não informado"}`,
+      `Atualizado por: ${maintenance.updatedBy ? `<@${maintenance.updatedBy}>` : "Ninguém"}`,
+      "",
+      "Ações sensíveis pedem confirmação para evitar erro operacional."
+    ].join("\n"));
+}
+
+function resolveDevRoleLevel(guild, userId) {
+  if (DEV_USER_IDS.has(userId)) return "owner";
+  const member = guild.members.cache.get(userId);
+  if (member?.permissions?.has(PermissionsBitField.Flags.Administrator)) return "admin";
+  if (member?.permissions?.has(PermissionsBitField.Flags.ManageGuild)) return "manager";
+  return "viewer";
+}
+
+function canRunDevDangerousAction(guild, userId) {
+  const level = resolveDevRoleLevel(guild, userId);
+  return level === "owner" || level === "admin";
+}
+
+function applyConfigAutofix(guild, config) {
+  const summary = {
+    removedLogChannels: 0,
+    clearedWelcomeChannel: 0,
+    clearedTicketPanelChannels: 0,
+    clearedTicketPanelCategories: 0,
+    removedStaffRoles: 0
+  };
+  const updated = saveGuildConfig(guild.id, cfg => {
+    for (const [key, channelId] of Object.entries(cfg.logs || {})) {
+      if (channelId && !guild.channels.cache.has(channelId)) {
+        cfg.logs[key] = null;
+        summary.removedLogChannels += 1;
+      }
+    }
+    if (cfg.welcome?.channelId && !guild.channels.cache.has(cfg.welcome.channelId)) {
+      cfg.welcome.channelId = null;
+      summary.clearedWelcomeChannel += 1;
+    }
+    for (const panel of Object.values(cfg.ticketPanels || {})) {
+      if (panel.panelChannelId && !guild.channels.cache.has(panel.panelChannelId)) {
+        panel.panelChannelId = null;
+        summary.clearedTicketPanelChannels += 1;
+      }
+      if (panel.categoryId && !guild.channels.cache.has(panel.categoryId)) {
+        panel.categoryId = null;
+        summary.clearedTicketPanelCategories += 1;
+      }
+      const before = Array.isArray(panel.staffRoleIds) ? panel.staffRoleIds.length : 0;
+      panel.staffRoleIds = (panel.staffRoleIds || []).filter(roleId => guild.roles.cache.has(roleId));
+      summary.removedStaffRoles += Math.max(0, before - panel.staffRoleIds.length);
+    }
+  });
+  const lines = [
+    `Logs inválidos removidos: ${summary.removedLogChannels}`,
+    `Canal de boas-vindas limpo: ${summary.clearedWelcomeChannel}`,
+    `Canais de painel limpos: ${summary.clearedTicketPanelChannels}`,
+    `Categorias de painel limpas: ${summary.clearedTicketPanelCategories}`,
+    `Cargos de staff removidos: ${summary.removedStaffRoles}`
+  ];
+  return { updated, lines };
 }
 
 function sanitizedConfigAttachment(config) {
@@ -916,7 +1064,8 @@ function helpEmbed(message, config) {
       [`${p}help`, "Mostra esta lista."],
       [`${p}menu`, "Abre a central de configuração."],
       [`${p}site`, "Mostra o link oficial da Nox Tweaks."],
-      [`${p}rank [@usuário]`, "Mostra o rank de call/mensagens do usuário."],
+      [`${p}rank [@usuário]`, "Mostra as mensagens do rank chat do usuário."],
+      [`${p}tempo [@usuário]`, "Mostra estatísticas de tempo em call e posição no ranking."],
       [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
     ]],
     ["Música", [
@@ -1094,17 +1243,50 @@ function parseDurationToSeconds(value) {
   return 0;
 }
 
+async function replyAndDelete(message, payload, delayMs = 15_000) {
+  const sent = await message.reply(payload).catch(() => null);
+  if (!sent) return null;
+  setTimeout(() => {
+    sent.delete().catch(() => null);
+  }, delayMs);
+  return sent;
+}
+
+function getRankPosition(store, userId, metric) {
+  const sorted = Object.entries(store || {})
+    .map(([id, data]) => ({ id, value: Number(data?.[metric] || 0) }))
+    .filter(entry => entry.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const index = sorted.findIndex(entry => entry.id === userId);
+  return index >= 0 ? index + 1 : 0;
+}
+
+function formatRankDuration(totalSeconds) {
+  const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return `${h} hora(s) ${m} minuto(s) ${s} segundo(s)`;
+}
+
 module.exports = {
+  applyConfigAutofix,
   buildDevDiagnostic,
   buildDevErrors,
+  buildDevHealth,
+  buildDevMaintenance,
   buildDevPanel,
   buildDevConfig,
   buildDevPermissions,
   buildDevTickets,
+  canRunDevDangerousAction,
   callPanel,
   handleMessageCreate,
+  resolveDevRoleLevel,
   sanitizedConfigAttachment
 };
+
+
 
 
 

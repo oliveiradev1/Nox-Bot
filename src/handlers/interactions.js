@@ -1,4 +1,4 @@
-﻿const {
+const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -12,12 +12,16 @@
   UserSelectMenuBuilder
 } = require("discord.js");
 const {
+  applyConfigAutofix,
   buildDevDiagnostic,
   buildDevErrors,
+  buildDevHealth,
+  buildDevMaintenance,
   buildDevPanel,
   buildDevConfig,
   buildDevPermissions,
   buildDevTickets,
+  canRunDevDangerousAction,
   callPanel,
   sanitizedConfigAttachment
 } = require("./commands");
@@ -2693,9 +2697,44 @@ async function handleDevButton(interaction) {
     }));
   }
   if (action === "diagnostic") return interaction.update(devViewPayload(guild, config, "diagnostic"));
+  if (action === "health") return interaction.update(devViewPayload(guild, config, "health", interaction.user.id));
   if (action === "tickets") return interaction.update(devViewPayload(guild, config, "tickets"));
   if (action === "permissions") return interaction.update(devViewPayload(guild, config, "permissions"));
   if (action === "errors") return interaction.update(devViewPayload(guild, config, "errors"));
+  if (action === "maintenance") return interaction.update(devViewPayload(guild, config, "maintenance", interaction.user.id));
+  if (action === "fixConfig") {
+    if (!canRunDevDangerousAction(guild, interaction.user.id)) {
+      return interaction.reply({ content: "Nível insuficiente para auto-correção.", flags: MessageFlags.Ephemeral });
+    }
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`dev:fixConfigConfirm:${guildId}`).setLabel("Confirmar auto-correção").setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`dev:maintenance:${guildId}`).setLabel("Cancelar").setStyle(ButtonStyle.Secondary)
+    );
+    return interaction.reply({ content: "Confirma executar a auto-correção de configurações inválidas?", components: [row], flags: MessageFlags.Ephemeral });
+  }
+  if (action === "fixConfigConfirm") {
+    if (!canRunDevDangerousAction(guild, interaction.user.id)) {
+      return interaction.reply({ content: "Nível insuficiente para auto-correção.", flags: MessageFlags.Ephemeral });
+    }
+    const result = applyConfigAutofix(guild, config);
+    return interaction.reply({ content: `Auto-correção aplicada.\n${result.lines.join("\n")}`, flags: MessageFlags.Ephemeral });
+  }
+  if (action === "maintenanceToggle") {
+    if (!canRunDevDangerousAction(guild, interaction.user.id)) {
+      return interaction.reply({ content: "Nível insuficiente para manutenção.", flags: MessageFlags.Ephemeral });
+    }
+    const updated = saveGuildConfig(guild.id, cfg => {
+      cfg.dev = cfg.dev || {};
+      const current = cfg.dev.maintenance || { enabled: false };
+      cfg.dev.maintenance = {
+        enabled: !current.enabled,
+        reason: current.enabled ? "Desativado manualmente no painel dev." : "Ativado manualmente no painel dev.",
+        updatedAt: Date.now(),
+        updatedBy: interaction.user.id
+      };
+    });
+    return interaction.update(devViewPayload(guild, updated, "maintenance", interaction.user.id));
+  }
   if (action === "config") return interaction.update(devViewPayload(guild, config, "config"));
   if (action === "editConfig") {
     return interaction.showModal(modal(`modal:devConfig:${guild.id}`, "Configurações Dev", [
@@ -2726,7 +2765,7 @@ async function handleDevSelect(interaction) {
     }));
   }
   if (action === "export") return interaction.reply({ content: "Config sanitizada do servidor.", files: [sanitizedConfigAttachment(config)] });
-  return interaction.update(devViewPayload(guild, config, action));
+  return interaction.update(devViewPayload(guild, config, action, interaction.user.id));
 }
 
 async function handleDevConfigModal(interaction) {
@@ -2753,12 +2792,14 @@ async function handleDevConfigModal(interaction) {
   return interaction.update(devViewPayload(guild, updated, "config"));
 }
 
-function devViewPayload(guild, config, action) {
+function devViewPayload(guild, config, action, requesterId = null) {
   const embeds = {
     diagnostic: [buildDevDiagnostic(guild, config)],
+    health: [buildDevHealth(guild, config)],
     tickets: [buildDevTickets(guild, config)],
     permissions: [buildDevPermissions(guild, config)],
     errors: [buildDevErrors(config)],
+    maintenance: [buildDevMaintenance(guild, config, requesterId || guild.ownerId)],
     config: [buildDevConfig(guild, config)]
   }[action] || [buildDevDiagnostic(guild, config)];
 
@@ -2776,15 +2817,19 @@ function devPanelViewComponents(guildId, current) {
       .addOptions(
         { label: "Início", value: "inicio", default: current === "inicio" },
         { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
+        { label: "Saúde em tempo real", value: "health", default: current === "health" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
-    { label: "Últimos Erros", value: "errors", default: current === "errors" },
+        { label: "Últimos Erros", value: "errors", default: current === "errors" },
+        { label: "Manutenção", value: "maintenance", default: current === "maintenance" },
         { label: "Configurações", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
   );
   const actions = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Início").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`dev:maintenanceToggle:${guildId}`).setLabel("Ativar/Desativar Manutenção").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`dev:fixConfig:${guildId}`).setLabel("Auto-corrigir").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
@@ -5546,6 +5591,8 @@ function formatDuration(totalSeconds) {
 module.exports = {
   handleInteractionCreate
 };
+
+
 
 
 

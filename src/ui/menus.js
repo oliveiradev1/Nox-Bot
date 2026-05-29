@@ -1,4 +1,4 @@
-﻿const {
+const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -41,7 +41,7 @@ function panelHeader(config, requester = null, botUser = null) {
       "**Importante:**",
       "",
       "[**Suporte**](https://discord.gg/noxtweaks) `|` [**Site**](https://www.noxtweaks.com/)"
-    ].filter(Boolean).join("\n"))
+    ].filter(line => line !== null && line !== undefined).join("\n"))
     .setColor(normalizeColor(config.menuColor))
     .setThumbnail(botUser?.displayAvatarURL?.({ size: 256 }) || requester?.displayAvatarURL?.({ size: 256 }) || null)
     .setFooter({
@@ -611,7 +611,7 @@ function salesMenu(config, requester = null, botUser = null) {
       { label: "Abrir Ticket", value: "ticketCreate" },
       { label: "Gerenciar Ticket", value: "ticketManage" },
       { label: "Feedback Venda", value: "salesFeedback" },
-      { label: "Relatorio Venda", value: "salesReports" }
+      { label: "Relatório de Venda", value: "salesReports" }
     );
 
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(select)] };
