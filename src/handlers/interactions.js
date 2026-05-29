@@ -2832,9 +2832,11 @@ function devPanelViewComponents(guildId, current) {
     new ButtonBuilder().setCustomId(`dev:fixConfig:${guildId}`).setLabel("Auto-corrigir").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
+  );
+  const closeRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
   );
-  return [select, actions];
+  return [select, actions, closeRow];
 }
 
 function isDevUserId(userId, guild) {
@@ -5591,6 +5593,7 @@ function formatDuration(totalSeconds) {
 module.exports = {
   handleInteractionCreate
 };
+
 
 
 
