@@ -4,7 +4,7 @@ const { normalizeColor } = require("../../utils/discord");
 function communityRanksMenu(config) {
   const select = new StringSelectMenuBuilder()
     .setCustomId("community:ranks:open")
-    .setPlaceholder("Escolha uma opcao de Rank")
+    .setPlaceholder("Escolha uma opção de Rank")
     .addOptions(
       { label: "Rank Chat", value: "ranks_chat" },
       { label: "Rank Call", value: "ranks_call" }
@@ -22,13 +22,13 @@ function communityRanksSettingsMenu(config, ranks) {
     new ButtonBuilder().setCustomId("community:ranks:settings:toggle").setLabel(s.enabled ? "Desativar" : "Ativar").setStyle(s.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
     new ButtonBuilder().setCustomId("community:ranks:settings:roles").setLabel("Gerenciar Cargos").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:settings:categories").setLabel("Gerenciar Categorias").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:ranks:settings:hours").setLabel("Horarios").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("community:ranks:settings:hours").setLabel("Horários").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:ranks:settings:muted").setLabel("Tempo Mutado").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:ranks:settings:list").setLabel("Listar Configs").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("community:ranks:settings:list").setLabel("Listar Configurações").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:ranks:settings:resetGlobal").setLabel("Resetar Tempo Global").setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId("community:ranks:settings:reset").setLabel("Resetar Configs").setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId("community:ranks:settings:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger)
   );
   const embed = new EmbedBuilder()
     .setTitle("Central de Configurações - Ancer")
@@ -54,15 +54,15 @@ function communityRanksCallMenu(config, ranks) {
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:ranks:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:ranks:call:toggle").setLabel(call.enabled ? "Desativar" : "Ativar").setStyle(call.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
-    new ButtonBuilder().setCustomId("community:ranks:call:channels").setLabel("Configurar Canais").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:ranks:call:channels").setLabel("Rank Embed").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:call:resetTime").setLabel("Tempo Reset").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:call:roles").setLabel("Configurar Cargos").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:ranks:call:top1").setLabel("Cargo Top1").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:call:categories").setLabel("Categorias").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:ranks:call:hours").setLabel("Horario Dobro").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:ranks:call:list").setLabel("Listar Configs").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:ranks:call:hours").setLabel("Horário Dobro").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:ranks:call:list").setLabel("Listar Configurações").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:call:reset").setLabel("Resetar Tudo").setStyle(ButtonStyle.Danger)
   );
   const row3 = new ActionRowBuilder().addComponents(
@@ -79,8 +79,7 @@ function communityRanksCallMenu(config, ranks) {
       `Cargo Top1: ${call.topRoleId ? `<@&${call.topRoleId}>` : "`Não definido.`"}`,
       "",
       "**Canais**",
-      `Canal de Logs: ${call.logChannelId ? `<#${call.logChannelId}>` : "`Não foi definido.`"}`,
-      `Canal de Rank: ${call.rankChannelId ? `<#${call.rankChannelId}>` : "`Não foi definido.`"}`,
+      `Rank Embed: ${call.rankChannelId ? `<#${call.rankChannelId}>` : "`Não foi definido.`"}`,
       "",
       "**Observações**",
       "Aqui você pode configurar quais cargos por X tempo em call o",
@@ -103,7 +102,7 @@ function communityRanksChatMenu(config, ranks) {
     new ButtonBuilder().setCustomId("community:ranks:chat:log").setLabel("Canal de Logs").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:chat:list").setLabel("Listar Configurações").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:chat:send").setLabel("Enviar Rank").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:ranks:chat:reset").setLabel("Resetar Configs").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId("community:ranks:chat:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger),
     new ButtonBuilder().setCustomId("community:ranks:chat:resetAll").setLabel("Resetar Ranking Geral").setStyle(ButtonStyle.Danger)
   );
   const row3 = new ActionRowBuilder().addComponents(
@@ -198,3 +197,4 @@ module.exports = {
   communityRanksUserPanelMenu,
   communityRanksLevelUpMenu
 };
+

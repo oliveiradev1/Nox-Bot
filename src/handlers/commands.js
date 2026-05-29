@@ -187,6 +187,37 @@ async function handleMessageCreate(message) {
     return message.reply({ embeds: [helpEmbed(message, config)] }).catch(() => null);
   }
 
+  if (cmd === "rank") {
+    const targetId = message.mentions.users.first()?.id || parseUserId(message.content.slice(config.prefix.length).trim().split(/\s+/)[1]) || message.author.id;
+    const targetUser = await message.client.users.fetch(targetId).catch(() => null) || message.author;
+    const callSeconds = Number(config.community?.ranks?.call?.users?.[targetId]?.seconds || 0);
+    const chatMessages = Number(config.community?.ranks?.chat?.users?.[targetId]?.messages || 0);
+    const callHours = Math.floor(callSeconds / 3600);
+    const botName = message.client.user?.username || "Nox Tweaks";
+    const callEnabled = Boolean(config.community?.ranks?.call?.enabled);
+    const chatEnabled = Boolean(config.community?.ranks?.chat?.enabled);
+    const lines = [];
+
+    if (callEnabled) lines.push(`O usuário esteve por \`${callHours}\` horas em call.`);
+    else lines.push("(o sistema de rank call ainda não foi ativado)");
+
+    if (chatEnabled) lines.push(`O usuário enviou \`${chatMessages}\` mensagens.`);
+    else lines.push("(o sistema de rank chat ainda não foi ativado)");
+
+    const embed = new EmbedBuilder()
+      .setColor(normalizeColor(config.menuColor))
+      .setAuthor({
+        name: targetUser.username,
+        iconURL: targetUser.displayAvatarURL?.({ size: 128 }) || null
+      })
+      .setDescription([
+        ...lines,
+        "",
+        `Sistema Rank - ${botName}`
+      ].join("\n"));
+    return message.reply({ embeds: [embed] }).catch(() => null);
+  }
+
   if (await handleMusicCommand({ message, config, cmd, command })) return;
 
   if (cmd === "bot-call") {
@@ -513,7 +544,7 @@ function buildDevDiagnostic(guild, config) {
       `DISCORD_TOKEN: **${process.env.DISCORD_TOKEN ? "definido" : "faltando"}**`,
       `Devs autorizados: **${DEV_USER_IDS.size}**`,
       "",
-      "**Configs inválidas**",
+      "**Configurações inválidas**",
       invalid.length ? invalid.slice(0, 12).map(item => `- ${item}`).join("\n") : "Nenhuma encontrada.",
       "",
       "**Erros recentes**",
@@ -885,9 +916,10 @@ function helpEmbed(message, config) {
       [`${p}help`, "Mostra esta lista."],
       [`${p}menu`, "Abre a central de configuração."],
       [`${p}site`, "Mostra o link oficial da Nox Tweaks."],
+      [`${p}rank [@usuário]`, "Mostra o rank de call/mensagens do usuário."],
       [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
     ]],
-    ["Musica", [
+    ["Música", [
       [`${p}p <link ou nome>`, "Toca ou adiciona uma música na fila."],
       [`${p}play <link ou nome>`, "Alias do comando de tocar música."],
       [`${p}loop`, "Ativa/desativa loop da fila atual."],
@@ -907,10 +939,10 @@ function helpEmbed(message, config) {
     ]]
   ];
   const menuResources = [
-    "Tickets e paineis",
+    "Tickets e painéis",
     "Logs",
-    "Seguranca",
-    "Seguranca avancada (allowlist, quarentena, anti-massa, rate-limit, backup, emergencia)",
+    "Segurança",
+    "Segurança avançada (allowlist, quarentena, anti-massa, rate-limit, backup, emergência)",
     "Bem-vindo",
     "Auto cargo",
     "Auto reacoes",

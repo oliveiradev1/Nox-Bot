@@ -5,6 +5,7 @@ const { handleMusicVoiceStateUpdate } = require("../../systems/music");
 const callPresence = new Map();
 
 function registerVoiceEvents(client) {
+  startVoiceRankFlush(client);
   client.on("voiceStateUpdate", async (oldState, newState) => {
     handleMusicVoiceStateUpdate(oldState, newState);
     await trackVoiceRank(oldState, newState);
@@ -86,6 +87,42 @@ async function trackVoiceRank(oldState, newState) {
       cfg.community.ranks.call.users[userId] = row;
     });
   }
+}
+
+function startVoiceRankFlush(client) {
+  if (client.__noxVoiceRankFlushStarted) return;
+  client.__noxVoiceRankFlushStarted = true;
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, startedAt] of callPresence.entries()) {
+      const [guildId, userId] = key.split(":");
+      const guild = client.guilds.cache.get(guildId);
+      const member = guild?.members?.cache?.get(userId);
+      const inCall = Boolean(member?.voice?.channelId);
+      if (!guild || !member || member.user?.bot || !inCall) {
+        callPresence.delete(key);
+        continue;
+      }
+      const config = getGuildConfig(guildId);
+      const callCfg = config.community?.ranks?.call;
+      if (!callCfg?.enabled) {
+        callPresence.delete(key);
+        continue;
+      }
+      const diffSec = Math.max(0, Math.floor((now - Number(startedAt || now)) / 1000));
+      if (!diffSec) continue;
+      saveGuildConfig(guildId, cfg => {
+        cfg.community = cfg.community || {};
+        cfg.community.ranks = cfg.community.ranks || {};
+        cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
+        cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
+        const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
+        row.seconds = Number(row.seconds || 0) + diffSec;
+        cfg.community.ranks.call.users[userId] = row;
+      });
+      callPresence.set(key, now);
+    }
+  }, 60_000);
 }
 
 module.exports = {

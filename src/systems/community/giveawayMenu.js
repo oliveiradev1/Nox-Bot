@@ -62,14 +62,14 @@ function communityGiveawayEmbedMenu(config, g) {
     new ButtonBuilder().setCustomId("community:giveaway:embed:title").setLabel("Definir Título").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:giveaway:embed:description").setLabel("Definir Descrição").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:giveaway:embed:image").setLabel("Definir Imagem").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("community:giveaway:embed:thumbnail").setLabel("Definir Imagem de Canto").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("community:giveaway:embed:send").setLabel("Enviar").setStyle(ButtonStyle.Success)
+    new ButtonBuilder().setCustomId("community:giveaway:embed:thumbnail").setLabel("Definir Imagem de Canto").setStyle(ButtonStyle.Primary)
   );
   const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("community:giveaway:embed:color").setLabel("Definir Cor").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("community:giveaway:embed:send").setLabel("Enviar").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId("community:giveaway:back").setLabel("Voltar").setStyle(ButtonStyle.Success)
   );
   return { embeds: [embed], components: [row1, row2] };
 }
 
 module.exports = { communityGiveawayMenu, communityGiveawayRequirementsMenu, communityGiveawayEmbedMenu };
-

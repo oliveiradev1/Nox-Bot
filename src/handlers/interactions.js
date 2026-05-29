@@ -262,7 +262,7 @@ function scheduleGiveawayEnd(client, guildId, messageId, endAt) {
     if (channel?.isTextBased?.()) {
       const title = active.embed?.title || "Sorteio";
       if (winnerIds.length) {
-        await channel.send(`Parabéns ${winnerIds.map(id => `<@${id}>`).join(", ")}, você ganhou: ${title}`).catch(() => null);
+        await channel.send(`**Parabéns** ${winnerIds.map(id => `<@${id}>`).join(", ")}, você ganhou: ${title}`).catch(() => null);
       } else {
         await channel.send(`Sorteio encerrado: **${title}** sem participantes válidos.`).catch(() => null);
       }
@@ -346,8 +346,8 @@ async function handleButton(interaction) {
     const upPct = total ? ((voteRow.positiveUserIds.length / total) * 100).toFixed(1) : "0.0";
     const downPct = total ? ((voteRow.negativeUserIds.length / total) * 100).toFixed(1) : "0.0";
     const buttons = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${messageId}`).setLabel(`ðŸ‘ (${upPct}%)`).setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${messageId}`).setLabel(`ðŸ‘Ž (${downPct}%)`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${messageId}`).setEmoji("\uD83D\uDC4D").setLabel(`(${upPct}%)`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${messageId}`).setEmoji("\uD83D\uDC4E").setLabel(`(${downPct}%)`).setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`community:suggestion:info:${messageId}`).setLabel("Info").setStyle(ButtonStyle.Secondary)
     );
     return interaction.update({ components: [buttons] });
@@ -850,6 +850,12 @@ async function handleButton(interaction) {
         scheduleGiveawayEnd(interaction.client, interaction.guild.id, sent.id, endAt);
         return interaction.reply({ content: `Sorteio enviado em ${channel}.`, flags: MessageFlags.Ephemeral });
       }
+      if (field === "color") {
+        const currentColor = config.community?.giveaway?.embed?.color || config.menuColor || "#2B6CFF";
+        return interaction.showModal(modal("modal:community:giveaway:embed:color", "Cor da Embed do Sorteio", [
+          { id: "value", label: "Cor HEX (#2B6CFF)", required: true, value: currentColor }
+        ]));
+      }
       return interaction.showModal(modal(`modal:community:giveaway:embed:${field}`, "Configurar Embed", [
         { id: "value", label: field === "title" ? "Título" : field === "description" ? "Descrição" : "URL da imagem", required: true, style: field === "description" ? TextInputStyle.Paragraph : TextInputStyle.Short }
       ]));
@@ -970,7 +976,7 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:ranks:settings:list") {
       const s = config.community?.ranks?.settings || {};
-      return interaction.reply({ embeds: [logEmbed("Listar Configs - Rank Call", [
+      return interaction.reply({ embeds: [logEmbed("Listar Configurações - Rank Call", [
         `Status: ${s.enabled ? "Ativado" : "Desativado"}`,
         `Categorias/canais contáveis: ${(s.categories || []).length}`,
         `Cargos configurados: ${(s.roleTimes || []).length}`,
@@ -996,12 +1002,12 @@ async function handleButton(interaction) {
       const row = new ActionRowBuilder().addComponents(
         new ChannelSelectMenuBuilder()
           .setCustomId("community:ranks:call:channelsSelect")
-          .setPlaceholder("Selecione canais...")
+          .setPlaceholder("Selecione o canal da Rank Embed")
           .setChannelTypes(ChannelType.GuildText)
           .setMinValues(1)
-          .setMaxValues(2)
+          .setMaxValues(1)
       );
-      return interaction.reply({ content: "Selecione canais que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Selecione o canal onde a Rank Embed será enviada e atualizada.", components: [row], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:call:resetTime") {
       return interaction.showModal(modal("modal:community:ranks:call:resetDays", "Tempo Reset", [
@@ -1030,7 +1036,7 @@ async function handleButton(interaction) {
       return interaction.reply({ content: "Selecione categorias/canais para contagem de call.", components: [row], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:call:hours") {
-      return interaction.showModal(modal("modal:community:ranks:settings:hours", "Horario de Tempo em Dobro", [
+      return interaction.showModal(modal("modal:community:ranks:settings:hours", "Horário de Tempo em Dobro", [
         { id: "value", label: "Ex.: 20:00-22:00 ou N/A", required: true, value: config.community?.ranks?.settings?.doubleTime || "N/A" }
       ]));
     }
@@ -1054,15 +1060,14 @@ async function handleButton(interaction) {
     if (interaction.customId === "community:ranks:call:list") {
       const c = config.community?.ranks?.call || {};
       const s = config.community?.ranks?.settings || {};
-      return interaction.reply({ embeds: [logEmbed("Listar Configs - Rank Call", [
+      return interaction.reply({ embeds: [logEmbed("Listar Configurações - Rank Call", [
         `Status: ${c.enabled ? "Ativado" : "Desativado"}`,
-        `Canal de rank: ${c.rankChannelId ? `<#${c.rankChannelId}>` : "Não definido"}`,
-        `Canal de logs: ${c.logChannelId ? `<#${c.logChannelId}>` : "Não definido"}`,
+        `Rank Embed: ${c.rankChannelId ? `<#${c.rankChannelId}>` : "Não definido"}`,
         `Cargo Top1: ${c.topRoleId ? `<@&${c.topRoleId}>` : "Não definido"}`,
         `Reset global (dias): ${Number(c.resetDays) || 60}`,
-        `Categorias/canais contaveis: ${(s.categories || []).length}`,
+        `Categorias/canais contáveis: ${(s.categories || []).length}`,
         `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`,
-        `Horario dobro: ${s.doubleTime || "N/A"}`
+        `Horário dobro: ${s.doubleTime || "N/A"}`
       ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:chat:channels") {
@@ -1168,7 +1173,7 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:ranks:call:send") {
       const lines = buildTopLines(config.community?.ranks?.call?.users || {}, "seconds");
-      await interaction.reply({ embeds: [logEmbed("Ranking de Tempo em Call", lines.join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral }).catch(() => null);
+      await interaction.reply({ embeds: [buildCallRankingEmbed(interaction.guild, config, lines)], flags: MessageFlags.Ephemeral }).catch(() => null);
       return null;
     }
 
@@ -3001,12 +3006,24 @@ async function handleSelect(interaction) {
   }
 
   if (interaction.customId === "community:ranks:call:channelsSelect") {
-    saveGuildConfig(interaction.guild.id, cfg => {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.call.rankChannelId = interaction.values[0] || null;
-      cfg.community.ranks.call.logChannelId = interaction.values[1] || cfg.community.ranks.call.logChannelId || null;
+      cfg.community.ranks.call.rankMessageId = null;
     });
-    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_call")).catch(() => interaction.reply({ content: "Canais de rank call configurados.", flags: MessageFlags.Ephemeral }));
+    const rankChannelId = updated.community?.ranks?.call?.rankChannelId;
+    const rankChannel = rankChannelId ? interaction.guild.channels.cache.get(rankChannelId) : null;
+    if (rankChannel?.isTextBased?.()) {
+      const lines = buildTopLines(updated.community?.ranks?.call?.users || {}, "seconds");
+      const sent = await rankChannel.send({ embeds: [buildCallRankingEmbed(interaction.guild, updated, lines)] }).catch(() => null);
+      if (sent) {
+        saveGuildConfig(interaction.guild.id, cfg => {
+          ensureCommunityConfig(cfg);
+          cfg.community.ranks.call.rankMessageId = sent.id;
+        });
+      }
+    }
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_call")).catch(() => interaction.reply({ content: "Canal da Rank Embed configurado.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:call:rolesSelect") {
@@ -4328,6 +4345,7 @@ async function handleModal(interaction) {
         color: cfg.menuColor || "#2B6CFF"
       };
       if (field === "title" || field === "description") cfg.community.giveaway.embed[field] = embedText(interaction, value);
+      if (field === "color") cfg.community.giveaway.embed.color = normalizeColor(value, cfg.menuColor || "#2B6CFF");
       if (field === "image" || field === "thumbnail") cfg.community.giveaway.embed[field] = value;
     });
     return interaction.update(communitySectionMenu(updated, "giveaway_embed"));
@@ -5501,9 +5519,20 @@ function buildTopLines(store, metric) {
     .slice(0, 10);
   if (!entries.length) return ["Nenhum dado ainda."];
   return entries.map((item, index) => {
-    if (metric === "seconds") return `${index + 1}. <@${item.userId}> - Tempo: ${formatDuration(item.value)}`;
+    if (metric === "seconds") return `${index + 1}. <@${item.userId}>\n🕐 Tempo: ${formatDuration(item.value)}`;
     return `${index + 1}. <@${item.userId}> - Mensagens: ${item.value}`;
   });
+}
+
+function buildCallRankingEmbed(guild, config, lines) {
+  const embed = new EmbedBuilder()
+    .setTitle("🏆 Ranking de Tempo em Call")
+    .setColor(normalizeColor(config.menuColor))
+    .setDescription(lines.join("\n"))
+    .setFooter({ text: `Atualizado em ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` });
+  const thumb = guild?.iconURL?.({ size: 256 });
+  if (thumb) embed.setThumbnail(thumb);
+  return embed;
 }
 
 function formatDuration(totalSeconds) {

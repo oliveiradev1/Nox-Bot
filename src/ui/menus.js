@@ -39,12 +39,13 @@ function panelHeader(config, requester = null, botUser = null) {
       requester ? `\`(${requesterHandle})\`` : null,
       "",
       "**Importante:**",
+      "",
       "[**Suporte**](https://discord.gg/noxtweaks) `|` [**Site**](https://www.noxtweaks.com/)"
     ].filter(Boolean).join("\n"))
     .setColor(normalizeColor(config.menuColor))
-    .setThumbnail(requester?.displayAvatarURL?.({ size: 256 }) || botUser?.displayAvatarURL?.({ size: 256 }) || null)
+    .setThumbnail(botUser?.displayAvatarURL?.({ size: 256 }) || requester?.displayAvatarURL?.({ size: 256 }) || null)
     .setFooter({
-      text: `-# Solicitado por: ${requesterName} ・ ${requestedAtText}`,
+      text: `Solicitado por: ${requesterName} ・ ${requestedAtText}`,
       iconURL: requester?.displayAvatarURL?.({ size: 64 }) || null
     });
   return embed;

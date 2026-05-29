@@ -10,6 +10,7 @@ function startSchedulers(client) {
   startMessageCleanupScheduler(client);
   startCall24hAutoReconnect(client);
   startConfigBackupScheduler(client);
+  startRankBoardScheduler(client);
 }
 
 function startMessageCleanupScheduler(client) {
@@ -194,6 +195,91 @@ function startConfigBackupScheduler(client) {
       }
     }
   }, 60_000);
+}
+
+function startRankBoardScheduler(client) {
+  if (client.__noxRankBoardStarted) return;
+  client.__noxRankBoardStarted = true;
+  setInterval(async () => {
+    for (const guild of client.guilds.cache.values()) {
+      const config = getGuildConfig(guild.id);
+      await updateCallRankBoard(guild, config);
+      await updateChatRankBoard(guild, config);
+    }
+  }, 5 * 60_000);
+}
+
+async function updateCallRankBoard(guild, config) {
+  const callCfg = config.community?.ranks?.call;
+  if (!callCfg?.enabled || !callCfg.rankChannelId) return;
+  const channel = guild.channels.cache.get(callCfg.rankChannelId);
+  if (!channel?.isTextBased?.()) return;
+  const lines = buildTopLines(config.community?.ranks?.call?.users || {}, "seconds");
+  const payload = { embeds: [logEmbed("🏆 Ranking de Tempo em Call", lines.join("\n"), config.menuColor)] };
+
+  let message = null;
+  if (callCfg.rankMessageId) {
+    message = await channel.messages.fetch(callCfg.rankMessageId).catch(() => null);
+  }
+  if (message) {
+    await message.edit(payload).catch(() => null);
+    return;
+  }
+  const sent = await channel.send(payload).catch(() => null);
+  if (!sent) return;
+  saveGuildConfig(guild.id, cfg => {
+    cfg.community = cfg.community || {};
+    cfg.community.ranks = cfg.community.ranks || {};
+    cfg.community.ranks.call = cfg.community.ranks.call || {};
+    cfg.community.ranks.call.rankMessageId = sent.id;
+  });
+}
+
+async function updateChatRankBoard(guild, config) {
+  const chatCfg = config.community?.ranks?.chat;
+  if (!chatCfg?.enabled || !chatCfg.logChannelId) return;
+  const channel = guild.channels.cache.get(chatCfg.logChannelId);
+  if (!channel?.isTextBased?.()) return;
+  const lines = buildTopLines(config.community?.ranks?.chat?.users || {}, "messages");
+  const payload = { embeds: [logEmbed("💬 Ranking de Mensagens", lines.join("\n"), config.menuColor)] };
+
+  let message = null;
+  if (chatCfg.rankMessageId) {
+    message = await channel.messages.fetch(chatCfg.rankMessageId).catch(() => null);
+  }
+  if (message) {
+    await message.edit(payload).catch(() => null);
+    return;
+  }
+  const sent = await channel.send(payload).catch(() => null);
+  if (!sent) return;
+  saveGuildConfig(guild.id, cfg => {
+    cfg.community = cfg.community || {};
+    cfg.community.ranks = cfg.community.ranks || {};
+    cfg.community.ranks.chat = cfg.community.ranks.chat || {};
+    cfg.community.ranks.chat.rankMessageId = sent.id;
+  });
+}
+
+function buildTopLines(store, metric) {
+  const entries = Object.entries(store || {})
+    .map(([userId, data]) => ({ userId, value: Number(data?.[metric] || 0) }))
+    .filter(item => item.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+  if (!entries.length) return ["Nenhum dado ainda."];
+  return entries.map((item, index) => {
+    if (metric === "seconds") return `${index + 1}. <@${item.userId}>\n🕐 Tempo: ${formatDuration(item.value)}`;
+    return `${index + 1}. <@${item.userId}> - Mensagens: ${item.value}`;
+  });
+}
+
+function formatDuration(totalSeconds) {
+  const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return `${h} h ${m} m ${s} s`;
 }
 
 module.exports = {
