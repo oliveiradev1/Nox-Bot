@@ -208,7 +208,7 @@ async function handleMessageCreate(message) {
       .setDescription([
         ...lines,
         "",
-        `Sistema Rank - ${botName}`
+        `*Sistema Rank - ${botName}*`
       ].join("\n"));
     return replyAndDelete(message, { embeds: [embed] }, 15_000);
   }
@@ -229,24 +229,26 @@ async function handleMessageCreate(message) {
     if (!callEnabled) {
       lines.push("(o sistema de rank call ainda não foi ativado)");
     } else {
-      lines.push("Ranking:");
+      lines.push("**Ranking:**");
       lines.push(rankingPosition ? `#${rankingPosition}` : "Sem posição no ranking");
       lines.push("");
-      lines.push(`Tempo Total:\n${formatRankDuration(totalSeconds)}`);
-      lines.push("");
-      lines.push(`Tempo em Cache:\n${formatRankDuration(connectedChannel ? runtime.cacheSeconds : 0)}`);
-      lines.push("");
-      lines.push(`Tempo da Call Atual:\n${formatRankDuration(connectedChannel ? runtime.sessionSeconds : 0)}`);
-      lines.push("");
-      lines.push(`| Conectado em: ${connectedChannel ? `${connectedChannel}` : "Nenhuma call"}`);
+      lines.push(`**Tempo Total:**\n${formatRankDuration(totalSeconds)}`);
+      if (connectedChannel) {
+        lines.push("");
+        lines.push(`**Tempo em Cache:**\n${formatRankDuration(runtime.cacheSeconds)}`);
+        lines.push("");
+        lines.push(`**Tempo da Call Atual:**\n${formatRankDuration(runtime.sessionSeconds)}`);
+        lines.push("");
+        lines.push(`| **Conectado em:** ${connectedChannel}`);
+      }
     }
     lines.push("");
-    lines.push(`Sistema Rank - ${botName}`);
+    lines.push(`*Sistema Rank - ${botName}*`);
 
     const embed = new EmbedBuilder()
       .setColor(normalizeColor(config.menuColor))
       .setAuthor({
-        name: `Tempo em call de: ${targetUser.username}`,
+        name: `**Tempo em call de:** ${targetUser.username}`,
         iconURL: targetUser.displayAvatarURL?.({ size: 128 }) || null
       })
       .setDescription(lines.join("\n"))

@@ -1,4 +1,4 @@
-const {
+﻿const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -39,7 +39,6 @@ function panelHeader(config, requester = null, botUser = null) {
       requester ? `\`(${requesterHandle})\`` : null,
       "",
       "**Importante:**",
-      "",
       "[**Suporte**](https://discord.gg/noxtweaks) `|` [**Site**](https://www.noxtweaks.com/)"
     ].filter(line => line !== null && line !== undefined).join("\n"))
     .setColor(normalizeColor(config.menuColor))
