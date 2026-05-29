@@ -1,4 +1,4 @@
-const {
+﻿const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -113,6 +113,7 @@ const DEV_USER_IDS = new Set([
   "330118907438301185",
   "880169129242407014"
 ]);
+const giveawayTimers = new Map();
 
 async function handleInteractionCreate(interaction) {
   if (!interaction.guild) {
@@ -162,6 +163,124 @@ function isIgnorableInteractionError(error) {
   return error?.code === 10062 || error?.code === 40060;
 }
 
+function giveawayKey(guildId, messageId) {
+  return `${guildId}:${messageId}`;
+}
+
+function buildGiveawayPublicEmbed(config, giveaway, participantsCount = 0) {
+  const e = giveaway.embed || {};
+  const winners = Math.max(1, Number(giveaway.winners) || 1);
+  const lines = [
+    e.description || "Participe do sorteio clicando no botão abaixo.",
+    "",
+    "**Sobre:**",
+    `Ganhadores: ${winners}`,
+    `Participantes: ${participantsCount}`,
+    giveaway.endedAt
+      ? `Encerrado: <t:${Math.floor(Number(giveaway.endedAt) / 1000)}:R>`
+      : `Termina: <t:${Math.floor(Number(giveaway.endAt || Date.now()) / 1000)}:R>`
+  ];
+  const embed = new EmbedBuilder()
+    .setTitle(e.title || "Sorteio")
+    .setColor(normalizeColor(e.color || config.menuColor))
+    .setDescription(lines.join("\n"))
+    .setFooter({ text: "Patrocinado por Ancer" });
+  if (e.image) embed.setImage(e.image);
+  if (e.thumbnail) embed.setThumbnail(e.thumbnail);
+  return embed;
+}
+
+function buildGiveawayRow(disabled = false) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("community:giveaway:join")
+      .setLabel("Participar")
+      .setEmoji("🎉")
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(disabled)
+  );
+}
+
+function pickRandomWinners(userIds, count) {
+  const pool = [...userIds];
+  const winners = [];
+  while (pool.length && winners.length < count) {
+    const index = Math.floor(Math.random() * pool.length);
+    winners.push(pool.splice(index, 1)[0]);
+  }
+  return winners;
+}
+
+async function refreshGiveawayMessage(client, guildId, messageId) {
+  const config = getGuildConfig(guildId);
+  const giveaway = config.community?.giveaway?.active;
+  if (!giveaway || giveaway.messageId !== messageId) return;
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return;
+  const channel = guild.channels.cache.get(giveaway.channelId);
+  if (!channel?.isTextBased?.()) return;
+  const message = await channel.messages.fetch(messageId).catch(() => null);
+  if (!message) return;
+  const participantsCount = (giveaway.participantIds || []).length;
+  const ended = Boolean(giveaway.endedAt);
+  await message.edit({
+    embeds: [buildGiveawayPublicEmbed(config, giveaway, participantsCount)],
+    components: [buildGiveawayRow(ended)]
+  }).catch(() => null);
+}
+
+function clearGiveawayTimer(guildId, messageId) {
+  const key = giveawayKey(guildId, messageId);
+  const timer = giveawayTimers.get(key);
+  if (timer) clearTimeout(timer);
+  giveawayTimers.delete(key);
+}
+
+function scheduleGiveawayEnd(client, guildId, messageId, endAt) {
+  clearGiveawayTimer(guildId, messageId);
+  const delay = Math.max(500, Number(endAt) - Date.now());
+  const key = giveawayKey(guildId, messageId);
+  const timer = setTimeout(async () => {
+    const config = getGuildConfig(guildId);
+    const active = config.community?.giveaway?.active;
+    if (!active || active.messageId !== messageId || active.endedAt) return;
+    const participantIds = active.participantIds || [];
+    const winnerCount = Math.max(1, Number(active.winners) || 1);
+    const winnerIds = active.fakeWinnerId
+      ? [active.fakeWinnerId]
+      : pickRandomWinners(participantIds, winnerCount);
+    const updated = saveGuildConfig(guildId, cfg => {
+      ensureCommunityConfig(cfg);
+      const row = cfg.community.giveaway.active;
+      if (!row || row.messageId !== messageId || row.endedAt) return;
+      row.endedAt = Date.now();
+      row.winnerIds = winnerIds;
+    });
+    await refreshGiveawayMessage(client, guildId, messageId);
+    const guild = client.guilds.cache.get(guildId);
+    const channel = guild?.channels?.cache?.get(active.channelId);
+    if (channel?.isTextBased?.()) {
+      const title = active.embed?.title || "Sorteio";
+      if (winnerIds.length) {
+        await channel.send(`Parabéns ${winnerIds.map(id => `<@${id}>`).join(", ")}, você ganhou: ${title}`).catch(() => null);
+      } else {
+        await channel.send(`Sorteio encerrado: **${title}** sem participantes válidos.`).catch(() => null);
+      }
+    }
+    if (updated?.community?.giveaway?.active?.messageId === messageId) {
+      saveGuildConfig(guildId, cfg => {
+        ensureCommunityConfig(cfg);
+        if (cfg.community.giveaway.active?.messageId === messageId) {
+          cfg.community.giveaway.lastResult = cfg.community.giveaway.active;
+          cfg.community.giveaway.active = null;
+        }
+      });
+    }
+    clearGiveawayTimer(guildId, messageId);
+  }, delay);
+  giveawayTimers.set(key, timer);
+}
+
 async function handleButton(interaction) {
   const config = getGuildConfig(interaction.guild.id);
 
@@ -177,7 +296,34 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "community:giveaway:join") {
-    return interaction.reply({ content: "Sua participação no sorteio foi registrada.", flags: MessageFlags.Ephemeral });
+    const giveaway = config.community?.giveaway?.active;
+    if (!giveaway || giveaway.messageId !== interaction.message?.id) {
+      return interaction.reply({ content: "Este sorteio não está mais ativo.", flags: MessageFlags.Ephemeral });
+    }
+    if (giveaway.endedAt || Date.now() >= Number(giveaway.endAt || 0)) {
+      return interaction.reply({ content: "Este sorteio já foi encerrado.", flags: MessageFlags.Ephemeral });
+    }
+    if (giveaway.requiresVoice) {
+      const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+      if (!member?.voice?.channelId) {
+        return interaction.reply({ content: "Você precisa estar em call para participar deste sorteio.", flags: MessageFlags.Ephemeral });
+      }
+    }
+    const alreadyIn = (giveaway.participantIds || []).includes(interaction.user.id);
+    if (!alreadyIn) {
+      saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        const active = cfg.community.giveaway.active;
+        if (!active || active.messageId !== interaction.message?.id || active.endedAt) return;
+        active.participantIds = active.participantIds || [];
+        if (!active.participantIds.includes(interaction.user.id)) active.participantIds.push(interaction.user.id);
+      });
+      await refreshGiveawayMessage(interaction.client, interaction.guild.id, interaction.message.id);
+    }
+    if (alreadyIn) {
+      return interaction.reply({ content: `${interaction.user}, você já está participando deste sorteio.`, flags: MessageFlags.Ephemeral });
+    }
+    return interaction.reply({ content: `${interaction.user}, você entrou com sucesso no sorteio!`, flags: MessageFlags.Ephemeral });
   }
   if (interaction.customId.startsWith("community:suggestion:vote:")) {
     const [, , , type, messageId] = interaction.customId.split(":");
@@ -200,8 +346,8 @@ async function handleButton(interaction) {
     const upPct = total ? ((voteRow.positiveUserIds.length / total) * 100).toFixed(1) : "0.0";
     const downPct = total ? ((voteRow.negativeUserIds.length / total) * 100).toFixed(1) : "0.0";
     const buttons = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${messageId}`).setLabel(`? (${upPct}%)`).setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${messageId}`).setLabel(`? (${downPct}%)`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${messageId}`).setLabel(`ðŸ‘ (${upPct}%)`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${messageId}`).setLabel(`ðŸ‘Ž (${downPct}%)`).setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`community:suggestion:info:${messageId}`).setLabel("Info").setStyle(ButtonStyle.Secondary)
     );
     return interaction.update({ components: [buttons] });
@@ -623,19 +769,19 @@ async function handleButton(interaction) {
       return interaction.update(communitySectionMenu(config, "giveaway"));
     }
     if (interaction.customId === "community:giveaway:fake") {
-      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:fake");
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:fake", { panelChannelId: interaction.channelId, panelMessageId: interaction.message?.id || null, panelSection: "giveaway" });
       return interaction.reply({ content: "Envie no chat o (@usuario/id) do ganhador desejado\nPara desativar o sorteio fake digite: `desativar`", flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:giveaway:duration") {
-      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:duration");
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:duration", { panelChannelId: interaction.channelId, panelMessageId: interaction.message?.id || null, panelSection: "giveaway" });
       return interaction.reply({ content: "Envie no chat o tempo desejado para o sorteio!\nExemplo: `10s` ou `10m` ou `10h` ou `10d`\nOu digite `cancelar` para cancelar a operação.", flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:giveaway:winners") {
-      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:winners");
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:winners", { panelChannelId: interaction.channelId, panelMessageId: interaction.message?.id || null, panelSection: "giveaway" });
       return interaction.reply({ content: "Defina o número de ganhadores que deseja sortear.\nPara cancelar a operação digite: `cancelar`", flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:giveaway:channel") {
-      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:channel");
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:giveaway:channel", { panelChannelId: interaction.channelId, panelMessageId: interaction.message?.id || null, panelSection: "giveaway" });
       return interaction.reply({ content: "Envie no chat o (#canal/id) do canal desejado\nPara cancelar a operação digite: `cancelar`", flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:giveaway:requirements") {
@@ -669,14 +815,39 @@ async function handleButton(interaction) {
         const e = g.embed || {};
         const channel = interaction.guild.channels.cache.get(g.channelId || interaction.channelId);
         if (!channel?.isTextBased?.()) return interaction.reply({ content: "Canal de sorteio inválido.", flags: MessageFlags.Ephemeral });
-        const embed = new EmbedBuilder()
-          .setTitle(e.title || "Sorteio")
-          .setColor(normalizeColor(e.color || config.menuColor))
-          .setDescription(e.description || "Participe do sorteio clicando no botão abaixo.")
-          .setFooter({ text: `Ganhadores: ${Number(g.winners) || 1} - Duração: ${Number(g.durationSeconds) || 0}s` });
-        if (e.image) embed.setImage(e.image);
-        if (e.thumbnail) embed.setThumbnail(e.thumbnail);
-        await channel.send({ embeds: [embed], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("community:giveaway:join").setLabel("Participar").setStyle(ButtonStyle.Success))] }).catch(() => null);
+
+        const endAt = Date.now() + Math.max(1, Number(g.durationSeconds) || 1) * 1000;
+        const giveawayData = {
+          winners: Math.max(1, Number(g.winners) || 1),
+          fakeWinnerId: g.fakeWinnerId || null,
+          requiresVoice: Boolean(g.requiresVoice),
+          requiresMessages: Boolean(g.requiresMessages),
+          channelId: channel.id,
+          endAt,
+          endedAt: null,
+          participantIds: [],
+          winnerIds: [],
+          embed: {
+            title: e.title || "Sorteio",
+            description: e.description || "Participe do sorteio clicando no botão abaixo.",
+            image: e.image || null,
+            thumbnail: e.thumbnail || null,
+            color: e.color || config.menuColor
+          }
+        };
+
+        const sent = await channel.send({
+          embeds: [buildGiveawayPublicEmbed(config, giveawayData, 0)],
+          components: [buildGiveawayRow(false)]
+        }).catch(() => null);
+        if (!sent) return interaction.reply({ content: "Não consegui enviar o sorteio no canal.", flags: MessageFlags.Ephemeral });
+
+        saveGuildConfig(interaction.guild.id, cfg => {
+          ensureCommunityConfig(cfg);
+          cfg.community.giveaway.active = { ...giveawayData, messageId: sent.id };
+        });
+
+        scheduleGiveawayEnd(interaction.client, interaction.guild.id, sent.id, endAt);
         return interaction.reply({ content: `Sorteio enviado em ${channel}.`, flags: MessageFlags.Ephemeral });
       }
       return interaction.showModal(modal(`modal:community:giveaway:embed:${field}`, "Configurar Embed", [
@@ -685,6 +856,8 @@ async function handleButton(interaction) {
     }
 
     if (interaction.customId === "community:giveaway:reset") {
+      const active = config.community?.giveaway?.active;
+      if (active?.messageId) clearGiveawayTimer(interaction.guild.id, active.messageId);
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
         cfg.community.giveaway = {
@@ -695,6 +868,8 @@ async function handleButton(interaction) {
           fakeWinnerId: null,
           requiresVoice: false,
           requiresMessages: false,
+          active: null,
+          lastResult: null,
           embed: {
             title: "Título",
             description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
@@ -843,6 +1018,29 @@ async function handleButton(interaction) {
       );
       return interaction.reply({ content: "Selecione cargos que deseja adicionar ou remover.", components: [row], flags: MessageFlags.Ephemeral });
     }
+    if (interaction.customId === "community:ranks:call:categories") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:ranks:settings:categoriesSelect")
+          .setPlaceholder("Selecione canais...")
+          .setChannelTypes(ChannelType.GuildCategory, ChannelType.GuildVoice, ChannelType.GuildStageVoice)
+          .setMinValues(1)
+          .setMaxValues(25)
+      );
+      return interaction.reply({ content: "Selecione categorias/canais para contagem de call.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:ranks:call:hours") {
+      return interaction.showModal(modal("modal:community:ranks:settings:hours", "Horario de Tempo em Dobro", [
+        { id: "value", label: "Ex.: 20:00-22:00 ou N/A", required: true, value: config.community?.ranks?.settings?.doubleTime || "N/A" }
+      ]));
+    }
+    if (interaction.customId === "community:ranks:call:muted") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.ranks.settings.mutedTimeCounts = !cfg.community.ranks.settings.mutedTimeCounts;
+      });
+      return interaction.update(communitySectionMenu(updated, "ranks_call"));
+    }
     if (interaction.customId === "community:ranks:call:top1") {
       const row = new ActionRowBuilder().addComponents(
         new RoleSelectMenuBuilder()
@@ -855,12 +1053,16 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:ranks:call:list") {
       const c = config.community?.ranks?.call || {};
-      return interaction.reply({ embeds: [logEmbed("Listar Configs - Mov Call", [
+      const s = config.community?.ranks?.settings || {};
+      return interaction.reply({ embeds: [logEmbed("Listar Configs - Rank Call", [
         `Status: ${c.enabled ? "Ativado" : "Desativado"}`,
         `Canal de rank: ${c.rankChannelId ? `<#${c.rankChannelId}>` : "Não definido"}`,
         `Canal de logs: ${c.logChannelId ? `<#${c.logChannelId}>` : "Não definido"}`,
         `Cargo Top1: ${c.topRoleId ? `<@&${c.topRoleId}>` : "Não definido"}`,
-        `Reset global (dias): ${Number(c.resetDays) || 60}`
+        `Reset global (dias): ${Number(c.resetDays) || 60}`,
+        `Categorias/canais contaveis: ${(s.categories || []).length}`,
+        `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`,
+        `Horario dobro: ${s.doubleTime || "N/A"}`
       ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:chat:channels") {
@@ -2571,7 +2773,7 @@ function devPanelViewComponents(guildId, current) {
         { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
-        { label: "Últimos Erros", value: "errors", default: current === "errors" },
+    { label: "Últimos Erros", value: "errors", default: current === "errors" },
         { label: "Configurações", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
@@ -2787,7 +2989,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.settings.roleTimes = interaction.values.map(roleId => ({ roleId, secondsRequired: 3600 }));
     });
-    return interaction.update({ content: "Cargos configurados.", components: [] }).catch(() => interaction.reply({ content: "Cargos configurados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_settings")).catch(() => interaction.reply({ content: "Cargos configurados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:settings:categoriesSelect") {
@@ -2795,7 +2997,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.settings.categories = interaction.values;
     });
-    return interaction.update({ content: "Categorias/canais configurados para contagem de call.", components: [] }).catch(() => interaction.reply({ content: "Categorias/canais configurados para contagem de call.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_call")).catch(() => interaction.reply({ content: "Categorias/canais configurados para contagem de call.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:call:channelsSelect") {
@@ -2804,7 +3006,7 @@ async function handleSelect(interaction) {
       cfg.community.ranks.call.rankChannelId = interaction.values[0] || null;
       cfg.community.ranks.call.logChannelId = interaction.values[1] || cfg.community.ranks.call.logChannelId || null;
     });
-    return interaction.update({ content: "Canais de mov call configurados.", components: [] }).catch(() => interaction.reply({ content: "Canais de mov call configurados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_call")).catch(() => interaction.reply({ content: "Canais de rank call configurados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:call:rolesSelect") {
@@ -2812,7 +3014,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.settings.roleTimes = interaction.values.map(roleId => ({ roleId, secondsRequired: 3600 }));
     });
-    return interaction.update({ content: "Cargos de mov call configurados.", components: [] }).catch(() => interaction.reply({ content: "Cargos de mov call configurados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_call")).catch(() => interaction.reply({ content: "Cargos de rank call configurados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:call:top1Select") {
@@ -2820,7 +3022,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.call.topRoleId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Cargo Top1 configurado.", components: [] }).catch(() => interaction.reply({ content: "Cargo Top1 configurado.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_call")).catch(() => interaction.reply({ content: "Cargo Top1 configurado.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:chat:channelsSelect") {
@@ -2828,7 +3030,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.chat.channelIds = interaction.values;
     });
-    return interaction.update({ content: "Canais de contagem configurados.", components: [] }).catch(() => interaction.reply({ content: "Canais de contagem configurados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_chat")).catch(() => interaction.reply({ content: "Canais de contagem configurados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:chat:logSelect") {
@@ -2836,7 +3038,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.chat.logChannelId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Canal de logs configurado.", components: [] }).catch(() => interaction.reply({ content: "Canal de logs configurado.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_chat")).catch(() => interaction.reply({ content: "Canal de logs configurado.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:user:logSelect") {
@@ -2844,7 +3046,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.userPanel.logChannelId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Canal de logs configurado.", components: [] }).catch(() => interaction.reply({ content: "Canal de logs configurado.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_userpanel")).catch(() => interaction.reply({ content: "Canal de logs configurado.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:ranks:levelup:channelSelect") {
@@ -2852,7 +3054,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.levelUp.channelId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Canal de level up configurado.", components: [] }).catch(() => interaction.reply({ content: "Canal de level up configurado.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_levelup")).catch(() => interaction.reply({ content: "Canal de level up configurado.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:addRoleSelect") {
@@ -2879,7 +3081,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.register.leaderRoleId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Cargo líder definido.", components: [] }).catch(() => interaction.reply({ content: "Cargo líder definido.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "register_manual")).catch(() => interaction.reply({ content: "Cargo líder definido.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:staff:allowedRolesSelect") {
@@ -2887,7 +3089,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.staffScore.allowedRoleIds = interaction.values.slice(0, 5);
     });
-    return interaction.update({ content: "Cargos permitidos definidos.", components: [] }).catch(() => interaction.reply({ content: "Cargos permitidos definidos.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "staffScore")).catch(() => interaction.reply({ content: "Cargos permitidos definidos.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId.startsWith("community:register:pageSelect:")) {
@@ -2907,7 +3109,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.whitelist.approvedRoleId = interaction.values[0] || null;
     });
-    return interaction.update({ content: "Cargo aprovado definido com sucesso.", components: [] }).catch(() => interaction.reply({ content: "Cargo aprovado definido com sucesso.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "whitelist")).catch(() => interaction.reply({ content: "Cargo aprovado definido com sucesso.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:whitelist:addRoleSelect") {
@@ -2917,7 +3119,7 @@ async function handleSelect(interaction) {
       for (const id of interaction.values) current.add(id);
       cfg.community.whitelist.staffRoleIds = Array.from(current).slice(0, 20);
     });
-    return interaction.update({ content: "Cargos responsáveis adicionados.", components: [] }).catch(() => interaction.reply({ content: "Cargos responsáveis adicionados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "whitelist")).catch(() => interaction.reply({ content: "Cargos responsáveis adicionados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:whitelist:removeRoleSelect") {
@@ -2926,7 +3128,7 @@ async function handleSelect(interaction) {
       const remove = new Set(interaction.values);
       cfg.community.whitelist.staffRoleIds = (cfg.community.whitelist.staffRoleIds || []).filter(id => !remove.has(id));
     });
-    return interaction.update({ content: "Cargos responsáveis removidos.", components: [] }).catch(() => interaction.reply({ content: "Cargos responsáveis removidos.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "whitelist")).catch(() => interaction.reply({ content: "Cargos responsáveis removidos.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:whitelist:embed:add") {
@@ -4036,7 +4238,7 @@ async function handleModal(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.settings.doubleTime = value;
     });
-    return interaction.update(communitySectionMenu(updated, "ranks_settings"));
+    return interaction.update(communitySectionMenu(updated, "ranks_call"));
   }
 
   if (interaction.customId === "modal:community:ranks:call:resetDays") {
@@ -5234,6 +5436,8 @@ function ensureCommunityConfig(cfg) {
     fakeWinnerId: null,
     requiresVoice: false,
     requiresMessages: false,
+    active: null,
+    lastResult: null,
     embed: {
       title: "Título",
       description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
@@ -5313,5 +5517,16 @@ function formatDuration(totalSeconds) {
 module.exports = {
   handleInteractionCreate
 };
+
+
+
+
+
+
+
+
+
+
+
 
 

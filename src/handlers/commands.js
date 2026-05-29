@@ -8,7 +8,7 @@ const {
   StringSelectMenuBuilder
 } = require("discord.js");
 const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
-const { mainMenu } = require("../ui/menus");
+const { mainMenu, communitySectionMenu } = require("../ui/menus");
 const {
   ticketButtonMenu,
   ticketEmbedConfigMenu,
@@ -61,6 +61,7 @@ async function handleMessageCreate(message) {
 
   const uploadSession = takeUploadSession(message.guild.id, message.author.id);
   if (uploadSession) {
+    try {
     if (uploadSession.type?.startsWith("community:giveaway:")) {
       const text = message.content.trim();
       const lower = text.toLowerCase();
@@ -71,6 +72,7 @@ async function handleMessageCreate(message) {
           cfg.community.giveaway = cfg.community.giveaway || {};
           cfg.community.giveaway.fakeWinnerId = lower === "desativar" ? null : (parseUserId(text) || cfg.community.giveaway.fakeWinnerId || null);
         });
+        await refreshCommunityPanelFromSession(message, uploadSession, updated, "giveaway");
         return message.reply({ content: `Sorteio fake: ${updated.community?.giveaway?.fakeWinnerId ? "ativado" : "desativado"}.` }).catch(() => null);
       }
       if (uploadSession.type === "community:giveaway:winners") {
@@ -81,6 +83,7 @@ async function handleMessageCreate(message) {
           cfg.community.giveaway = cfg.community.giveaway || {};
           cfg.community.giveaway.winners = winners;
         });
+        await refreshCommunityPanelFromSession(message, uploadSession, getGuildConfig(message.guild.id), "giveaway");
         return message.reply(`Número de ganhadores definido: ${winners}.`).catch(() => null);
       }
       if (uploadSession.type === "community:giveaway:duration") {
@@ -91,6 +94,7 @@ async function handleMessageCreate(message) {
           cfg.community.giveaway = cfg.community.giveaway || {};
           cfg.community.giveaway.durationSeconds = durationSeconds;
         });
+        await refreshCommunityPanelFromSession(message, uploadSession, getGuildConfig(message.guild.id), "giveaway");
         return message.reply(`Duração definida: ${durationSeconds} segundos.`).catch(() => null);
       }
       if (uploadSession.type === "community:giveaway:channel") {
@@ -101,6 +105,7 @@ async function handleMessageCreate(message) {
           cfg.community.giveaway = cfg.community.giveaway || {};
           cfg.community.giveaway.channelId = channelId;
         });
+        await refreshCommunityPanelFromSession(message, uploadSession, getGuildConfig(message.guild.id), "giveaway");
         return message.reply(`Canal do sorteio definido: <#${channelId}>`).catch(() => null);
       }
       return null;
@@ -134,10 +139,12 @@ async function handleMessageCreate(message) {
         cfg.welcome.image = attachmentUrl;
       });
       const { serverSectionMenu } = require("../ui/menus");
-      await message.delete().catch(() => null);
       return message.reply({ content: "Imagem de boas-vindas salva.", ...serverSectionMenu(updated, "welcome") }).catch(() => null);
     }
     return message.reply("Não consegui aplicar esse arquivo. Verifique se o bot tem suporte a banner.").catch(() => null);
+    } finally {
+      await message.delete().catch(() => null);
+    }
   }
 
   await maybeNotifyAfkMentions(message, config);
@@ -171,7 +178,9 @@ async function handleMessageCreate(message) {
     if (!hasMenuAccess(message.member)) {
       return message.reply(`${message.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você com \`${config.prefix}perm add @usuário\`.`).catch(() => null);
     }
-    return message.reply(mainMenu(config, message.author, message.client.user)).catch(() => null);
+    const panelMessage = await message.reply(mainMenu(config, message.author, message.client.user)).catch(() => null);
+    await message.delete().catch(() => null);
+    return panelMessage;
   }
 
   if (cmd === "help") {
@@ -583,6 +592,15 @@ function buildDevConfig(guild, config) {
 function sanitizedConfigAttachment(config) {
   const sanitized = JSON.parse(JSON.stringify(config));
   return new AttachmentBuilder(Buffer.from(JSON.stringify(sanitized, null, 2), "utf8"), { name: "nox-guild-config.json" });
+}
+
+async function refreshCommunityPanelFromSession(message, session, updatedConfig, section = "home") {
+  if (!session?.panelChannelId || !session?.panelMessageId) return;
+  const channel = message.guild.channels.cache.get(session.panelChannelId);
+  if (!channel?.isTextBased?.()) return;
+  const panelMessage = await channel.messages.fetch(session.panelMessageId).catch(() => null);
+  if (!panelMessage) return;
+  await panelMessage.edit(communitySectionMenu(updatedConfig, session.panelSection || section)).catch(() => null);
 }
 
 function isDevCommand(content, prefix) {
@@ -1055,6 +1073,12 @@ module.exports = {
   handleMessageCreate,
   sanitizedConfigAttachment
 };
+
+
+
+
+
+
 
 
 

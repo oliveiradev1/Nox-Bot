@@ -85,8 +85,8 @@ function registerMessageEvents(client) {
       const botMsg = await message.channel.send({
         embeds: [embed],
         components: [new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId("community:suggestion:vote:up:pending").setLabel("? (0.0%)").setStyle(ButtonStyle.Secondary),
-          new ButtonBuilder().setCustomId("community:suggestion:vote:down:pending").setLabel("? (0.0%)").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("community:suggestion:vote:up:pending").setLabel("👍 (0.0%)").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("community:suggestion:vote:down:pending").setLabel("👎 (0.0%)").setStyle(ButtonStyle.Secondary),
           new ButtonBuilder().setCustomId("community:suggestion:info:pending").setLabel("Info").setStyle(ButtonStyle.Secondary)
         )]
       }).catch(() => null);
@@ -106,8 +106,8 @@ function registerMessageEvents(client) {
       });
 
       const voteRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${botMsg.id}`).setLabel("? (0.0%)").setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${botMsg.id}`).setLabel("? (0.0%)").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`community:suggestion:vote:up:${botMsg.id}`).setLabel("👍 (0.0%)").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`community:suggestion:vote:down:${botMsg.id}`).setLabel("👎 (0.0%)").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId(`community:suggestion:info:${botMsg.id}`).setLabel("Info").setStyle(ButtonStyle.Secondary)
       );
       await botMsg.edit({ components: [voteRow] }).catch(() => null);

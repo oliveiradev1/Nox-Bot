@@ -19,16 +19,34 @@ function mainMenu(config, requester, botUser) {
 }
 
 function panelHeader(config, requester = null, botUser = null) {
+  const requesterMention = requester?.id ? `<@${requester.id}>` : null;
+  const requesterName = requester?.username || requester?.tag || "Usuário";
+  const requesterHandle = requester?.tag || requester?.username || "`usuario`";
+  const requestedAt = new Date();
+  const requestedAtText = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(requestedAt);
+
   const embed = new EmbedBuilder()
     .setTitle("Central de Configurações")
     .setDescription([
-      requester ? `Solicitado por: ${requester}` : "Selecione uma opção abaixo para configurar o bot.",
-      requester ? "Selecione uma opção abaixo para configurar o bot." : null
+      requester ? "**Administrador(a)**" : "Selecione uma opção abaixo para configurar o bot.",
+      requester ? `${requesterMention}` : null,
+      requester ? `\`(${requesterHandle})\`` : null,
+      "",
+      "**Importante:**",
+      "[**Suporte**](https://discord.gg/noxtweaks) `|` [**Site**](https://www.noxtweaks.com/)"
     ].filter(Boolean).join("\n"))
     .setColor(normalizeColor(config.menuColor))
-    .setThumbnail(botUser?.displayAvatarURL?.({ size: 256 }) || null)
-    .setFooter({ text: botUser?.username || "Nox Tweaks" })
-    .setTimestamp();
+    .setThumbnail(requester?.displayAvatarURL?.({ size: 256 }) || botUser?.displayAvatarURL?.({ size: 256 }) || null)
+    .setFooter({
+      text: `-# Solicitado por: ${requesterName} ・ ${requestedAtText}`,
+      iconURL: requester?.displayAvatarURL?.({ size: 64 }) || null
+    });
   return embed;
 }
 

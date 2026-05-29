@@ -4,16 +4,13 @@ const { normalizeColor } = require("../../utils/discord");
 function communityRanksMenu(config) {
   const select = new StringSelectMenuBuilder()
     .setCustomId("community:ranks:open")
-    .setPlaceholder("Escolha uma opção de Rank's")
+    .setPlaceholder("Escolha uma opcao de Rank")
     .addOptions(
       { label: "Rank Chat", value: "ranks_chat" },
-      { label: "Rank Call", value: "ranks_call" },
-      { label: "Mov Call", value: "ranks_settings" },
-      { label: "Level Up", value: "ranks_levelup" },
-      { label: "Painel Usuário", value: "ranks_userpanel" }
+      { label: "Rank Call", value: "ranks_call" }
     );
   return {
-    embeds: [new EmbedBuilder().setTitle("Central de Configurações - Ancer").setColor(normalizeColor(config.menuColor)).setDescription("Selecione abaixo a Área que deseja configurar.")],
+    embeds: [new EmbedBuilder().setTitle("Central de Configurações - Ancer").setColor(normalizeColor(config.menuColor)).setDescription("Selecione abaixo a área que deseja configurar.")],
     components: [new ActionRowBuilder().addComponents(select), new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("community:back").setLabel("Voltar").setStyle(ButtonStyle.Primary))]
   };
 }
@@ -25,7 +22,7 @@ function communityRanksSettingsMenu(config, ranks) {
     new ButtonBuilder().setCustomId("community:ranks:settings:toggle").setLabel(s.enabled ? "Desativar" : "Ativar").setStyle(s.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
     new ButtonBuilder().setCustomId("community:ranks:settings:roles").setLabel("Gerenciar Cargos").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:settings:categories").setLabel("Gerenciar Categorias").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("community:ranks:settings:hours").setLabel("Horários").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("community:ranks:settings:hours").setLabel("Horarios").setStyle(ButtonStyle.Secondary)
   );
   const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:ranks:settings:muted").setLabel("Tempo Mutado").setStyle(ButtonStyle.Secondary),
@@ -63,11 +60,16 @@ function communityRanksCallMenu(config, ranks) {
   );
   const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:ranks:call:top1").setLabel("Cargo Top1").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:ranks:call:categories").setLabel("Categorias").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("community:ranks:call:hours").setLabel("Horario Dobro").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:call:list").setLabel("Listar Configs").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("community:ranks:call:reset").setLabel("Resetar Tudo").setStyle(ButtonStyle.Danger)
   );
+  const row3 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("community:ranks:call:muted").setLabel("Tempo Mutado").setStyle(ButtonStyle.Secondary)
+  );
   const embed = new EmbedBuilder()
-    .setTitle("Mov Call - Ancer")
+    .setTitle("Rank Call - Ancer")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Informações**",
@@ -85,7 +87,7 @@ function communityRanksCallMenu(config, ranks) {
       "usuário ganhará. Também pode configurar apenas 1 cargo para o",
       "top1, deixando o ranking disputado!"
     ].join("\n"));
-  return { embeds: [embed], components: [row1, row2] };
+  return { embeds: [embed], components: [row1, row2, row3] };
 }
 
 function communityRanksChatMenu(config, ranks) {
@@ -141,7 +143,7 @@ function communityRanksLevelUpMenu(config, ranks) {
     .setTitle("Ancer - Área de Ranking")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      `Olá, {member}`,
+      "Olá, {member}",
       "Bem-vindo(a) ao sistema de Ranking!",
       "Segue as etapas logo abaixo:",
       "",
@@ -154,7 +156,7 @@ function communityRanksLevelUpMenu(config, ranks) {
       `Canais: ${l.channelId ? `<#${l.channelId}>` : "`Não definido.`"}`,
       `Tempo de exclusão: \`${Number(l.deleteAfterSeconds) || 0}\``,
       "Mensagem:",
-      `\`${l.message || "Eii {member}, Você subiu para o level {level}!"}\``,
+      `\`${l.message || "Eii {member}, você subiu para o level {level}!"}\``,
       "",
       "**Observações**",
       "Se o tempo de exclusão for 0, a mensagem não será excluída!"
@@ -181,7 +183,7 @@ function communityRanksUserPanelMenu(config, ranks) {
       `Usuários Bloqueados: ${(u.blockedUserIds || []).length ? (u.blockedUserIds || []).map(id => `<@${id}>`).join(", ") : "`Nenhum`"}`,
       "",
       "**Observações**",
-      "O botão Adicionar Level adiciona level ao usuário, Remover",
+      "O botão Adicionar Level adiciona level ao usuário; Remover",
       "Level faz o contrário. O botão Setar Level define um level para o",
       "usuário. O botão Blacklist bloqueia um usuário de receber XP!"
     ].join("\n"));
@@ -196,4 +198,3 @@ module.exports = {
   communityRanksUserPanelMenu,
   communityRanksLevelUpMenu
 };
-
