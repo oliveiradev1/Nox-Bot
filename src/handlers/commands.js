@@ -287,8 +287,9 @@ async function handleMessageCreate(message) {
       `Alvo: <@${targetId}>`,
       `Descrição: ${reason ? `\`${reason.slice(0, 500)}\`` : "`Não informada`"}`
     ], config.menuColor));
+    const sent = await replyAndDelete(message, { embeds: [embed] }, 10_000);
     await message.delete().catch(() => null);
-    return replyAndDelete(message, { embeds: [embed] }, 10_000);
+    return sent;
   }
 
   if (cmd === "unban") {
@@ -302,8 +303,7 @@ async function handleMessageCreate(message) {
     await sendLog(message.guild, "unban", userLogEmbed("Desbanimento executado", message.member || message.author, [
       `Alvo: <@${targetId}>`
     ], config.menuColor));
-    await message.delete().catch(() => null);
-    return replyAndDelete(message, {
+    const sent = await replyAndDelete(message, {
       embeds: [new EmbedBuilder()
         .setTitle("Usuário desbanido")
         .setColor(0x22c55e)
@@ -311,6 +311,8 @@ async function handleMessageCreate(message) {
         .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
         .setTimestamp()]
     }, 10_000);
+    await message.delete().catch(() => null);
+    return sent;
   }
 
   if (cmd === "mute") {
@@ -348,8 +350,9 @@ async function handleMessageCreate(message) {
       `Tempo: \`${durationText}\``,
       "Ação: **timeout aplicado**"
     ], config.menuColor));
+    const sent = await replyAndDelete(message, { embeds: [embed] }, 5_000);
     await message.delete().catch(() => null);
-    return replyAndDelete(message, { embeds: [embed] }, 5_000);
+    return sent;
   }
 
   if (cmd === "unmute") {
@@ -379,8 +382,9 @@ async function handleMessageCreate(message) {
       `Alvo: <@${targetId}>`,
       "Ação: **timeout removido**"
     ], config.menuColor));
+    const sent = await replyAndDelete(message, { embeds: [embed] }, 5_000);
     await message.delete().catch(() => null);
-    return replyAndDelete(message, { embeds: [embed] }, 5_000);
+    return sent;
   }
 
   if (cmd === "bot-call") {
