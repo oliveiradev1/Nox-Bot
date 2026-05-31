@@ -23,7 +23,7 @@ const {
 } = require("../ui/menus");
 const { hasMenuAccess } = require("../utils/permissions");
 const { normalizeColor, resolveGuildEmojiText } = require("../utils/discord");
-const { guildEmbed } = require("../utils/logs");
+const { guildEmbed, sendLog, userLogEmbed } = require("../utils/logs");
 const { runMessageSecurity } = require("../systems/security/core");
 const { getRecentErrors } = require("../systems/errorStore");
 const { alertIncident, isTrustedActor } = require("../systems/security/ops");
@@ -258,6 +258,130 @@ async function handleMessageCreate(message) {
   }
 
   if (await handleMusicCommand({ message, config, cmd, command })) return;
+
+  if (cmd === "ban") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
+      return message.reply("Você precisa da permissão de banir membros.").catch(() => null);
+    }
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]);
+    if (!targetId) return message.reply(`Use: \`${config.prefix}ban @usuário|id [descrição]\``).catch(() => null);
+    if (targetId === message.author.id) return message.reply("Você não pode se banir.").catch(() => null);
+    const member = await message.guild.members.fetch(targetId).catch(() => null);
+    if (!member) return message.reply("Usuário não encontrado no servidor.").catch(() => null);
+    if (!member.bannable) return message.reply("Não consigo banir este usuário (cargo/permissão).").catch(() => null);
+    const reason = args.slice(2).join(" ").trim();
+    const banReason = reason || `Banido por ${message.author.tag}`;
+    await member.ban({ reason: banReason }).catch(() => null);
+    const embed = new EmbedBuilder()
+      .setTitle("Usuário banido")
+      .setColor(0xff4d4f)
+      .setDescription([
+        `Administrador: ${message.member}`,
+        `Usuário: <@${targetId}>`,
+        `Descrição: ${reason ? `\`${reason.slice(0, 500)}\`` : "`Não informada`"}`
+      ].join("\n"))
+      .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
+      .setTimestamp();
+    await sendLog(message.guild, "ban", userLogEmbed("Banimento executado", message.member || message.author, [
+      `Alvo: <@${targetId}>`,
+      `Descrição: ${reason ? `\`${reason.slice(0, 500)}\`` : "`Não informada`"}`
+    ], config.menuColor));
+    await message.delete().catch(() => null);
+    return replyAndDelete(message, { embeds: [embed] }, 10_000);
+  }
+
+  if (cmd === "unban") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
+      return message.reply("Você precisa da permissão de banir membros.").catch(() => null);
+    }
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]);
+    if (!targetId) return message.reply(`Use: \`${config.prefix}unban @usuário|id\``).catch(() => null);
+    await message.guild.members.unban(targetId, `Desbanido por ${message.author.tag}`).catch(() => null);
+    await sendLog(message.guild, "unban", userLogEmbed("Desbanimento executado", message.member || message.author, [
+      `Alvo: <@${targetId}>`
+    ], config.menuColor));
+    await message.delete().catch(() => null);
+    return replyAndDelete(message, {
+      embeds: [new EmbedBuilder()
+        .setTitle("Usuário desbanido")
+        .setColor(0x22c55e)
+        .setDescription(`Administrador: ${message.member}\nUsuário: <@${targetId}>`)
+        .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
+        .setTimestamp()]
+    }, 10_000);
+  }
+
+  if (cmd === "mute") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
+      return message.reply("Você precisa da permissão de moderar membros.").catch(() => null);
+    }
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]);
+    const durationText = String(args[2] || "").toLowerCase();
+    const durationSeconds = parseDurationToSeconds(durationText);
+    if (!targetId || !durationSeconds) {
+      return message.reply(`Use: \`${config.prefix}mute @usuário|id <tempo>\` (ex: 10s, 5m, 1h, 1d)`).catch(() => null);
+    }
+    if (targetId === message.author.id) return message.reply("Você não pode se mutar.").catch(() => null);
+    const member = await message.guild.members.fetch(targetId).catch(() => null);
+    if (!member) return message.reply("Usuário não encontrado no servidor.").catch(() => null);
+    await member.timeout(durationSeconds * 1000, `Mutado por ${message.author.tag}`).catch(() => null);
+    const embed = new EmbedBuilder()
+      .setTitle("Usuário mutado")
+      .setColor(0xffb020)
+      .setDescription([
+        `Administrador: ${message.member}`,
+        `Usuário: ${member}`,
+        `Tempo: \`${durationText}\``
+      ].join("\n"))
+      .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
+      .setTimestamp();
+    await sendLog(message.guild, "muteText", userLogEmbed("Mute aplicado", message.member || message.author, [
+      `Alvo: <@${targetId}>`,
+      `Tempo: \`${durationText}\``,
+      "Ação: **timeout aplicado**"
+    ], config.menuColor));
+    await sendLog(message.guild, "muteVoice", userLogEmbed("Mute aplicado", message.member || message.author, [
+      `Alvo: <@${targetId}>`,
+      `Tempo: \`${durationText}\``,
+      "Ação: **timeout aplicado**"
+    ], config.menuColor));
+    await message.delete().catch(() => null);
+    return replyAndDelete(message, { embeds: [embed] }, 5_000);
+  }
+
+  if (cmd === "unmute") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
+      return message.reply("Você precisa da permissão de moderar membros.").catch(() => null);
+    }
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]);
+    if (!targetId) return message.reply(`Use: \`${config.prefix}unmute @usuário|id\``).catch(() => null);
+    const member = await message.guild.members.fetch(targetId).catch(() => null);
+    if (!member) return message.reply("Usuário não encontrado no servidor.").catch(() => null);
+    await member.timeout(null, `Unmute por ${message.author.tag}`).catch(() => null);
+    const embed = new EmbedBuilder()
+      .setTitle("Mute removido")
+      .setColor(0x22c55e)
+      .setDescription([
+        `Administrador: ${message.member}`,
+        `Usuário: ${member}`
+      ].join("\n"))
+      .setThumbnail(message.client.user.displayAvatarURL({ size: 256 }))
+      .setTimestamp();
+    await sendLog(message.guild, "muteText", userLogEmbed("Unmute aplicado", message.member || message.author, [
+      `Alvo: <@${targetId}>`,
+      "Ação: **timeout removido**"
+    ], config.menuColor));
+    await sendLog(message.guild, "muteVoice", userLogEmbed("Unmute aplicado", message.member || message.author, [
+      `Alvo: <@${targetId}>`,
+      "Ação: **timeout removido**"
+    ], config.menuColor));
+    await message.delete().catch(() => null);
+    return replyAndDelete(message, { embeds: [embed] }, 5_000);
+  }
 
   if (cmd === "bot-call") {
     if (!hasMenuAccess(message.member)) {
@@ -1089,6 +1213,12 @@ function helpEmbed(message, config) {
       [`${p}perm add @usuário`, "Libera acesso ao menu."],
       [`${p}perm remove @usuário`, "Remove acesso ao menu."],
       [`${p}perm list`, "Lista usuários liberados."]
+    ]],
+    ["Moderação", [
+      [`${p}ban @usuário [descrição]`, "Bane um usuário (requer permissão: Banir Membros)."],
+      [`${p}unban @usuário|id`, "Remove banimento (requer permissão: Banir Membros)."],
+      [`${p}mute @usuário|id <tempo>`, "Aplica timeout (requer Moderar Membros). Ex: 10s, 5m, 1h, 1d."],
+      [`${p}unmute @usuário|id`, "Remove timeout (requer permissão: Moderar Membros)."]
     ]]
   ];
   const menuResources = [

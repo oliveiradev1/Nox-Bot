@@ -99,6 +99,10 @@ function defaultGuildConfig() {
       antiRoleCreate: true,
       antiWebhookCreate: true,
       antiBan: true,
+      antiBanConfig: {
+        protectedRoleIds: [],
+        allowedExecutorRoleIds: []
+      },
       action: "timeout",
       spamLimit: 4,
       spamWindowSeconds: 2,

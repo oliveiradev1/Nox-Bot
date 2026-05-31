@@ -2051,12 +2051,13 @@ async function handleButton(interaction) {
   }
 
   if (interaction.customId === "security:back") {
-    return interaction.update(securityMenu(config));
+    return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
   }
 
   if (interaction.customId.startsWith("security:set:")) {
     const [, , key, state] = interaction.customId.split(":");
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
       if (key === "antiMassCreateEnabled") {
         cfg.security.antiMassCreate = cfg.security.antiMassCreate || {};
         cfg.security.antiMassCreate.enabled = state === "on";
@@ -2068,7 +2069,7 @@ async function handleButton(interaction) {
       `Proteção: \`${key}\``,
       `Status: **${state === "on" ? "on" : "off"}**`
     ], updated.menuColor));
-    return interaction.update(securityOptionMenu(updated, key));
+    return interaction.update(securityOptionMenu(updated, key, interaction.client.user));
   }
 
   if (interaction.customId.startsWith("security:backup:toggle:")) {
@@ -2078,7 +2079,7 @@ async function handleButton(interaction) {
       cfg.security.configBackups = cfg.security.configBackups || {};
       cfg.security.configBackups.enabled = state;
     });
-    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto"));
+    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto", interaction.client.user));
   }
 
   if (interaction.customId === "security:backup:setLogs") {
@@ -2123,7 +2124,53 @@ async function handleButton(interaction) {
         lastBackupAt: null
       };
     });
-    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto"));
+    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto", interaction.client.user));
+  }
+
+  if (interaction.customId === "security:antiban:setProtectedRoles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("security:antiban:setProtectedRolesSelect")
+        .setPlaceholder("Escolha cargos para proteção Ant Ban")
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({ content: "Selecione os cargos protegidos pelo Ant Ban.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:antiban:setAllowedRoles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("security:antiban:setAllowedRolesSelect")
+        .setPlaceholder("Escolha cargos permitidos para executar ban")
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({ content: "Selecione os cargos permitidos no Anti Ban.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:antiban:list") {
+    const protectedRoles = (config.security?.antiBanConfig?.protectedRoleIds || []).map(id => `<@&${id}>`).join(", ") || "`Não Definido`";
+    const allowedRoles = (config.security?.antiBanConfig?.allowedExecutorRoleIds || []).map(id => `<@&${id}>`).join(", ") || "`Não Definido`";
+    return interaction.reply({
+      embeds: [logEmbed("Listar Configurações - Anti Ban", [
+        `Cargos com Ant Ban: ${protectedRoles}`,
+        `Cargos Permitidos: ${allowedRoles}`,
+        `Logs: ${config.logs?.security ? `<#${config.logs.security}>` : "`Não definido`"}`
+      ].join("\n"), config.menuColor)],
+      flags: MessageFlags.Ephemeral
+    });
+  }
+
+  if (interaction.customId === "security:antiban:reset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.antiBanConfig = {
+        protectedRoleIds: [],
+        allowedExecutorRoleIds: []
+      };
+    });
+    return interaction.update(securityOptionMenu(updated, "antiBan", interaction.client.user));
   }
 
   if (interaction.customId.startsWith("security:setLogChannel:")) {
@@ -3256,7 +3303,7 @@ async function handleSelect(interaction) {
   if (interaction.customId === "security:open") {
     const value = interaction.values[0];
     if (value === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
-    return interaction.update(securityOptionMenu(getGuildConfig(interaction.guild.id), value));
+    return interaction.update(securityOptionMenu(getGuildConfig(interaction.guild.id), value, interaction.client.user));
   }
 
   if (interaction.customId === "sales:open") {
@@ -3971,7 +4018,7 @@ async function handleSelect(interaction) {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.security[key] = !cfg.security[key];
     });
-    await interaction.update(securityMenu(updated));
+    await interaction.update(securityMenu(updated, interaction.user, interaction.client.user));
     return sendLog(interaction.guild, "security", userLogEmbed("Segurança atualizada", interaction.member || interaction.user, [
       `Proteção: \`${key}\``,
       `Status: **${updated.security[key] ? "on" : "off"}**`
@@ -3979,14 +4026,15 @@ async function handleSelect(interaction) {
   }
 
   if (interaction.customId.startsWith("security:setLogChannelSelect:")) {
-    const key = interaction.customId.split(":")[2] || "enabled";
+    const key = interaction.customId.split(":")[3] || "enabled";
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.logs = cfg.logs || {};
       cfg.logs.security = interaction.values[0] || null;
     });
     await sendLog(interaction.guild, "security", userLogEmbed("Canal de log de segurança atualizado", interaction.member || interaction.user, [
       `Novo canal: ${updated.logs.security ? `<#${updated.logs.security}>` : "`não configurado`"}`
     ], updated.menuColor));
-    return interaction.update({ content: null, ...securityOptionMenu(updated, key) });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, key, interaction.client.user) });
   }
 
   if (interaction.customId === "security:backup:setLogsSelect") {
@@ -3995,7 +4043,7 @@ async function handleSelect(interaction) {
       cfg.security.configBackups = cfg.security.configBackups || {};
       cfg.security.configBackups.channelId = interaction.values[0] || null;
     });
-    return interaction.update({ content: null, ...securityOptionMenu(updated, "backupRestoreAuto") });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "backupRestoreAuto", interaction.client.user) });
   }
 
   if (interaction.customId === "security:backup:setRolesSelect") {
@@ -4004,7 +4052,25 @@ async function handleSelect(interaction) {
       cfg.security.configBackups = cfg.security.configBackups || {};
       cfg.security.configBackups.allowedRoleIds = interaction.values.slice(0, 10);
     });
-    return interaction.update({ content: null, ...securityOptionMenu(updated, "backupRestoreAuto") });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "backupRestoreAuto", interaction.client.user) });
+  }
+
+  if (interaction.customId === "security:antiban:setProtectedRolesSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.antiBanConfig = cfg.security.antiBanConfig || { protectedRoleIds: [], allowedExecutorRoleIds: [] };
+      cfg.security.antiBanConfig.protectedRoleIds = interaction.values.slice(0, 10);
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "antiBan", interaction.client.user) });
+  }
+
+  if (interaction.customId === "security:antiban:setAllowedRolesSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.antiBanConfig = cfg.security.antiBanConfig || { protectedRoleIds: [], allowedExecutorRoleIds: [] };
+      cfg.security.antiBanConfig.allowedExecutorRoleIds = interaction.values.slice(0, 10);
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "antiBan", interaction.client.user) });
   }
 
   if (interaction.customId === "server:logs") {
@@ -4704,13 +4770,14 @@ async function handleModal(interaction) {
     const [limitInput, windowInput] = interaction.fields.getTextInputValue("spam").split(",");
     const timeoutSeconds = Math.max(5, Math.min(2419200, Number(interaction.fields.getTextInputValue("timeout").trim()) || 60));
     const config = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
       cfg.security.action = allowed.includes(actionInput) ? actionInput : "timeout";
       cfg.security.spamLimit = Math.max(4, Math.min(20, Number(limitInput) || 4));
       cfg.security.spamWindowSeconds = Math.max(2, Math.min(60, Number(windowInput) || 2));
       cfg.security.timeoutSeconds = timeoutSeconds;
       cfg.security.observeOnly = yesNo(interaction.fields.getTextInputValue("observe"));
     });
-    return interaction.update(securityMenu(config));
+    return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
   }
 
   if (interaction.customId === "modal:securityBackupInterval") {
@@ -4720,7 +4787,7 @@ async function handleModal(interaction) {
       cfg.security.configBackups = cfg.security.configBackups || {};
       cfg.security.configBackups.intervalMinutes = hours * 60;
     });
-    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto"));
+    return interaction.update(securityOptionMenu(updated, "backupRestoreAuto", interaction.client.user));
   }
 
   if (interaction.customId === "modal:securityAdvanced") {
@@ -4763,6 +4830,7 @@ async function handleModal(interaction) {
     const backupChannelId = /^\d{17,20}$/.test(b[3] || "") ? b[3] : null;
 
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
       cfg.security.trustedUserIds = trustedUsers;
       cfg.security.trustedBotIds = trustedBots;
 
@@ -4799,7 +4867,7 @@ async function handleModal(interaction) {
         : 30;
     });
 
-    return interaction.update(securityMenu(updated));
+    return interaction.update(securityMenu(updated, interaction.user, interaction.client.user));
   }
   if (interaction.customId === "modal:createTicketPanel") {
     const panelId = `panel_${Date.now()}`;

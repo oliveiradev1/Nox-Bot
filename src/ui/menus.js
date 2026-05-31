@@ -273,8 +273,8 @@ function securityMenu(config, requester = null, botUser = null) {
   return { embeds: [panelHeader(config, requester, botUser)], components: [new ActionRowBuilder().addComponents(select)] };
 }
 
-function securityOptionMenu(config, key) {
-  if (key === "backupRestoreAuto") return securityBackupRestoreAutoMenu(config);
+function securityOptionMenu(config, key, botUser = null) {
+  if (key === "backupRestoreAuto") return securityBackupRestoreAutoMenu(config, botUser);
   const labels = {
     enabled: "Sistema de Segurança",
     antiLinks: "Anti Links",
@@ -327,7 +327,7 @@ function securityOptionMenu(config, key) {
       note: "Bloqueia criação indevida de cargos em massa."
     },
     antiWebhookCreate: {
-      emoji: "🪝",
+      emoji: "🛠️",
       note: "Evita criação de webhooks usados para spam e invasão."
     },
     antiMassCreateEnabled: {
@@ -347,6 +347,9 @@ function securityOptionMenu(config, key) {
   const statusIcon = active ? "🟢" : "🔴";
   const logsChannel = config.logs?.security ? `<#${config.logs.security}>` : "`não configurado`";
 
+  const antiBanConfig = config.security?.antiBanConfig || {};
+  const protectedRoles = antiBanConfig.protectedRoleIds || [];
+  const allowedExecutorRoles = antiBanConfig.allowedExecutorRoleIds || [];
   const embed = new EmbedBuilder()
     .setTitle(`${theme.emoji} Painel de ${labels[key] || key}`)
     .setColor(active ? 0x28a745 : 0xff4d4f)
@@ -362,6 +365,8 @@ function securityOptionMenu(config, key) {
       `Ação: **${config.security.action || "timeout"}**`,
       `Modo observar: **${config.security.observeOnly ? "Sim" : "Não"}**`,
       `Spam: **${config.security.spamLimit || 4} msg / ${config.security.spamWindowSeconds || 2}s**`,
+      key === "antiBan" ? `Cargos com AntBan: ${protectedRoles.length ? `\`${protectedRoles.length}\`` : "`Não Definido`"}` : null,
+      key === "antiBan" ? `Cargos Permitidos: ${allowedExecutorRoles.length ? `\`${allowedExecutorRoles.length}\`` : "`Não Definido`"}` : null,
       key === "enabled" ? `Confiáveis: **${(config.security?.trustedUserIds || []).length} usuários / ${(config.security?.trustedBotIds || []).length} bots**` : null,
       key === "enabled" ? `Quarentena bot: **${config.security?.botQuarantine?.enabled ? "on" : "off"}**` : null,
       key === "enabled" ? `Anti-massa: **${config.security?.antiMassCreate?.enabled ? "on" : "off"}**` : null,
@@ -372,7 +377,22 @@ function securityOptionMenu(config, key) {
       "",
       "Use os botões abaixo para ajustar este módulo."
     ].filter(Boolean).join("\n"));
-  if (config.ticket?.thumbnailImage) embed.setThumbnail(config.ticket.thumbnailImage);
+  embed.setThumbnail(config.ticket?.thumbnailImage || botUser?.displayAvatarURL?.({ size: 256 }) || null);
+
+  if (key === "antiBan") {
+    const row1 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("security:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`security:set:${key}:${active ? "off" : "on"}`).setLabel(active ? "Desativar" : "Ativar").setStyle(active ? ButtonStyle.Danger : ButtonStyle.Success),
+      new ButtonBuilder().setCustomId("security:antiban:setProtectedRoles").setLabel("Adicionar Cargo (Ant Ban)").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:antiban:setAllowedRoles").setLabel("Adicionar Cargo (Permitidos)").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`security:setLogChannel:${key}`).setLabel("Adicionar Logs").setStyle(ButtonStyle.Secondary)
+    );
+    const row2 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("security:antiban:list").setLabel("Listar Configurações").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:antiban:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger)
+    );
+    return { embeds: [embed], components: [row1, row2] };
+  }
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("security:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
@@ -384,7 +404,7 @@ function securityOptionMenu(config, key) {
   return { embeds: [embed], components: [row] };
 }
 
-function securityBackupRestoreAutoMenu(config) {
+function securityBackupRestoreAutoMenu(config, botUser = null) {
   const backup = config.security?.configBackups || {};
   const enabled = backup.enabled !== false;
   const lastTs = backup.lastBackupAt ? Math.floor(Number(backup.lastBackupAt) / 1000) : null;
@@ -408,7 +428,7 @@ function securityBackupRestoreAutoMenu(config) {
       "**Observações**",
       "O sistema fará backups automáticos do servidor no intervalo configurado e poderá restaurar canais/cargos excluídos por usuários não autorizados."
     ].join("\n"));
-  if (config.ticket?.thumbnailImage) embed.setThumbnail(config.ticket.thumbnailImage);
+  embed.setThumbnail(config.ticket?.thumbnailImage || botUser?.displayAvatarURL?.({ size: 256 }) || null);
 
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("security:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
