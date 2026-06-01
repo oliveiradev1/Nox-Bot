@@ -26,11 +26,11 @@ function communitySectionMenu(config, section, panelHeader, botUser = null) {
   if (section === "whitelist") return communityWhitelistMenu(config, c.whitelist || {});
   if (section === "whitelist_questions") return communityWhitelistQuestionsMenu(config, c.whitelist || {});
   if (section === "whitelist_embed") return communityWhitelistEmbedMenu(config, c.whitelist || {});
-  if (section === "register") return communityRegisterMenu(config, c.register || {});
-  if (section === "register_manual") return communityRegisterManualMenu(config, c.register || {});
-  if (section === "register_auto") return communityRegisterAutoMenu(config, c.register || {});
-  if (section === "register_pages") return communityRegisterPagesMenu(config, c.register || {});
-  if (section === "register_embed") return communityRegisterEmbedMenu(config, c.register || {});
+  if (section === "register") return communityRegisterMenu(config, c.register || {}, botUser);
+  if (section === "register_manual") return communityRegisterManualMenu(config, c.register || {}, botUser);
+  if (section === "register_auto") return communityRegisterAutoMenu(config, c.register || {}, botUser);
+  if (section === "register_pages") return communityRegisterPagesMenu(config, c.register || {}, botUser);
+  if (section === "register_embed") return communityRegisterEmbedMenu(config, c.register || {}, botUser);
   if (section === "suggestion") return communitySuggestionMenu(config, c.suggestion || {});
   if (section === "giveaway") return communityGiveawayMenu(config, c.giveaway || {});
   if (section === "giveaway_requirements") return communityGiveawayRequirementsMenu(config, c.giveaway || {});

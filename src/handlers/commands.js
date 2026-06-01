@@ -59,6 +59,9 @@ async function handleMessageCreate(message) {
   if (isDevCommand(lowerContent, config.prefix)) {
     return handleDevCommand(message, config);
   }
+  if (isChangelogCommand(lowerContent, config.prefix)) {
+    return handleChangelogCommand(message, config);
+  }
 
   const uploadSession = takeUploadSession(message.guild.id, message.author.id);
   if (uploadSession) {
@@ -578,6 +581,28 @@ async function handleDevCommand(message, config) {
   }
 }
 
+async function handleChangelogCommand(message, config) {
+  await message.delete().catch(() => null);
+
+  if (!isDevUser(message)) {
+    await message.author.send([
+      "Comando changelog negado.",
+      `ID que o bot recebeu: \`${message.author.id}\``,
+      "Esse ID não está na lista interna de devs autorizados."
+    ].join("\n")).catch(() => null);
+    return;
+  }
+
+  const session = createNewEmbedSession(message.guild.id, message.author.id, message.channelId);
+  updateEmbedSession(message.guild.id, message.author.id, current => {
+    current.title = "Changelog";
+    current.description = "Descreva aqui as mudanças desta atualização.";
+    current.color = normalizeColor(config.menuColor || "#2B6CFF");
+    current.changelogMode = true;
+  });
+  return message.channel.send(embedBuilderPanel(session, message.author.id)).catch(() => null);
+}
+
 function buildDevPanel(guild, config, options = {}) {
   const embed = buildDevHomeEmbed(guild, config, options);
   return {
@@ -918,6 +943,10 @@ async function refreshCommunityPanelFromSession(message, session, updatedConfig,
 
 function isDevCommand(content, prefix) {
   return content === "dev" || content === `${String(prefix || "").toLowerCase()}dev`;
+}
+
+function isChangelogCommand(content, prefix) {
+  return content === "changelog" || content === `${String(prefix || "").toLowerCase()}changelog`;
 }
 
 function isDevUser(message) {

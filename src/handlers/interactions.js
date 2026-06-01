@@ -133,6 +133,8 @@ async function handleInteractionCreate(interaction) {
     if (interaction.isButton() || interaction.isAnySelectMenu()) {
       const publicTicketAction = /^(?:ticket|salesTicket):open(?:Button)?:/.test(interaction.customId) ||
         ["ticket:claim", "ticket:addMember", "ticket:addMemberSelect", "ticket:transfer", "ticket:transferSelect", "ticket:close", "ticket:delete", "ticket:reopen", "salesTicket:claim", "salesTicket:addMember", "salesTicket:addMemberSelect", "salesTicket:transfer", "salesTicket:transferSelect", "salesTicket:close", "salesTicket:delete", "salesTicket:reopen", "salesTicket:setBudget", "community:register:start", "community:giveaway:join"].includes(interaction.customId) ||
+        interaction.customId?.startsWith("dev:changelog:open:") ||
+        interaction.customId?.startsWith("dev:changelog:channelSelect:") ||
         interaction.customId?.startsWith("community:register:pick:") ||
         interaction.customId?.startsWith("community:suggestion:vote:") ||
         interaction.customId?.startsWith("community:suggestion:info:");
@@ -379,6 +381,20 @@ async function handleButton(interaction) {
     return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
   if (interaction.customId === "community:back") return interaction.update(communityMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId.startsWith("dev:changelog:open:")) {
+    if (!isDevUserId(interaction.user.id, interaction.guild)) {
+      return interaction.reply({ content: "Apenas dev autorizado pode usar este comando.", flags: MessageFlags.Ephemeral });
+    }
+    const ownerId = interaction.customId.split(":")[3];
+    if (interaction.user.id !== ownerId) {
+      return interaction.reply({ content: "Somente quem chamou o comando pode abrir este changelog.", flags: MessageFlags.Ephemeral });
+    }
+    return interaction.showModal(modal(`modal:devChangelog:${ownerId}`, "Publicar Changelog", [
+      { id: "title", label: "Título", required: true, maxLength: 100, placeholder: "Ex: Atualização v2.4.0" },
+      { id: "description", label: "Descrição", style: TextInputStyle.Paragraph, required: true, maxLength: 4000, placeholder: "Descreva as mudanças..." },
+      { id: "color", label: "Cor HEX (opcional)", required: false, value: config.menuColor || "#2B6CFF", maxLength: 20, placeholder: "#2B6CFF" }
+    ]));
+  }
   if (interaction.customId.startsWith("community:")) {
     if (interaction.customId.startsWith("community:soon:")) {
       return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
@@ -498,23 +514,23 @@ async function handleButton(interaction) {
         ensureCommunityConfig(cfg);
         cfg.community.register.enabled = !cfg.community.register.enabled;
       });
-      return interaction.update(communitySectionMenu(updated, "register"));
+      return interaction.update(communitySectionMenu(updated, "register", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:manual" || interaction.customId === "community:register:auto") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
         cfg.community.register.mode = interaction.customId.endsWith(":auto") ? "auto" : "manual";
       });
-      return interaction.update(communitySectionMenu(updated, updated.community.register.mode === "auto" ? "register_auto" : "register_manual"));
+      return interaction.update(communitySectionMenu(updated, updated.community.register.mode === "auto" ? "register_auto" : "register_manual", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:back") {
-      return interaction.update(communitySectionMenu(config, "register"));
+      return interaction.update(communitySectionMenu(config, "register", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:setup") {
-      return interaction.update(communitySectionMenu(config, "register_pages"));
+      return interaction.update(communitySectionMenu(config, "register_pages", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:auto:embed") {
-      return interaction.update(communitySectionMenu(config, "register_embed"));
+      return interaction.update(communitySectionMenu(config, "register_embed", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:auto:reset") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -525,7 +541,7 @@ async function handleButton(interaction) {
           embed: defaultRegisterEmbed(cfg.menuColor)
         };
       });
-      return interaction.update(communitySectionMenu(updated, "register_auto"));
+      return interaction.update(communitySectionMenu(updated, "register_auto", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:logChannel") {
       const row = new ActionRowBuilder().addComponents(
@@ -593,7 +609,7 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:register:pages:finish") {
       const view = config.community?.register?.mode === "auto" ? "register_auto" : "register_manual";
-      return interaction.update(communitySectionMenu(config, view));
+      return interaction.update(communitySectionMenu(config, view, interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:embed:color") {
       const color = config.community?.register?.auto?.embed?.color || config.menuColor || "#2B6CFF";
@@ -609,9 +625,9 @@ async function handleButton(interaction) {
       const channel = interaction.guild.channels.cache.get(chId || interaction.channelId);
       if (!channel?.isTextBased?.()) return interaction.reply({ content: "Canal de registro inválido.", flags: MessageFlags.Ephemeral });
       const button = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId("community:register:start").setLabel("Iniciar Registro").setStyle(ButtonStyle.Secondary)
+        new ButtonBuilder().setCustomId("community:register:start").setLabel("Register").setStyle(ButtonStyle.Secondary)
       );
-      await channel.send({ embeds: communitySectionMenu(config, "register_embed").embeds, components: [button] }).catch(() => null);
+      await channel.send({ embeds: communitySectionMenu(config, "register_embed", interaction.user, interaction.client.user).embeds, components: [button] }).catch(() => null);
       return interaction.reply({ content: `Painel enviado em ${channel}.`, flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:register:reset") {
@@ -628,7 +644,7 @@ async function handleButton(interaction) {
           auto: { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) }
         };
       });
-      return interaction.update(communitySectionMenu(updated, "register"));
+      return interaction.update(communitySectionMenu(updated, "register", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:register:resetRecords") {
       return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
@@ -2314,6 +2330,21 @@ async function handleButton(interaction) {
     if (!channel?.isTextBased()) return interaction.reply({ content: "Canal da embed não encontrado.", flags: MessageFlags.Ephemeral });
 
     if (action === "send") {
+      if (session.changelogMode) {
+        const row = new ActionRowBuilder().addComponents(
+          new ChannelSelectMenuBuilder()
+            .setCustomId(`dev:changelog:channelSelect:${ownerId}`)
+            .setPlaceholder("Selecione canais...")
+            .setChannelTypes(ChannelType.GuildText)
+            .setMinValues(1)
+            .setMaxValues(1)
+        );
+        return interaction.reply({
+          content: "Selecione o canal para enviar o changelog.",
+          components: [row],
+          flags: MessageFlags.Ephemeral
+        });
+      }
       if (session.messageId) {
         const targetMessage = await channel.messages.fetch(session.messageId).catch(() => null);
         if (!targetMessage) return interaction.reply({ content: "Mensagem original não encontrada.", flags: MessageFlags.Ephemeral });
@@ -3038,6 +3069,29 @@ async function handleFeedbackModal(interaction) {
 async function handleSelect(interaction) {
   const config = getGuildConfig(interaction.guild.id);
 
+  if (interaction.customId.startsWith("dev:changelog:channelSelect:")) {
+    if (!isDevUserId(interaction.user.id, interaction.guild)) {
+      return interaction.reply({ content: "Apenas dev autorizado pode usar este comando.", flags: MessageFlags.Ephemeral });
+    }
+    const ownerId = interaction.customId.split(":")[3];
+    if (interaction.user.id !== ownerId) {
+      return interaction.reply({ content: "Somente quem chamou o comando pode enviar este changelog.", flags: MessageFlags.Ephemeral });
+    }
+    const session = getEmbedSession(interaction.guild.id, ownerId);
+    if (!session) return interaction.reply({ content: "Sessão de changelog expirada. Use o comando novamente.", flags: MessageFlags.Ephemeral });
+    const channelId = interaction.values[0];
+    const channel = interaction.guild.channels.cache.get(channelId);
+    if (!channel?.isTextBased?.()) return interaction.reply({ content: "Canal inválido para envio.", flags: MessageFlags.Ephemeral });
+    const changelogEmbed = buildSessionEmbed(session)
+      .setAuthor({
+        name: `Publicado por ${interaction.user.username}`,
+        iconURL: interaction.user.displayAvatarURL({ size: 256 })
+      })
+      .setThumbnail(interaction.user.displayAvatarURL({ size: 256 }));
+    await channel.send({ embeds: [changelogEmbed], components: buildSessionComponents(session) }).catch(() => null);
+    return interaction.update({ content: `Changelog enviado em ${channel}.`, components: [] });
+  }
+
   if (interaction.customId === "menu:navigate") {
     const area = interaction.values[0];
     if (area === "inicio") return interaction.update(mainMenu(config, interaction.user, interaction.client.user));
@@ -3149,7 +3203,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.register.channelId = interaction.values[0] || null;
     });
-    return interaction.update(communitySectionMenu(updated, "register_auto")).catch(() => interaction.reply({ content: "Canal de registro definido.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_auto", interaction.user, interaction.client.user)).catch(() => interaction.reply({ content: "Canal de registro definido.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:suggestion:channelSelect") {
@@ -3254,7 +3308,7 @@ async function handleSelect(interaction) {
       for (const id of interaction.values) set.add(id);
       cfg.community.register.registrarRoleIds = Array.from(set).slice(0, 20);
     });
-    return interaction.update(communitySectionMenu(updated, "register_manual")).catch(() => interaction.reply({ content: "Cargos de registrador adicionados.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_manual", interaction.user, interaction.client.user)).catch(() => interaction.reply({ content: "Cargos de registrador adicionados.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:removeRoleSelect") {
@@ -3263,7 +3317,7 @@ async function handleSelect(interaction) {
       const remove = new Set(interaction.values);
       cfg.community.register.registrarRoleIds = (cfg.community.register.registrarRoleIds || []).filter(id => !remove.has(id));
     });
-    return interaction.update(communitySectionMenu(updated, "register_manual")).catch(() => interaction.reply({ content: "Cargos de registrador removidos.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_manual", interaction.user, interaction.client.user)).catch(() => interaction.reply({ content: "Cargos de registrador removidos.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:leaderSelect") {
@@ -3271,7 +3325,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.register.leaderRoleId = interaction.values[0] || null;
     });
-    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "register_manual")).catch(() => interaction.reply({ content: "Cargo líder definido.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "register_manual", interaction.user, interaction.client.user)).catch(() => interaction.reply({ content: "Cargo líder definido.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:staff:allowedRolesSelect") {
@@ -3291,7 +3345,7 @@ async function handleSelect(interaction) {
       const target = cfg.community.register.mode === "auto" ? cfg.community.register.auto.pages : cfg.community.register.manual.pages;
       target[pageKey] = interaction.values.slice(0, 4);
     });
-    return interaction.update(communitySectionMenu(updated, "register_pages")).catch(() => interaction.reply({ content: `${registerPageLabel(pageKey)} configurada.`, flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(updated, "register_pages", interaction.user, interaction.client.user)).catch(() => interaction.reply({ content: `${registerPageLabel(pageKey)} configurada.`, flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:whitelist:approvedRoleSelect") {
@@ -3976,7 +4030,7 @@ async function handleSelect(interaction) {
         cfg.community.register.auto = cfg.community.register.auto || { pages: defaultRegisterPages(), embed: defaultRegisterEmbed(cfg.menuColor) };
         cfg.community.register.auto.embed = defaultRegisterEmbed(cfg.menuColor);
       });
-      return interaction.update(communitySectionMenu(updated, "register_embed"));
+      return interaction.update(communitySectionMenu(updated, "register_embed", interaction.user, interaction.client.user));
     }
     if (value === "remove") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -3985,7 +4039,7 @@ async function handleSelect(interaction) {
         const items = cfg.community.register.auto?.embed?.items || [];
         cfg.community.register.auto.embed.items = items.filter(item => item.id !== itemId);
       });
-      return interaction.update(communitySectionMenu(updated, "register_embed"));
+      return interaction.update(communitySectionMenu(updated, "register_embed", interaction.user, interaction.client.user));
     }
     if (value === "text") {
       return interaction.showModal(modal("modal:community:register:embed:text:new", "Adicionar texto / seção", [
@@ -4012,7 +4066,7 @@ async function handleSelect(interaction) {
         cfg.community.register.auto.embed.items = items.filter(item => item.id !== selectedId);
         cfg.community.register.selectedEmbedItemId = null;
       });
-      return interaction.update(communitySectionMenu(updated, "register_embed"));
+      return interaction.update(communitySectionMenu(updated, "register_embed", interaction.user, interaction.client.user));
     }
     const cfg = getGuildConfig(interaction.guild.id);
     const items = normalizeWhitelistEmbedItems(cfg.community?.register?.auto?.embed?.items || []);
@@ -4209,6 +4263,28 @@ async function handleModal(interaction) {
   }
 
   if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
+  if (interaction.customId.startsWith("modal:devChangelog:")) {
+    if (!isDevUserId(interaction.user.id, interaction.guild)) {
+      return interaction.reply({ content: "Apenas dev autorizado pode usar este comando.", flags: MessageFlags.Ephemeral });
+    }
+    const ownerId = interaction.customId.split(":")[2];
+    if (interaction.user.id !== ownerId) {
+      return interaction.reply({ content: "Somente quem chamou o comando pode publicar este changelog.", flags: MessageFlags.Ephemeral });
+    }
+    const title = embedText(interaction, interaction.fields.getTextInputValue("title")).slice(0, 256);
+    const description = embedText(interaction, interaction.fields.getTextInputValue("description")).slice(0, 4000);
+    const colorRaw = interaction.fields.getTextInputValue("color").trim();
+    const color = normalizeColor(colorRaw || getGuildConfig(interaction.guild.id).menuColor || "#2B6CFF");
+    const embed = new EmbedBuilder()
+      .setColor(color)
+      .setTitle(title || "Changelog")
+      .setDescription(description || "Sem descrição.")
+      .setFooter({ text: `Publicado por ${interaction.user.username}` })
+      .setTimestamp();
+    await interaction.message?.edit({ components: [] }).catch(() => null);
+    await interaction.channel.send({ embeds: [embed] }).catch(() => null);
+    return interaction.reply({ content: "Changelog enviado com sucesso.", flags: MessageFlags.Ephemeral });
+  }
 
   if (interaction.customId === "modal:salesTicketBudget") {
     const amount = parseMoney(interaction.fields.getTextInputValue("amount"));
@@ -4351,7 +4427,7 @@ async function handleModal(interaction) {
       cfg.community.register.auto.embed = cfg.community.register.auto.embed || defaultRegisterEmbed(cfg.menuColor);
       cfg.community.register.auto.embed.color = normalizeColor(color, cfg.community.register.auto.embed.color || cfg.menuColor || "#2B6CFF");
     });
-    return interaction.update(communitySectionMenu(updated, "register_embed"));
+    return interaction.update(communitySectionMenu(updated, "register_embed", interaction.user, interaction.client.user));
   }
 
   if (interaction.customId.startsWith("modal:community:register:page:")) {
@@ -4366,7 +4442,7 @@ async function handleModal(interaction) {
       const target = cfg.community.register.mode === "auto" ? cfg.community.register.auto.pages : cfg.community.register.manual.pages;
       target[pageKey] = Array.from(new Set(roleIds)).slice(0, 4);
     });
-    return interaction.update(communitySectionMenu(updated, "register_pages"));
+    return interaction.update(communitySectionMenu(updated, "register_pages", interaction.user, interaction.client.user));
   }
 
   if (interaction.customId.startsWith("modal:community:register:embed:text:")) {
@@ -4390,7 +4466,7 @@ async function handleModal(interaction) {
         item.description = description;
       }
     });
-    return interaction.update(communitySectionMenu(updated, "register_embed"));
+    return interaction.update(communitySectionMenu(updated, "register_embed", interaction.user, interaction.client.user));
   }
 
   if (interaction.customId.startsWith("modal:community:register:embed:separator:")) {
@@ -4413,7 +4489,7 @@ async function handleModal(interaction) {
       if (remove) data.splice(index, 1);
       else data[index] = { ...data[index], type: "separator", line };
     });
-    return interaction.update(communitySectionMenu(updated, "register_embed"));
+    return interaction.update(communitySectionMenu(updated, "register_embed", interaction.user, interaction.client.user));
   }
 
   if (interaction.customId === "modal:community:staff:createArea") {

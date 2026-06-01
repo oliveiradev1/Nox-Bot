@@ -7,7 +7,8 @@ const {
 } = require("discord.js");
 const { normalizeColor } = require("../../utils/discord");
 
-function communityRegisterMenu(config, r) {
+function communityRegisterMenu(config, r, botUser = null) {
+  const botName = botUser?.username || "Ancer";
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:register:toggle").setLabel(r.enabled ? "Desativar" : "Ativar").setStyle(r.enabled ? ButtonStyle.Danger : ButtonStyle.Success),
@@ -15,7 +16,7 @@ function communityRegisterMenu(config, r) {
     new ButtonBuilder().setCustomId("community:register:auto").setLabel("Configurar Registro (Automático)").setStyle(ButtonStyle.Secondary)
   );
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle(`Central de Configurações - ${botName}`)
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Status**",
@@ -27,7 +28,8 @@ function communityRegisterMenu(config, r) {
   return { embeds: [embed], components: [row] };
 }
 
-function communityRegisterManualMenu(config, r) {
+function communityRegisterManualMenu(config, r, botUser = null) {
+  const botName = botUser?.username || "Ancer";
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:register:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:register:logChannel").setLabel("Definir Canal de Logs").setStyle(ButtonStyle.Secondary),
@@ -41,7 +43,7 @@ function communityRegisterManualMenu(config, r) {
     new ButtonBuilder().setCustomId("community:register:resetRecords").setLabel("Resetar Registros").setStyle(ButtonStyle.Danger)
   );
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle(`Central de Configurações - ${botName}`)
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Informações**",
@@ -57,7 +59,8 @@ function communityRegisterManualMenu(config, r) {
   return { embeds: [embed], components: [row1, row2] };
 }
 
-function communityRegisterAutoMenu(config, r) {
+function communityRegisterAutoMenu(config, r, botUser = null) {
+  const botName = botUser?.username || "Ancer";
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("community:register:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("community:register:auto:channel").setLabel("Definir Canal Registro").setStyle(ButtonStyle.Secondary),
@@ -69,7 +72,7 @@ function communityRegisterAutoMenu(config, r) {
     new ButtonBuilder().setCustomId("community:register:auto:reset").setLabel("Resetar").setStyle(ButtonStyle.Danger)
   );
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle(`Central de Configurações - ${botName}`)
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Informações**",
@@ -81,11 +84,12 @@ function communityRegisterAutoMenu(config, r) {
   return { embeds: [embed], components: [row1, row2] };
 }
 
-function communityRegisterPagesMenu(config, r) {
+function communityRegisterPagesMenu(config, r, botUser = null) {
+  const botName = botUser?.username || "Ancer";
   const pages = r.mode === "auto" ? (r.auto?.pages || defaultPages()) : (r.manual?.pages || defaultPages());
   const pageNames = ["Página 1", "Página 2", "Página 3", "Página 4", "Página 5", "Página Não Registrado", "Página Registrado"];
   const embed = new EmbedBuilder()
-    .setTitle("Central de Configurações - Ancer")
+    .setTitle(`Central de Configurações - ${botName}`)
     .setColor(normalizeColor(config.menuColor))
     .setDescription("Configure os cargos de cada página (até 4 cargos por página).");
 
@@ -111,10 +115,11 @@ function communityRegisterPagesMenu(config, r) {
   return { embeds: [embed], components: [row1, row2] };
 }
 
-function communityRegisterEmbedMenu(config, r) {
+function communityRegisterEmbedMenu(config, r, botUser = null) {
+  const botName = botUser?.username || "Ancer";
   const data = r.auto?.embed || {
     color: config.menuColor || "#2B6CFF",
-    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiência no servidor" }]
+    items: [{ id: "item_default", type: "text", title: `Registro | ${botName}`, description: "Registre-se para melhorar sua experiência no servidor" }]
   };
   const items = (data.items || []).map((item, index) => ({ ...item, id: item.id || `reg_item_${index}` }));
   const add = new StringSelectMenuBuilder().setCustomId("community:register:embed:add").setPlaceholder("Adicionar item").addOptions(
@@ -136,14 +141,15 @@ function communityRegisterEmbedMenu(config, r) {
     new ButtonBuilder().setCustomId("community:register:embed:save").setLabel("Salvar").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId("community:register:embed:send").setLabel("Enviar").setStyle(ButtonStyle.Primary)
   );
-  const embed = renderRegisterEmbedPreview(config, r);
+  const embed = renderRegisterEmbedPreview(config, r, botUser);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(add), new ActionRowBuilder().addComponents(edit), row] };
 }
 
-function renderRegisterEmbedPreview(config, r) {
+function renderRegisterEmbedPreview(config, r, botUser = null) {
+  const botName = botUser?.username || "Ancer";
   const data = r.auto?.embed || {
     color: config.menuColor || "#2B6CFF",
-    items: [{ id: "item_default", type: "text", title: "Registro | Ancer", description: "Registre-se para melhorar sua experiência no servidor" }]
+    items: [{ id: "item_default", type: "text", title: `Registro | ${botName}`, description: "Registre-se para melhorar sua experiência no servidor" }]
   };
   const lines = (data.items || [])
     .filter(Boolean)
