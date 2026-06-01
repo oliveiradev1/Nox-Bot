@@ -893,7 +893,7 @@ async function handleButton(interaction) {
     }
 
     if (interaction.customId === "community:ranks:back") {
-      return interaction.update(communitySectionMenu(config, "ranks"));
+      return interaction.update(communitySectionMenu(config, "ranks", interaction.user, interaction.client.user));
     }
     if (interaction.customId === "community:ranks:chat:toggle") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -980,12 +980,22 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:ranks:settings:list") {
       const s = config.community?.ranks?.settings || {};
+      const categories = (s.categories || []).map(id => {
+        const channel = interaction.guild.channels.cache.get(id);
+        return channel ? `${channel} (\`${id}\`)` : `\`${id}\``;
+      });
+      const roleTimes = (s.roleTimes || []).map(item => {
+        const role = interaction.guild.roles.cache.get(item.roleId);
+        const hours = Number(item.hours) || 0;
+        return `${role ? `${role}` : `\`${item.roleId}\``}: \`${hours}h\``;
+      });
       return interaction.reply({ embeds: [logEmbed("Listar Configurações - Rank Call", [
         `Status: ${s.enabled ? "Ativado" : "Desativado"}`,
         `Categorias/canais contáveis: ${(s.categories || []).length}`,
+        categories.length ? `Lista de categorias/canais:\n${categories.join("\n")}` : "Lista de categorias/canais: Não definida",
         `Cargos configurados: ${(s.roleTimes || []).length}`,
-        `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`,
-        `Horário dobro: ${s.doubleTime || "N/A"}`
+        roleTimes.length ? `Lista de cargos/tempo:\n${roleTimes.join("\n")}` : "Lista de cargos/tempo: Não definida",
+        `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`
       ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:settings:reset") {
@@ -1039,11 +1049,6 @@ async function handleButton(interaction) {
       );
       return interaction.reply({ content: "Selecione categorias/canais para contagem de call.", components: [row], flags: MessageFlags.Ephemeral });
     }
-    if (interaction.customId === "community:ranks:call:hours") {
-      return interaction.showModal(modal("modal:community:ranks:settings:hours", "Horário de Tempo em Dobro", [
-        { id: "value", label: "Ex.: 20:00-22:00 ou N/A", required: true, value: config.community?.ranks?.settings?.doubleTime || "N/A" }
-      ]));
-    }
     if (interaction.customId === "community:ranks:call:muted") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
         ensureCommunityConfig(cfg);
@@ -1064,14 +1069,25 @@ async function handleButton(interaction) {
     if (interaction.customId === "community:ranks:call:list") {
       const c = config.community?.ranks?.call || {};
       const s = config.community?.ranks?.settings || {};
+      const categories = (s.categories || []).map(id => {
+        const channel = interaction.guild.channels.cache.get(id);
+        return channel ? `${channel} (\`${id}\`)` : `\`${id}\``;
+      });
+      const roleTimes = (s.roleTimes || []).map(item => {
+        const role = interaction.guild.roles.cache.get(item.roleId);
+        const hours = Number(item.hours) || 0;
+        return `${role ? `${role}` : `\`${item.roleId}\``}: \`${hours}h\``;
+      });
       return interaction.reply({ embeds: [logEmbed("Listar Configurações - Rank Call", [
         `Status: ${c.enabled ? "Ativado" : "Desativado"}`,
         `Rank Embed: ${c.rankChannelId ? `<#${c.rankChannelId}>` : "Não definido"}`,
         `Cargo Top1: ${c.topRoleId ? `<@&${c.topRoleId}>` : "Não definido"}`,
         `Reset global (dias): ${Number(c.resetDays) || 60}`,
         `Categorias/canais contáveis: ${(s.categories || []).length}`,
-        `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`,
-        `Horário dobro: ${s.doubleTime || "N/A"}`
+        categories.length ? `Categorias/canais configurados:\n${categories.join("\n")}` : "Categorias/canais configurados: Não definido",
+        `Cargos por tempo: ${(s.roleTimes || []).length}`,
+        roleTimes.length ? `Cargos configurados:\n${roleTimes.join("\n")}` : "Cargos configurados: Não definido",
+        `Tempo mutado conta?: ${s.mutedTimeCounts ? "Sim" : "Não"}`
       ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:chat:channels") {
@@ -1087,13 +1103,13 @@ async function handleButton(interaction) {
     }
     if (interaction.customId === "community:ranks:chat:messages") {
       return interaction.showModal(modal("modal:community:ranks:chat:messages", "Configurar Mensagens por Level", [
-        { id: "value", label: "Mensagens por level", required: true, value: String(config.community?.ranks?.chat?.messagesPerLevel || 100) }
+        { id: "value", label: "Mensagens por nível", required: true, value: String(config.community?.ranks?.chat?.messagesPerLevel || 100) }
       ]));
     }
     if (interaction.customId === "community:ranks:chat:levels") {
-      return interaction.showModal(modal("modal:community:ranks:chat:levelRole", "Configurar Cargo por Level", [
+      return interaction.showModal(modal("modal:community:ranks:chat:levelRole", "Configurar Cargo por Nível", [
         { id: "role", label: "ID do cargo", required: true },
-        { id: "level", label: "Level", required: true }
+        { id: "level", label: "Nível", required: true }
       ]));
     }
     if (interaction.customId === "community:ranks:chat:log") {
@@ -1113,8 +1129,8 @@ async function handleButton(interaction) {
         `Status: ${c.enabled ? "Ativado" : "Desativado"}`,
         `Canais de contagem: ${(c.channelIds || []).length}`,
         `Canal de logs: ${c.logChannelId ? `<#${c.logChannelId}>` : "Não definido"}`,
-        `Mensagens por level: ${Number(c.messagesPerLevel) || 100}`,
-        `Cargos por level: ${(c.levelRoles || []).length}`
+        `Mensagens por nível: ${Number(c.messagesPerLevel) || 100}`,
+        `Cargos por nível: ${(c.levelRoles || []).length}`
       ].join("\n"), config.menuColor)], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:chat:deleteLevelRole") {
@@ -1134,7 +1150,7 @@ async function handleButton(interaction) {
       const mode = interaction.customId.split(":")[3];
       return interaction.showModal(modal(`modal:community:ranks:user:${mode}`, mode === "set" ? "Setar Level" : mode === "add" ? "Adicionar Level" : "Remover Level", [
         { id: "user", label: "ID do usuário", required: true },
-        { id: "value", label: "Quantidade de level", required: true }
+        { id: "value", label: "Quantidade de níveis", required: true }
       ]));
     }
     if (interaction.customId === "community:ranks:user:blacklist") {
@@ -1149,8 +1165,8 @@ async function handleButton(interaction) {
       return interaction.reply({ content: "Selecione o canal.", components: [row], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:ranks:levelup:message") {
-      return interaction.showModal(modal("modal:community:ranks:levelup:message", "Setar Mensagem de Level Up", [
-        { id: "value", label: "Mensagem", required: true, style: TextInputStyle.Paragraph, value: config.community?.ranks?.levelUp?.message || "Eii {member}, Você subiu para o level {level}!" }
+      return interaction.showModal(modal("modal:community:ranks:levelup:message", "Definir Mensagem de Nível", [
+        { id: "value", label: "Mensagem", required: true, style: TextInputStyle.Paragraph, value: config.community?.ranks?.levelUp?.message || "Ei {member}, você subiu para o nível {level}!" }
       ]));
     }
     if (interaction.customId === "community:ranks:levelup:time") {
@@ -1165,7 +1181,7 @@ async function handleButton(interaction) {
           enabled: false,
           channelId: null,
           deleteAfterSeconds: 0,
-          message: "Eii {member}, Você subiu para o level {level}!"
+          message: "Ei {member}, você subiu para o nível {level}!"
         };
       });
       return interaction.update(communitySectionMenu(updated, "ranks_levelup"));
@@ -1258,6 +1274,49 @@ async function handleButton(interaction) {
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: salesTicketManageMenu(config, config.sales?.ticket?.selectedPanelId).embeds, components: [row] });
+  }
+  if (interaction.customId === "salesTicket:reserveCategory") {
+    const panelId = config.sales?.ticket?.selectedPanelId;
+    const panel = panelId ? config.sales?.ticketPanels?.[panelId] : null;
+    const embed = new EmbedBuilder()
+      .setTitle("Ticket Reserva")
+      .setColor(normalizeColor(panel?.color || config.menuColor))
+      .setDescription([
+        "Defina uma categoria secundária para os tickets.",
+        "Quando a categoria principal atingir 50 canais, os próximos tickets serão criados automaticamente na categoria reserva.",
+        "",
+        `Categoria principal: ${panel?.categoryId ? `<#${panel.categoryId}>` : "`N/A`"}`,
+        `Categoria reserva: ${panel?.reserveCategoryId ? `<#${panel.reserveCategoryId}>` : "`N/A`"}`
+      ].join("\n"));
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("salesTicket:setReserveCategorySelect")
+        .setPlaceholder("Escolha a categoria reserva")
+        .setChannelTypes(ChannelType.GuildCategory)
+    );
+    return interaction.update({ embeds: [embed], components: [row] });
+  }
+  if (interaction.customId === "salesTicket:paymentRole") {
+    const panelId = config.sales?.ticket?.selectedPanelId;
+    const panel = panelId ? config.sales?.ticketPanels?.[panelId] : null;
+    const embed = new EmbedBuilder()
+      .setTitle("Cargo de Pgt")
+      .setColor(normalizeColor(panel?.color || config.menuColor))
+      .setDescription([
+        "Defina aqui o cargo que o cliente vai receber automaticamente quando o pagamento Pix for aprovado.",
+        "",
+        `Cargo atual: ${panel?.paymentRoleId ? `<@&${panel.paymentRoleId}>` : "`N/A`"}`,
+        "",
+        "Após confirmar o pagamento, o bot adiciona esse cargo ao membro dono do ticket."
+      ].join("\n"));
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("salesTicket:setPaymentRoleSelect")
+        .setPlaceholder("Selecione o cargo para liberar após o pagamento")
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.update({ embeds: [embed], components: [row] });
   }
   if (interaction.customId === "salesTicket:images") return interaction.update(salesTicketImageMenu(config, config.sales?.ticket?.selectedPanelId));
   if (interaction.customId === "salesTicket:openTickets") return interaction.update(salesTicketOpenListMenu(config, config.sales?.ticket?.selectedPanelId));
@@ -2042,7 +2101,7 @@ async function handleButton(interaction) {
 
   if (interaction.customId === "custom:iconFile") {
     setUploadSession(interaction.guild.id, interaction.user.id, "avatar");
-    return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o icon do bot.", flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o ícone do bot.", flags: MessageFlags.Ephemeral });
   }
 
   if (interaction.customId === "custom:bannerFile") {
@@ -2327,6 +2386,26 @@ async function handleButton(interaction) {
         .setChannelTypes(ChannelType.GuildText)
     );
     return interaction.update({ content: null, embeds: ticketManageMenu(config, config.ticket.selectedPanelId).embeds, components: [row] });
+  }
+  if (interaction.customId === "ticket:reserveCategory") {
+    const panel = getTicketPanel(config, config.ticket.selectedPanelId);
+    const embed = new EmbedBuilder()
+      .setTitle("Ticket Reserva")
+      .setColor(normalizeColor(panel?.color || config.menuColor))
+      .setDescription([
+        "Defina uma categoria secundária para os tickets.",
+        "Quando a categoria principal atingir 50 canais, os próximos tickets serão criados automaticamente na categoria reserva.",
+        "",
+        `Categoria principal: ${panel?.categoryId ? `<#${panel.categoryId}>` : "`N/A`"}`,
+        `Categoria reserva: ${panel?.reserveCategoryId ? `<#${panel.reserveCategoryId}>` : "`N/A`"}`
+      ].join("\n"));
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("ticket:setReserveCategorySelect")
+        .setPlaceholder("Escolha a categoria reserva")
+        .setChannelTypes(ChannelType.GuildCategory)
+    );
+    return interaction.update({ embeds: [embed], components: [row] });
   }
 
   if (interaction.customId === "ticket:images") {
@@ -3029,7 +3108,7 @@ async function handleSelect(interaction) {
     }
     if (option === "iconFile") {
       setUploadSession(interaction.guild.id, interaction.user.id, "avatar");
-      return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o icon do bot.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Envie uma imagem anexada neste canal em até 5 minutos para virar o ícone do bot.", flags: MessageFlags.Ephemeral });
     }
     if (option === "bannerFile") {
       setUploadSession(interaction.guild.id, interaction.user.id, "banner");
@@ -3048,12 +3127,12 @@ async function handleSelect(interaction) {
     const section = interaction.values[0];
     if (section === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
     if (section === "home") return interaction.update(communityMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
-    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section, interaction.user, interaction.client.user));
   }
 
   if (interaction.customId === "community:ranks:open") {
     const section = interaction.values[0];
-    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section, interaction.user, interaction.client.user));
   }
 
   if (interaction.customId === "community:register:logChannelSelect") {
@@ -3165,7 +3244,7 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.ranks.levelUp.channelId = interaction.values[0] || null;
     });
-    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_levelup")).catch(() => interaction.reply({ content: "Canal de level up configurado.", flags: MessageFlags.Ephemeral }));
+    return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), "ranks_levelup")).catch(() => interaction.reply({ content: "Canal de nível configurado.", flags: MessageFlags.Ephemeral }));
   }
 
   if (interaction.customId === "community:register:addRoleSelect") {
@@ -3725,6 +3804,22 @@ async function handleSelect(interaction) {
     return interaction.update({ content: null, ...salesTicketManageMenu(updated, updated.sales.ticket.selectedPanelId) });
   }
 
+  if (interaction.customId === "salesTicket:setReserveCategorySelect") {
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (panel) panel.reserveCategoryId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: null, ...salesTicketManageMenu(updated, updated.sales.ticket.selectedPanelId) });
+  }
+
+  if (interaction.customId === "salesTicket:setPaymentRoleSelect") {
+    const updated = saveSalesTicketConfig(interaction.guild.id, view => {
+      const panel = view.ticketPanels[view.ticket.selectedPanelId];
+      if (panel) panel.paymentRoleId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: null, ...salesTicketManageMenu(updated, updated.sales.ticket.selectedPanelId) });
+  }
+
   if (interaction.customId === "salesTicket:selectOptionOpen") {
     const optionId = interaction.values[0];
     if (optionId === "none") return interaction.reply({ content: "Nenhuma opção criada ainda.", flags: MessageFlags.Ephemeral });
@@ -3841,6 +3936,7 @@ async function handleSelect(interaction) {
       cfg.ticketPanels[panelId] = {
         name: `Ticket ${Object.keys(cfg.ticketPanels).length + 1}`,
         categoryId: null,
+        reserveCategoryId: null,
         panelChannelId,
         staffRoleId: null,
         staffRoleIds: [],
@@ -3980,6 +4076,14 @@ async function handleSelect(interaction) {
         panel.categoryId = interaction.values[0];
         panel.useTopic = false;
       }
+    });
+    return interaction.update({ content: null, ...ticketManageMenu(updated, updated.ticket.selectedPanelId) });
+  }
+
+  if (interaction.customId === "ticket:setReserveCategorySelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      const panel = cfg.ticketPanels[cfg.ticket.selectedPanelId];
+      if (panel) panel.reserveCategoryId = interaction.values[0] || null;
     });
     return interaction.update({ content: null, ...ticketManageMenu(updated, updated.ticket.selectedPanelId) });
   }
@@ -4663,7 +4767,7 @@ async function handleModal(interaction) {
     const botsInput = interaction.fields.getTextInputValue("bots");
     const role = interaction.guild.roles.cache.get(roleId);
     if (!role) return interaction.reply({ content: "Cargo inválido. Use o ID de um cargo do servidor.", flags: MessageFlags.Ephemeral });
-    if (role.managed) return interaction.reply({ content: "Esse cargo e gerenciado por integração e não pode ser usado como autocargo.", flags: MessageFlags.Ephemeral });
+    if (role.managed) return interaction.reply({ content: "Esse cargo é gerenciado por integração e não pode ser usado como autocargo.", flags: MessageFlags.Ephemeral });
 
     const config = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.autoRole.roleId = roleId;
@@ -4881,6 +4985,7 @@ async function handleModal(interaction) {
       cfg.ticketPanels[panelId] = {
         name,
         categoryId: null,
+        reserveCategoryId: null,
         panelChannelId,
         staffRoleId: null,
         logChannelId: null,
@@ -5619,7 +5724,7 @@ function ensureCommunityConfig(cfg) {
     enabled: false,
     channelId: null,
     deleteAfterSeconds: 0,
-    message: "Eii {member}, Você subiu para o level {level}!"
+    message: "Ei {member}, você subiu para o nível {level}!"
   };
 }
 
@@ -5661,19 +5766,3 @@ function formatDuration(totalSeconds) {
 module.exports = {
   handleInteractionCreate
 };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

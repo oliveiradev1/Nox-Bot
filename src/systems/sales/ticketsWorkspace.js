@@ -11,6 +11,7 @@ function defaultSalesTicketPanel(index, panelChannelId) {
   return {
     name: `Ticket Venda ${index}`,
     categoryId: null,
+    reserveCategoryId: null,
     panelChannelId,
     staffRoleId: null,
     staffRoleIds: [],
@@ -62,4 +63,3 @@ module.exports = {
   salesTicketView,
   saveSalesTicketWorkspace
 };
-

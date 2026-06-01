@@ -77,8 +77,8 @@ function communityMenu(config, requester = null, botUser = null) {
   return buildCommunityMenu(config, requester, botUser, panelHeader);
 }
 
-function communitySectionMenu(config, section) {
-  return buildCommunitySectionMenu(config, section, panelHeader);
+function communitySectionMenu(config, section, requester = null, botUser = null) {
+  return buildCommunitySectionMenu(config, section, panelHeader, botUser);
 }
 
 function serverSectionMenu(config, section) {
@@ -670,7 +670,19 @@ function salesTicketManageListMenu(config) {
 
 function salesTicketManageMenu(config, panelId) {
   const payload = salesTicketPayload(ticketManageMenu(salesTicketConfigView(config), panelId));
+  const view = salesTicketConfigView(config);
+  const selectedId = panelId && view.ticketPanels?.[panelId] ? panelId : view.ticket?.selectedPanelId;
+  const panel = selectedId ? view.ticketPanels?.[selectedId] : null;
   payload.embeds[0].setTitle("Gerenciando um ticket de venda!");
+  if (panel) {
+    const currentDescription = payload.embeds[0].data?.description || "";
+    payload.embeds[0].setDescription(`${currentDescription}\nCargo de pagamento: ${panel.paymentRoleId ? `<@&${panel.paymentRoleId}>` : "`N/A`"}`);
+  }
+  payload.components.push(
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("salesTicket:paymentRole").setLabel("Cargo de Pgt").setStyle(ButtonStyle.Secondary)
+    )
+  );
   return payload;
 }
 
@@ -1037,6 +1049,7 @@ function ticketManageMenu(config, panelId) {
       `Canal Painel: ${panel.panelChannelId ? `<#${panel.panelChannelId}>` : "`N/A`"}`,
       `Canal Logs: ${panel.logChannelId ? `<#${panel.logChannelId}>` : "`N/A`"}`,
       `Categoria: ${panel.categoryId ? `<#${panel.categoryId}>` : "`N/A`"}`,
+      `Ticket Reserva: ${panel.reserveCategoryId ? `<#${panel.reserveCategoryId}>` : "`N/A`"}`,
       `Cargos Responsáveis: ${formatRoles(panel)}`,
       "",
       "**Personalizar**",
@@ -1079,7 +1092,8 @@ function ticketManageMenu(config, panelId) {
   );
 
   const row4 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("ticket:automaticMessage").setLabel("Mensagem Automática").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId("ticket:automaticMessage").setLabel("Mensagem Automática").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("ticket:reserveCategory").setLabel("Ticket Reserva").setStyle(ButtonStyle.Secondary)
   );
 
   return { embeds: [embed], components: [row1, row2, row3, row4] };
@@ -1137,7 +1151,7 @@ function ticketEmbedOverviewMenu(config, panelId) {
     .setColor(normalizeColor(panel.color || config.menuColor))
     .setDescription([
       "**Embed Painel**",
-      "será a mensagem que ira para o canal onde os usuários irao interagir para abrir um ticket!",
+      "será a mensagem que irá para o canal onde os usuários irão interagir para abrir um ticket!",
       "",
       "**Embed Interna**",
       "Será a mensagem enviada dentro do ticket do usuário após aberto.",

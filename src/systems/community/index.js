@@ -20,7 +20,7 @@ const {
   communityRanksLevelUpMenu
 } = require("./ranksMenus");
 
-function communitySectionMenu(config, section, panelHeader) {
+function communitySectionMenu(config, section, panelHeader, botUser = null) {
   const c = config.community || {};
   if (section === "home") return communityMenu(config, null, null, panelHeader);
   if (section === "whitelist") return communityWhitelistMenu(config, c.whitelist || {});
@@ -38,7 +38,7 @@ function communitySectionMenu(config, section, panelHeader) {
   if (section === "staffScore") return communityStaffScoreMenu(config, c.staffScore || {});
   if (section === "staffScore_areaType") return communityStaffScoreAreaTypeMenu(config, c.staffScore || {});
   if (section === "staffScore_embed") return communityStaffScoreEmbedMenu(config, c.staffScore || {});
-  if (section === "ranks") return communityRanksMenu(config);
+  if (section === "ranks") return communityRanksMenu(config, botUser);
   if (section === "ranks_chat") return communityRanksChatMenu(config, c.ranks || {});
   if (section === "ranks_call") return communityRanksCallMenu(config, c.ranks || {});
   if (section === "ranks_settings") return communityRanksSettingsMenu(config, c.ranks || {});

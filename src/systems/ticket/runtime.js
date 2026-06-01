@@ -79,6 +79,21 @@ function isScopedTicketStaff(member, config, panelId = null, scope = "ticket") {
   return roleIds.some(roleId => member.roles.cache.has(roleId));
 }
 
+function countCategoryChildren(guild, categoryId) {
+  if (!categoryId) return 0;
+  return guild.channels.cache.filter(ch => ch.parentId === categoryId).size;
+}
+
+function resolveTicketCategoryParentId(guild, panel, fallbackParentId) {
+  const primaryCategoryId = panel?.categoryId || null;
+  if (!primaryCategoryId) return fallbackParentId || undefined;
+  const primaryCount = countCategoryChildren(guild, primaryCategoryId);
+  if (primaryCount < 50) return primaryCategoryId;
+  const reserveCategoryId = panel?.reserveCategoryId || null;
+  if (reserveCategoryId) return reserveCategoryId;
+  return primaryCategoryId;
+}
+
 async function sendTicketPanel(interaction, config) {
   const scope = getTicketScopeFromInteraction(interaction);
   const scoped = getScopedTicketConfig(config, scope);
@@ -172,16 +187,17 @@ async function openTicket(interaction) {
   }
 
   if (!channel) {
+    const parentCategoryId = resolveTicketCategoryParentId(interaction.guild, panel, interaction.channel?.parentId);
     channel = await interaction.guild.channels.create({
       name: ticketChannelName,
       type: ChannelType.GuildText,
-      parent: panel.categoryId || interaction.channel?.parentId || undefined,
+      parent: parentCategoryId,
       permissionOverwrites: overwrites,
       topic: `Ticket de ${interaction.user.tag} (${interaction.user.id})`
     }).catch(() => interaction.guild.channels.create({
       name: buildSafeTicketChannelName(panel, interaction.user, number, option, product),
       type: ChannelType.GuildText,
-      parent: panel.categoryId || interaction.channel?.parentId || undefined,
+      parent: parentCategoryId,
       permissionOverwrites: overwrites,
       topic: `Ticket de ${interaction.user.tag} (${interaction.user.id})`
     }).catch(error => ({ error })));
@@ -513,6 +529,7 @@ function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, prod
         if (message) await message.delete().catch(() => null);
       }
       await channel.send({ embeds: [buildSaleConfirmationEmbed(config, product, paymentId)] }).catch(() => null);
+      await grantSalesPaymentRole(channel, guild).catch(() => null);
       const approvalsId = config.sales?.channels?.approvalsChannelId;
       const approvalsChannel = safeChannel(guild, approvalsId);
       if (approvalsChannel?.isTextBased?.()) {
@@ -524,9 +541,25 @@ function scheduleMercadoPagoCheck(channel, guild, config, token, paymentId, prod
   }, 30_000);
 }
 
+async function grantSalesPaymentRole(channel, guild) {
+  const latestConfig = getGuildConfig(guild.id);
+  const ticket = latestConfig.sales?.tickets?.[channel.id];
+  if (!ticket?.ownerId || !ticket?.panelId) return;
+  const panel = latestConfig.sales?.ticketPanels?.[ticket.panelId];
+  const paymentRoleId = panel?.paymentRoleId;
+  if (!paymentRoleId) return;
+
+  const member = await guild.members.fetch(ticket.ownerId).catch(() => null);
+  if (!member) return;
+  const role = guild.roles.cache.get(paymentRoleId);
+  if (!role) return;
+  if (member.roles.cache.has(paymentRoleId)) return;
+  await member.roles.add(role, "Cargo automático após pagamento aprovado no ticket de venda").catch(() => null);
+}
+
 function buildSaleConfirmationEmbed(config, product, paymentId = null) {
   const data = product.confirmationEmbed || {};
-  const description = String(data.description || "Pagamento aprovado. A equipe dara continuidade ao atendimento.").replaceAll("{produto}", product.name).replaceAll("{valor}", formatCurrency(product.price)).replaceAll("{pagamento}", paymentId ? String(paymentId) : "");
+  const description = String(data.description || "Pagamento aprovado. A equipe dará continuidade ao atendimento.").replaceAll("{produto}", product.name).replaceAll("{valor}", formatCurrency(product.price)).replaceAll("{pagamento}", paymentId ? String(paymentId) : "");
   const embed = new EmbedBuilder()
     .setTitle(String(data.title || "Pagamento confirmado").slice(0, 256))
     .setColor(normalizeColor(data.color || product.embed?.color || config.menuColor))
@@ -1140,6 +1173,7 @@ function validateTicketPanel(guild, panel, channel) {
   const missingRoles = staffRoles.filter(roleId => !guild.roles.cache.has(roleId));
   if (missingRoles.length) errors.push(`cargo staff não encontrado: ${missingRoles.join(", ")}`);
   if (panel.categoryId && !guild.channels.cache.get(panel.categoryId)) errors.push("categoria configurada não existe");
+  if (panel.reserveCategoryId && !guild.channels.cache.get(panel.reserveCategoryId)) errors.push("categoria reserva não existe");
   for (const option of panel.selectOptions || []) {
     if (option.categoryId && !guild.channels.cache.get(option.categoryId)) errors.push(`categoria da opção "${option.title}" não existe`);
     const optionMissingRoles = (option.roleIds || []).filter(roleId => !guild.roles.cache.has(roleId));
@@ -1208,9 +1242,9 @@ function buildPrettyTicketChannelName(panel, user, number, option, product = nul
 function buildTicketChannelName(panel, user, number, option) {
   const choiceName = option?.title || panel.channelPrefix || panel.name || panel.title || "ticket";
   const userName = user?.globalName || user?.username || "usuario";
-  return [`ðŸ“Œ`, cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `NÂº${Number(number) || number}`]
+  return [`📌`, cleanTicketNamePart(choiceName), cleanTicketNamePart(userName), `Nº${Number(number) || number}`]
     .filter(Boolean)
-    .join(" â€¢ ")
+    .join(" • ")
     .slice(0, 100);
 }
 
@@ -1307,8 +1341,3 @@ module.exports = {
   sendTicketPanel,
   transferTicket
 };
-
-
-
-
-
