@@ -223,7 +223,13 @@ async function handleMessageCreate(message) {
     const runtime = getVoiceRankRuntime(message.guild.id, targetId);
     const member = await message.guild.members.fetch(targetId).catch(() => null);
     const connectedChannel = member?.voice?.channel || null;
-    const totalSeconds = persistedSeconds + (connectedChannel ? runtime.cacheSeconds : 0);
+    const settings = config.community?.ranks?.settings || {};
+    const allowedRoleIds = (settings.roleTimes || []).map(item => item?.roleId).filter(Boolean);
+    const hasAllowedRole = !allowedRoleIds.length || Boolean(member?.roles?.cache?.some?.(role => allowedRoleIds.includes(role.id)));
+    const allowedScopes = settings.categories || [];
+    const inAllowedCall = !allowedScopes.length || (connectedChannel && (allowedScopes.includes(connectedChannel.id) || (connectedChannel.parentId ? allowedScopes.includes(connectedChannel.parentId) : false)));
+    const eligibleNow = Boolean(connectedChannel && hasAllowedRole && inAllowedCall);
+    const totalSeconds = persistedSeconds + (eligibleNow ? runtime.cacheSeconds : 0);
 
     const lines = [];
     if (!callEnabled) {
@@ -233,14 +239,10 @@ async function handleMessageCreate(message) {
       lines.push(rankingPosition ? `#${rankingPosition}` : "Sem posição no ranking");
       lines.push("");
       lines.push(`**Tempo Total:**\n${formatRankDuration(totalSeconds)}`);
-      if (connectedChannel) {
-        lines.push("");
-        lines.push(`**Tempo em Cache:**\n${formatRankDuration(runtime.cacheSeconds)}`);
-        lines.push("");
-        lines.push(`**Tempo da Call Atual:**\n${formatRankDuration(runtime.sessionSeconds)}`);
-        lines.push("");
-        lines.push(`| **Conectado em:** ${connectedChannel}`);
-      }
+      lines.push("");
+      lines.push(`**Tempo da Call Atual:**\n${formatRankDuration(eligibleNow ? runtime.sessionSeconds : 0)}`);
+      lines.push("");
+      lines.push(`| **Call atual:** ${connectedChannel || "Nao esta em uma call"}`);
     }
     lines.push("");
     lines.push(`*Sistema Rank - ${botName}*`);

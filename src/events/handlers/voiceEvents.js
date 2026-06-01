@@ -7,6 +7,38 @@ const { handleMusicVoiceStateUpdate } = require("../../systems/music");
 // - cacheStartedAt: último checkpoint não persistido (para "tempo em cache")
 const callPresence = new Map();
 
+function hasRankRole(member, settings) {
+  const roleIds = (settings?.roleTimes || []).map(item => item?.roleId).filter(Boolean);
+  if (!roleIds.length) return true;
+  return member?.roles?.cache?.some?.(role => roleIds.includes(role.id)) || false;
+}
+
+function isAllowedVoiceChannel(channel, settings) {
+  const allowedIds = settings?.categories || [];
+  if (!allowedIds.length) return true;
+  if (!channel) return false;
+  return allowedIds.includes(channel.id) || (channel.parentId ? allowedIds.includes(channel.parentId) : false);
+}
+
+function canCountVoice(member, channel, settings) {
+  if (!member || !channel) return false;
+  if (!hasRankRole(member, settings)) return false;
+  return isAllowedVoiceChannel(channel, settings);
+}
+
+function persistVoiceSeconds(guildId, userId, seconds) {
+  if (!seconds) return;
+  saveGuildConfig(guildId, cfg => {
+    cfg.community = cfg.community || {};
+    cfg.community.ranks = cfg.community.ranks || {};
+    cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
+    cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
+    const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
+    row.seconds = Number(row.seconds || 0) + seconds;
+    cfg.community.ranks.call.users[userId] = row;
+  });
+}
+
 function registerVoiceEvents(client) {
   startVoiceRankFlush(client);
   client.on("voiceStateUpdate", async (oldState, newState) => {
@@ -47,48 +79,31 @@ async function trackVoiceRank(oldState, newState) {
   const now = Date.now();
   const config = getGuildConfig(guildId);
   const callCfg = config.community?.ranks?.call;
+  const settings = config.community?.ranks?.settings || {};
   if (!callCfg?.enabled) {
     callPresence.delete(key);
     return;
   }
 
-  const wasIn = Boolean(oldState.channelId);
-  const isIn = Boolean(newState.channelId);
+  const wasEligible = canCountVoice(member, oldState.channel, settings);
+  const isEligible = canCountVoice(member, newState.channel, settings);
 
-  if (!wasIn && isIn) {
+  if (!wasEligible && isEligible) {
     callPresence.set(key, { sessionStartedAt: now, cacheStartedAt: now });
     return;
   }
-  if (wasIn && !isIn) {
+  if (wasEligible && !isEligible) {
     const state = callPresence.get(key) || { sessionStartedAt: now, cacheStartedAt: now };
     const diffSec = Math.max(0, Math.floor((now - Number(state.cacheStartedAt || now)) / 1000));
     callPresence.delete(key);
-    if (!diffSec) return;
-    saveGuildConfig(guildId, cfg => {
-      cfg.community = cfg.community || {};
-      cfg.community.ranks = cfg.community.ranks || {};
-      cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
-      cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
-      const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
-      row.seconds = Number(row.seconds || 0) + diffSec;
-      cfg.community.ranks.call.users[userId] = row;
-    });
+    persistVoiceSeconds(guildId, userId, diffSec);
     return;
   }
-  if (wasIn && isIn && oldState.channelId !== newState.channelId) {
+  if (wasEligible && isEligible && oldState.channelId !== newState.channelId) {
     const state = callPresence.get(key) || { sessionStartedAt: now, cacheStartedAt: now };
     const diffSec = Math.max(0, Math.floor((now - Number(state.cacheStartedAt || now)) / 1000));
     callPresence.set(key, { sessionStartedAt: now, cacheStartedAt: now });
-    if (!diffSec) return;
-    saveGuildConfig(guildId, cfg => {
-      cfg.community = cfg.community || {};
-      cfg.community.ranks = cfg.community.ranks || {};
-      cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
-      cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
-      const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
-      row.seconds = Number(row.seconds || 0) + diffSec;
-      cfg.community.ranks.call.users[userId] = row;
-    });
+    persistVoiceSeconds(guildId, userId, diffSec);
   }
 }
 
@@ -111,21 +126,19 @@ function startVoiceRankFlush(client) {
       }
       const config = getGuildConfig(guildId);
       const callCfg = config.community?.ranks?.call;
+      const settings = config.community?.ranks?.settings || {};
       if (!callCfg?.enabled) {
+        callPresence.delete(key);
+        continue;
+      }
+      const channel = member?.voice?.channel || null;
+      if (!canCountVoice(member, channel, settings)) {
         callPresence.delete(key);
         continue;
       }
       const diffSec = Math.max(0, Math.floor((now - Number(state.cacheStartedAt || now)) / 1000));
       if (!diffSec) continue;
-      saveGuildConfig(guildId, cfg => {
-        cfg.community = cfg.community || {};
-        cfg.community.ranks = cfg.community.ranks || {};
-        cfg.community.ranks.call = cfg.community.ranks.call || { enabled: false, rankChannelId: null, logChannelId: null, resetDays: 60, users: {} };
-        cfg.community.ranks.call.users = cfg.community.ranks.call.users || {};
-        const row = cfg.community.ranks.call.users[userId] || { seconds: 0 };
-        row.seconds = Number(row.seconds || 0) + diffSec;
-        cfg.community.ranks.call.users[userId] = row;
-      });
+      persistVoiceSeconds(guildId, userId, diffSec);
       callPresence.set(key, { sessionStartedAt: Number(state.sessionStartedAt || now), cacheStartedAt: now });
     }
   }, 60_000);

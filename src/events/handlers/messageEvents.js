@@ -4,6 +4,12 @@ const { sendLog, userLogEmbed } = require("../../utils/logs");
 const { normalizeColor } = require("../../utils/discord");
 const { handleMessageCreate } = require("../../handlers/commands");
 
+function hasRankRole(member, settings) {
+  const roleIds = (settings?.roleTimes || []).map(item => item?.roleId).filter(Boolean);
+  if (!roleIds.length) return true;
+  return member?.roles?.cache?.some?.(role => roleIds.includes(role.id)) || false;
+}
+
 function registerMessageEvents(client) {
   client.on("messageCreate", handleMessageCreate);
 
@@ -36,7 +42,10 @@ function registerMessageEvents(client) {
     if (!message.guild || message.author.bot) return;
     const config = getGuildConfig(message.guild.id);
     const ranks = config.community?.ranks?.chat;
-    if (ranks?.enabled && (!ranks.channelIds?.length || ranks.channelIds.includes(message.channel.id))) {
+    const settings = config.community?.ranks?.settings || {};
+    const channelAllowed = !ranks?.channelIds?.length || ranks.channelIds.includes(message.channel.id);
+    const roleAllowed = hasRankRole(message.member, settings);
+    if (ranks?.enabled && channelAllowed && roleAllowed) {
       saveGuildConfig(message.guild.id, cfg => {
         cfg.community = cfg.community || {};
         cfg.community.ranks = cfg.community.ranks || {};
