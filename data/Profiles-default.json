@@ -1,6 +1,10 @@
 {
   "guild-test:user-test": {
-    "bio": "Bio nova de teste, agora deve aparecer na hora.",
-    "updatedAt": 1780574182690
+    "bio": "Bio nova aparecendo na hora.",
+    "updatedAt": 1780574548552
+  },
+  "g1:u1": {
+    "bio": "Bio testada agora",
+    "updatedAt": 1780574459101
   }
 }

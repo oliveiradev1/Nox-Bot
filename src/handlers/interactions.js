@@ -3095,13 +3095,13 @@ function isDevUserId(userId, guild) {
 async function handleProfileBioModal(interaction) {
   const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
   const bio = interaction.fields.getTextInputValue("bio").trim().slice(0, 300);
-  saveProfileBio(guildId, targetId, bio);
+  const savedProfile = saveProfileBio(guildId, targetId, bio);
 
   const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
   const channel = guild?.channels.cache.get(sourceChannelId || interaction.channelId);
   if (guild && channel?.isTextBased?.() && sourceMessageId) {
     const member = await guild.members.fetch(targetId).catch(() => null);
-    const refreshed = await buildProfileCard(guild, member, getGuildConfig(guildId), interaction.user.id);
+    const refreshed = await buildProfileCard(guild, member, getGuildConfig(guildId), interaction.user.id, savedProfile);
     const original = await channel.messages.fetch(sourceMessageId).catch(() => null);
     if (original && refreshed) {
       await original.edit(refreshed).catch(() => null);

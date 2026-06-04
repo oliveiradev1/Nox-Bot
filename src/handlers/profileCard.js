@@ -5,11 +5,11 @@ const { normalizeColor } = require("../utils/discord");
 const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
 const { renderProfileCard } = require("../cards/profile/generate");
 
-async function buildProfileCard(guild, member, config = getGuildConfig(guild.id), viewerId = null) {
+async function buildProfileCard(guild, member, config = getGuildConfig(guild.id), viewerId = null, profileOverride = null) {
   const user = member?.user || await guild.client.users.fetch(member?.id).catch(() => null);
   if (!user) return null;
 
-  const profile = getStoredProfileEntry(guild.id, user.id);
+  const profile = profileOverride || getStoredProfileEntry(guild.id, user.id);
   const chatConfig = config.community?.ranks?.chat || {};
   const callConfig = config.community?.ranks?.call || {};
   const chatEnabled = Boolean(chatConfig.enabled);
