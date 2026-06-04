@@ -6,6 +6,7 @@ const {
   ChannelType,
   EmbedBuilder,
   MessageFlags,
+  PermissionsBitField,
   RoleSelectMenuBuilder,
   StringSelectMenuBuilder,
   TextInputStyle,
@@ -14,6 +15,7 @@ const {
 const {
   applyConfigAutofix,
   buildDevDiagnostic,
+  buildDevBan,
   buildDevErrors,
   buildDevHealth,
   buildDevMaintenance,
@@ -124,6 +126,7 @@ async function handleInteractionCreate(interaction) {
     if (interaction.isButton?.() && interaction.customId?.startsWith("dev:")) return handleDevButton(interaction);
     if (interaction.isAnySelectMenu?.() && interaction.customId?.startsWith("dev:")) return handleDevSelect(interaction);
     if (interaction.isModalSubmit?.() && interaction.customId?.startsWith("modal:devConfig:")) return handleDevConfigModal(interaction);
+    if (interaction.isModalSubmit?.() && interaction.customId?.startsWith("modal:devBan:")) return handleDevBanModal(interaction);
     if (interaction.isButton?.() && interaction.customId?.startsWith("feedback:rate:")) return handleFeedbackRating(interaction);
     if (interaction.isModalSubmit?.() && interaction.customId?.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
     return;
@@ -2859,6 +2862,7 @@ async function handleDevButton(interaction) {
   if (action === "permissions") return interaction.update(devViewPayload(guild, config, "permissions"));
   if (action === "errors") return interaction.update(devViewPayload(guild, config, "errors"));
   if (action === "maintenance") return interaction.update(devViewPayload(guild, config, "maintenance", interaction.user.id));
+  if (action === "ban") return interaction.update(devViewPayload(guild, config, "ban", interaction.user.id));
   if (action === "fixConfig") {
     if (!canRunDevDangerousAction(guild, interaction.user.id)) {
       return interaction.reply({ content: "Nível insuficiente para auto-correção.", flags: MessageFlags.Ephemeral });
@@ -2906,13 +2910,24 @@ async function handleDevButton(interaction) {
 }
 
 async function handleDevSelect(interaction) {
-  const [, , guildId] = interaction.customId.split(":");
+  const [, action, guildId] = interaction.customId.split(":");
   const guild = interaction.client.guilds.cache.get(guildId);
   if (!guild) return interaction.reply({ content: "Servidor não encontrado no cache do bot." });
   if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel." });
   const config = getGuildConfig(guild.id);
-  const action = interaction.values?.[0] || "inicio";
-  if (action === "inicio") {
+  if (action === "banTarget") {
+    if (!canRunDevDangerousAction(guild, interaction.user.id)) {
+      return interaction.reply({ content: "Nível insuficiente para banir membros.", flags: MessageFlags.Ephemeral });
+    }
+    const targetId = interaction.values?.[0];
+    if (!targetId) return interaction.reply({ content: "Selecione um usuário válido.", flags: MessageFlags.Ephemeral });
+    return interaction.showModal(modal(`modal:devBan:${guild.id}:${targetId}`, "Banir membro", [
+      { id: "reason", label: "Motivo do banimento", style: TextInputStyle.Paragraph, required: false, value: "Sem motivo informado.", maxLength: 500 }
+    ]));
+  }
+  const value = interaction.values?.[0] || "inicio";
+  const selectedAction = action === "navigate" ? value : action;
+  if (selectedAction === "inicio") {
     const database = await getDatabaseStatus();
     return interaction.update(buildDevPanel(guild, config, {
       database,
@@ -2921,8 +2936,8 @@ async function handleDevSelect(interaction) {
       current: "inicio"
     }));
   }
-  if (action === "export") return interaction.reply({ content: "Config sanitizada do servidor.", files: [sanitizedConfigAttachment(config)] });
-  return interaction.update(devViewPayload(guild, config, action, interaction.user.id));
+  if (selectedAction === "export") return interaction.reply({ content: "Config sanitizada do servidor.", files: [sanitizedConfigAttachment(config)] });
+  return interaction.update(devViewPayload(guild, config, selectedAction, interaction.user.id));
 }
 
 async function handleDevConfigModal(interaction) {
@@ -2949,12 +2964,59 @@ async function handleDevConfigModal(interaction) {
   return interaction.update(devViewPayload(guild, updated, "config"));
 }
 
+async function handleDevBanModal(interaction) {
+  const [, , guildId, targetId] = interaction.customId.split(":");
+  const guild = interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Servidor não encontrado no cache do bot.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  if (!isDevUserId(interaction.user.id, guild)) return interaction.reply({ content: "Apenas dev autorizado pode usar este painel.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  if (!canRunDevDangerousAction(guild, interaction.user.id)) {
+    return interaction.reply({ content: "Nível insuficiente para banir membros.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+  if (!guild.members.me?.permissions?.has(PermissionsBitField.Flags.BanMembers)) {
+    return interaction.reply({ content: "O bot não tem permissão para banir membros neste servidor.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+  if (targetId === interaction.user.id) {
+    return interaction.reply({ content: "Você não pode se banir.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+  if (targetId === guild.ownerId) {
+    return interaction.reply({ content: "Não posso banir o dono do servidor.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const targetUser = await interaction.client.users.fetch(targetId).catch(() => null);
+  if (!targetUser) {
+    return interaction.reply({ content: "Não encontrei esse usuário para banir.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const member = await guild.members.fetch(targetId).catch(() => null);
+  if (member && !member.bannable) {
+    return interaction.reply({ content: "Não consigo banir este usuário (cargo/permissão).", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const reason = interaction.fields.getTextInputValue("reason").trim();
+  const banReason = reason || `Banido por ${interaction.user.tag}`;
+  const banned = await guild.members.ban(targetId, { reason: banReason }).then(() => true).catch(() => false);
+  if (!banned) {
+    return interaction.reply({ content: "Não consegui executar o banimento. Verifique se o bot tem permissão e se o alvo é banível.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  await sendLog(guild, "ban", userLogEmbed("Banimento executado", interaction.user, [
+    `Alvo: <@${targetId}>`,
+    `Descrição: ${reason ? `\`${reason.slice(0, 500)}\`` : "`Não informada`"}`
+  ], guild.client.user?.accentColor || 0xff4d4f));
+
+  return interaction.reply({
+    content: `Banimento enviado para o bot em ${guild.name} contra <@${targetId}>.`,
+    flags: MessageFlags.Ephemeral
+  }).catch(() => null);
+}
+
 function devViewPayload(guild, config, action, requesterId = null) {
   const embeds = {
     diagnostic: [buildDevDiagnostic(guild, config)],
     health: [buildDevHealth(guild, config)],
     tickets: [buildDevTickets(guild, config)],
     permissions: [buildDevPermissions(guild, config)],
+    ban: [buildDevBan(guild, config)],
     errors: [buildDevErrors(config)],
     maintenance: [buildDevMaintenance(guild, config, requesterId || guild.ownerId)],
     config: [buildDevConfig(guild, config)]
@@ -2977,12 +3039,29 @@ function devPanelViewComponents(guildId, current) {
         { label: "Saúde em tempo real", value: "health", default: current === "health" },
         { label: "Tickets", value: "tickets", default: current === "tickets" },
         { label: "Permissões", value: "permissions", default: current === "permissions" },
+        { label: "Banimento", value: "ban", default: current === "ban" },
         { label: "Últimos Erros", value: "errors", default: current === "errors" },
         { label: "Manutenção", value: "maintenance", default: current === "maintenance" },
         { label: "Configurações", value: "config", default: current === "config" },
         { label: "Exportar Config", value: "export", default: current === "export" }
       )
   );
+  if (current === "ban") {
+    const actions = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Início").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`dev:ban:${guildId}`).setLabel("Atualizar").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dev:maintenanceToggle:${guildId}`).setLabel("Manutenção").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
+    );
+    const selectTarget = new ActionRowBuilder().addComponents(
+      new UserSelectMenuBuilder()
+        .setCustomId(`dev:banTarget:${guildId}`)
+        .setPlaceholder("Escolha o membro para banir")
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return [select, actions, selectTarget];
+  }
   const actions = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Início").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`dev:maintenanceToggle:${guildId}`).setLabel("Ativar/Desativar Manutenção").setStyle(ButtonStyle.Secondary),
@@ -2990,10 +3069,13 @@ function devPanelViewComponents(guildId, current) {
     new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success),
   );
+  const moderation = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`dev:ban:${guildId}`).setLabel("Banir Membro").setStyle(ButtonStyle.Danger)
+  );
   const closeRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
   );
-  return [select, actions, closeRow];
+  return [select, actions, moderation, closeRow];
 }
 
 function isDevUserId(userId, guild) {

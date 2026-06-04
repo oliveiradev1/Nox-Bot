@@ -1,6 +1,7 @@
 const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
 const { sendLog, userLogEmbed } = require("../../utils/logs");
 const { handleMusicVoiceStateUpdate } = require("../../systems/music");
+const { updateCallRankBoard } = require("./schedulers");
 
 // Runtime por usuário em call:
 // - sessionStartedAt: quando entrou na call atual (para "tempo da call atual")
@@ -37,6 +38,13 @@ function persistVoiceSeconds(guildId, userId, seconds) {
     row.seconds = Number(row.seconds || 0) + seconds;
     cfg.community.ranks.call.users[userId] = row;
   });
+}
+
+async function refreshCallRankBoard(client, guildId) {
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return;
+  const config = getGuildConfig(guildId);
+  await updateCallRankBoard(guild, config).catch(() => null);
 }
 
 function registerVoiceEvents(client) {
@@ -97,6 +105,7 @@ async function trackVoiceRank(oldState, newState) {
     const diffSec = Math.max(0, Math.floor((now - Number(state.cacheStartedAt || now)) / 1000));
     callPresence.delete(key);
     persistVoiceSeconds(guildId, userId, diffSec);
+    await refreshCallRankBoard(newState.client, guildId);
     return;
   }
   if (wasEligible && isEligible && oldState.channelId !== newState.channelId) {
@@ -104,13 +113,14 @@ async function trackVoiceRank(oldState, newState) {
     const diffSec = Math.max(0, Math.floor((now - Number(state.cacheStartedAt || now)) / 1000));
     callPresence.set(key, { sessionStartedAt: now, cacheStartedAt: now });
     persistVoiceSeconds(guildId, userId, diffSec);
+    await refreshCallRankBoard(newState.client, guildId);
   }
 }
 
 function startVoiceRankFlush(client) {
   if (client.__noxVoiceRankFlushStarted) return;
   client.__noxVoiceRankFlushStarted = true;
-  setInterval(() => {
+  setInterval(async () => {
     const now = Date.now();
     for (const [key, startedAt] of callPresence.entries()) {
       const state = typeof startedAt === "number"
@@ -140,6 +150,7 @@ function startVoiceRankFlush(client) {
       if (!diffSec) continue;
       persistVoiceSeconds(guildId, userId, diffSec);
       callPresence.set(key, { sessionStartedAt: Number(state.sessionStartedAt || now), cacheStartedAt: now });
+      await updateCallRankBoard(guild, config).catch(() => null);
     }
   }, 60_000);
 }

@@ -217,6 +217,7 @@ async function handleMessageCreate(message) {
   }
 
   if (cmd === "tempo") {
+    await message.delete().catch(() => null);
     const targetId = message.mentions.users.first()?.id || parseUserId(message.content.slice(config.prefix.length).trim().split(/\s+/)[1]) || message.author.id;
     const targetUser = await message.client.users.fetch(targetId).catch(() => null) || message.author;
     const callEnabled = Boolean(config.community?.ranks?.call?.enabled);
@@ -775,6 +776,26 @@ function buildDevTickets(guild, config) {
       "",
       open.length ? open.slice(0, 15).map(([channelId, ticket]) => `<#${channelId}> | dono <@${ticket.ownerId}> | painel \`${ticket.panelId}\``).join("\n") : "Nenhum ticket aberto."
     ].join("\n"));
+}
+
+function buildDevBan(guild, config) {
+  const me = guild.members.me;
+  const canBanMembers = Boolean(me?.permissions?.has(PermissionsBitField.Flags.BanMembers));
+  return new EmbedBuilder()
+    .setTitle("Banimento via Bot")
+    .setColor(config.menuColor || "#2B6CFF")
+    .setDescription([
+      "Use esta tela para escolher um usuário e abrir a confirmação de banimento.",
+      "",
+      "**Como funciona**",
+      "1. Selecione o usuário que deve ser banido.",
+      "2. Informe o motivo na modal.",
+      "3. O bot executa o banimento no servidor."
+    ].join("\n"))
+    .addFields(
+      { name: "Permissão do bot", value: canBanMembers ? "OK - o bot consegue banir membros." : "FALTA - o bot não tem permissão para banir membros.", inline: false },
+      { name: "Aviso", value: "O ban é executado pelo bot, não pelo painel. Isso deixa o fluxo mais controlado e auditável.", inline: false }
+    );
 }
 
 function buildDevPermissions(guild, config) {
@@ -1445,6 +1466,7 @@ module.exports = {
   buildDevHealth,
   buildDevMaintenance,
   buildDevPanel,
+  buildDevBan,
   buildDevConfig,
   buildDevPermissions,
   buildDevTickets,

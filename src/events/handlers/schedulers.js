@@ -283,7 +283,8 @@ function formatDuration(totalSeconds) {
 }
 
 module.exports = {
-  startSchedulers
+  startSchedulers,
+  updateCallRankBoard
 };
 
 
