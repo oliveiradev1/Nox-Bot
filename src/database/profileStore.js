@@ -61,9 +61,12 @@ function legacyKey(guildId, userId) {
 async function initProfileStore() {
   cache = readDb();
   const mongoProfiles = await loadProfilesFromMongo().catch(() => ({}));
+  const filteredMongoProfiles = Object.fromEntries(
+    Object.entries(mongoProfiles || {}).filter(([, profile]) => profile && typeof profile === "object" && Object.keys(profile).length > 0)
+  );
   cache = {
     ...cache,
-    ...mongoProfiles
+    ...filteredMongoProfiles
   };
   writeDb(cache);
 }

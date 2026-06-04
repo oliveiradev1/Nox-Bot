@@ -25,6 +25,10 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   const bio = String(profile.bio || "").trim() || "Sem bio cadastrada.";
   const badges = buildBadges(user, member);
 
+  console.log(
+    `[profile] guild=${guild.id} user=${user.id} source=${profileOverride ? "override" : "store"} bio=${JSON.stringify(bio)}`
+  );
+
   const avatarDataUri = await getAvatarDataUri(user.displayAvatarURL({ extension: "png", size: 256 }))
     .catch(() => null);
   const guildIconDataUri = await getAvatarDataUri(guild.iconURL?.({ extension: "png", size: 256 }))

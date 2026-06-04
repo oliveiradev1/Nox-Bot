@@ -208,7 +208,8 @@ async function loadProfileFromMongo(guildId, userId) {
 
   const _id = storageKey(`${guildId}:${userId}`);
   const doc = await mongoProfileCollection.findOne({ _id }).catch(() => null);
-  return doc?.profile || null;
+  const profile = doc?.profile || null;
+  return profile && typeof profile === "object" && Object.keys(profile).length ? profile : null;
 }
 
 async function persistProfileToMongo(guildId, userId, profile) {

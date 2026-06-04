@@ -10,5 +10,9 @@
   "default:guild-x:user-x": {
     "bio": "Bio persistente",
     "updatedAt": 1780575200129
+  },
+  "default:guild-z:user-z": {
+    "bio": "Bio final de teste",
+    "updatedAt": 1780575570543
   }
 }

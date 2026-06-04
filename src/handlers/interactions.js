@@ -3096,6 +3096,7 @@ async function handleProfileBioModal(interaction) {
   const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
   const bio = interaction.fields.getTextInputValue("bio").trim().slice(0, 300);
   const savedProfile = await saveProfileBio(guildId, targetId, bio);
+  console.log(`[profile-bio] saved guild=${guildId} user=${targetId} bio=${JSON.stringify(savedProfile?.bio || bio)}`);
 
   const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
   const channel = guild?.channels.cache.get(sourceChannelId || interaction.channelId);
