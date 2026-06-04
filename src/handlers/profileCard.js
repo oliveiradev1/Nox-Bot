@@ -268,6 +268,6 @@ function formatDuration(totalSeconds) {
 
 module.exports = {
   buildProfileCard,
-  getProfileEntry,
+  getStoredProfileEntry,
   saveProfileBio
 };
