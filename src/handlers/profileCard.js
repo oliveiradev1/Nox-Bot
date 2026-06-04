@@ -57,15 +57,8 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   const dateText = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";
   const embed = new EmbedBuilder()
     .setColor(accent)
-    .setTitle(`Perfil de ${user.username}`)
     .setImage("attachment://profile.png")
-    .setDescription([
-      `Bio: ${bio.slice(0, 300)}`,
-      "",
-      `Msg: **${chatEnabled ? chatMessages : "Sistema desativado"}** | Level: **${chatEnabled ? level : "Sistema desativado"}**`,
-      `Tempo call total: **${callEnabled ? formatDuration(callSeconds) : "Sistema desativado"}**`,
-      `Entrou no servidor: **${dateText}**`
-    ].join("\n"));
+    .setDescription(null);
   const components = [];
   if (!viewerId || viewerId === user.id) {
     components.push(new ActionRowBuilder().addComponents(
