@@ -3094,10 +3094,6 @@ function isDevUserId(userId, guild) {
 
 async function handleProfileBioModal(interaction) {
   const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
-  if (interaction.user.id !== targetId) {
-    return interaction.reply({ content: "Apenas o dono do perfil pode alterar a própria bio.", flags: MessageFlags.Ephemeral }).catch(() => null);
-  }
-
   const bio = interaction.fields.getTextInputValue("bio").trim().slice(0, 300);
   saveProfileBio(guildId, targetId, bio);
 
