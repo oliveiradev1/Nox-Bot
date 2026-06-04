@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Profile Card</title>
+    <style>{{CSS}}</style>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="card">
+        <div class="bg bg-1"></div>
+        <div class="bg bg-2"></div>
+        <div class="bg-grid"></div>
+        <div class="frame"></div>
+
+        <div class="badge-row">
+          {{BADGES}}
+        </div>
+
+        <div class="left">
+          <div class="hero">
+            <div class="avatar-ring">
+              {{LEFT_AVATAR}}
+            </div>
+            <div class="hero-text">
+              <div class="name">{{DISPLAY_NAME}}</div>
+              <div class="handle">{{HANDLE}}</div>
+            </div>
+          </div>
+
+          <div class="stats">
+            {{STATS}}
+          </div>
+
+          <div class="bio-card">
+            <div class="bio-title">Bio</div>
+            <div class="bio-text">{{BIO}}</div>
+            <div class="bio-quote">❝</div>
+          </div>
+
+          <div class="id-line">ID: {{USER_ID}}</div>
+        </div>
+
+        <div class="right">
+          <div class="polaroid">
+            <div class="polaroid-top">
+              <div class="corner-icon">◆</div>
+              <div class="dots"><span></span><span></span><span></span></div>
+            </div>
+            <div class="photo">
+              {{RIGHT_AVATAR}}
+            </div>
+            <div class="name-strip">
+              <div class="name-strip-text">{{DISPLAY_NAME}}</div>
+              <div class="name-strip-handle">{{HANDLE}}</div>
+            </div>
+            <div class="server-badge">
+              {{SERVER_ICON}}
+            </div>
+            <div class="brand">NOX</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

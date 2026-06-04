@@ -3,6 +3,7 @@ const { getGuildConfig } = require("../database/guildStore");
 const { getProfileEntry: getStoredProfileEntry, saveProfileBio } = require("../database/profileStore");
 const { normalizeColor } = require("../utils/discord");
 const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
+const { renderProfileCard } = require("../cards/profile/generate");
 
 async function buildProfileCard(guild, member, config = getGuildConfig(guild.id), viewerId = null) {
   const user = member?.user || await guild.client.users.fetch(member?.id).catch(() => null);
@@ -26,29 +27,35 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
 
   const avatarDataUri = await getAvatarDataUri(user.displayAvatarURL({ extension: "png", size: 256 }))
     .catch(() => null);
-  const accent = normalizeColor(config.menuColor || "#2B6CFF");
-  const svg = renderProfileSvg({
+  const guildIconDataUri = await getAvatarDataUri(guild.iconURL?.({ extension: "png", size: 256 }))
+    .catch(() => null);
+  const accent = normalizeColor(config.community?.profileColor || "#8A1F1F");
+  const png = await renderProfileCard({
     user,
     guild,
     displayName: member?.displayName || user.globalName || user.username,
     accent,
     avatarDataUri,
+    guildIconDataUri,
     chatEnabled,
     callEnabled,
     chatMessages,
     level,
     callSeconds,
-    joinDate,
+    joinedAt: joinDate ? formatDatePtBr(joinDate) : "Desconhecido",
+    formattedMessages: new Intl.NumberFormat("pt-BR").format(Math.max(0, Math.floor(chatMessages || 0))),
+    formattedCall: formatDurationCompact(callSeconds),
+    shortTag: getShortTag(user),
     bio,
     badges
-  });
-
-  const file = new AttachmentBuilder(Buffer.from(svg, "utf8"), { name: "profile.svg" });
+  }).catch(() => null);
+  if (!png) return null;
+  const file = new AttachmentBuilder(png, { name: "profile.png" });
   const dateText = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";
   const embed = new EmbedBuilder()
     .setColor(accent)
     .setTitle(`Perfil de ${user.username}`)
-    .setImage("attachment://profile.svg")
+    .setImage("attachment://profile.png")
     .setDescription([
       `Bio: ${bio.slice(0, 300)}`,
       "",
@@ -93,7 +100,18 @@ function buildBadges(user, member) {
   if (member?.premiumSince) badges.push({ label: "Impulsionando", icon: "💎" });
   if (Number(user.premiumType || 0) > 0) badges.push({ label: "Nitro", icon: "✨" });
 
-  return badges.slice(0, 5);
+  const priority = {
+    Nitro: 0,
+    Impulsionando: 1,
+    HypeSquad: 2,
+    "Early Supporter": 3,
+    "Dev Ativo": 4,
+    "Caçador de Bugs": 5
+  };
+
+  return badges
+    .sort((left, right) => (priority[left.label] ?? 99) - (priority[right.label] ?? 99))
+    .slice(0, 5);
 }
 
 async function getAvatarDataUri(url) {
@@ -117,6 +135,7 @@ function renderProfileSvg(data) {
     displayName,
     accent,
     avatarDataUri,
+    guildIconDataUri,
     chatEnabled,
     callEnabled,
     chatMessages,
@@ -129,9 +148,18 @@ function renderProfileSvg(data) {
 
   const bioLines = wrapText(bio, 34, 3);
   const joinedAt = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";
-  const avatarBlock = avatarDataUri
-    ? `<image href="${avatarDataUri}" x="732" y="118" width="250" height="250" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice" />`
-    : renderAvatarFallback(user);
+  const formattedMessages = formatNumberPtBr(chatMessages);
+  const formattedCall = formatDurationCompact(callSeconds);
+  const shortTag = getShortTag(user);
+  const leftAvatar = avatarDataUri
+    ? `<image href="${avatarDataUri}" x="76" y="76" width="112" height="112" clip-path="url(#leftAvatarClip)" preserveAspectRatio="xMidYMid slice" />`
+    : renderAvatarFallbackLeft(user);
+  const rightAvatar = avatarDataUri
+    ? `<image href="${avatarDataUri}" x="744" y="130" width="222" height="222" clip-path="url(#rightAvatarClip)" preserveAspectRatio="xMidYMid slice" />`
+    : renderAvatarFallbackRight(user);
+  const serverIcon = guildIconDataUri
+    ? `<image href="${guildIconDataUri}" x="188" y="506" width="36" height="36" clip-path="url(#serverIconClip)" preserveAspectRatio="xMidYMid slice" />`
+    : renderServerIconFallback(guild);
 
   const statBox = (x, y, title, value, color, icon) => `
     <g transform="translate(${x} ${y})">
@@ -153,7 +181,7 @@ function renderProfileSvg(data) {
 
   const titleName = String(displayName || user.username || "Usuário").toUpperCase().slice(0, 16);
   const handle = String(user.username || "user").toLowerCase().slice(0, 16);
-  const tagText = user.id ? `#${String(user.id).slice(-4)}` : "";
+  const tagText = shortTag ? `#${shortTag}` : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="680" viewBox="0 0 1180 680">
@@ -178,8 +206,14 @@ function renderProfileSvg(data) {
       <stop offset="54%" stop-color="#2f75ff"/>
       <stop offset="100%" stop-color="#edf3ff"/>
     </linearGradient>
-    <clipPath id="avatarClip">
-      <rect x="746" y="132" width="222" height="222" rx="16" ry="16" />
+    <clipPath id="leftAvatarClip">
+      <circle cx="132" cy="132" r="56" />
+    </clipPath>
+    <clipPath id="rightAvatarClip">
+      <rect x="744" y="130" width="222" height="222" rx="16" ry="16" />
+    </clipPath>
+    <clipPath id="serverIconClip">
+      <circle cx="206" cy="524" r="18" />
     </clipPath>
     <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
       <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#000000" flood-opacity="0.55"/>
@@ -205,23 +239,23 @@ function renderProfileSvg(data) {
   ${badgesLine}
   ${badges.length ? "" : `<text x="34" y="51" fill="rgba(255,255,255,0.45)" font-size="14" font-family="Arial, sans-serif">Nenhuma insigna encontrada</text>`}
 
-  <circle cx="132" cy="170" r="64" fill="rgba(8,13,24,0.96)" stroke="rgba(80,140,255,0.9)" stroke-width="3" filter="url(#glowBorder)"/>
-  <circle cx="132" cy="170" r="55" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
-  ${avatarDataUri ? `<image href="${avatarDataUri}" x="82" y="120" width="100" height="100" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice" />` : renderAvatarFallback(user)}
-  <circle cx="182" cy="214" r="12" fill="#2fe66f" stroke="#05070f" stroke-width="4"/>
+  <circle cx="132" cy="132" r="64" fill="rgba(8,13,24,0.96)" stroke="rgba(80,140,255,0.9)" stroke-width="3" filter="url(#glowBorder)"/>
+  <circle cx="132" cy="132" r="55" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+  ${leftAvatar}
+  <circle cx="180" cy="174" r="12" fill="#2fe66f" stroke="#05070f" stroke-width="4"/>
 
   <text x="232" y="150" fill="#ffffff" font-size="44" font-weight="800" font-family="Arial, sans-serif" letter-spacing="1">${escapeXml(titleName)}</text>
   <text x="232" y="180" fill="rgba(214,226,255,0.8)" font-size="18" font-family="Arial, sans-serif">${escapeXml(handle)} <tspan fill="rgba(214,226,255,0.5)">${escapeXml(tagText)}</tspan></text>
 
-  ${statBox(34, 188, "Msg do rank chat", chatEnabled ? chatMessages : "Desativado", "#5d7bff", "💬")}
-  ${statBox(248, 188, "Level do rank chat", chatEnabled ? level : "Desativado", "#2ea8ff", "📈")}
-  ${statBox(34, 274, "Tempo call total", callEnabled ? formatDuration(callSeconds) : "Desativado", "#28e1d6", "🎧")}
-  ${statBox(248, 274, "Entrou no servidor", joinedAt, "#9b8cff", "📅")}
+  ${statBox(34, 202, "Msg do rank chat", chatEnabled ? formattedMessages : "Desativado", "#5d7bff", "💬")}
+  ${statBox(248, 202, "Level do rank chat", chatEnabled ? level : "Desativado", "#2ea8ff", "📈")}
+  ${statBox(34, 288, "Tempo call total", callEnabled ? formattedCall : "Desativado", "#28e1d6", "🎧")}
+  ${statBox(248, 288, "Entrou no servidor", joinedAt, "#9b8cff", "📅")}
 
-  <rect x="34" y="360" width="426" height="126" rx="12" fill="rgba(11,17,34,0.82)" stroke="rgba(118,132,255,0.38)"/>
-  <text x="48" y="390" fill="#b27cff" font-size="20" font-weight="700" font-family="Arial, sans-serif">Bio</text>
-  ${bioLines.map((line, index) => `<text x="48" y="${418 + index * 22}" fill="#eef4ff" font-size="17" font-family="Arial, sans-serif">${escapeXml(line)}</text>`).join("")}
-  <text x="432" y="454" fill="#b27cff" font-size="28" font-family="Arial, sans-serif">❝</text>
+  <rect x="34" y="372" width="426" height="114" rx="12" fill="rgba(11,17,34,0.82)" stroke="rgba(118,132,255,0.38)"/>
+  <text x="48" y="400" fill="#b27cff" font-size="20" font-weight="700" font-family="Arial, sans-serif">Bio</text>
+  ${bioLines.map((line, index) => `<text x="48" y="${426 + index * 22}" fill="#eef4ff" font-size="17" font-family="Arial, sans-serif">${escapeXml(line)}</text>`).join("")}
+  <text x="432" y="462" fill="#b27cff" font-size="28" font-family="Arial, sans-serif">❝</text>
 
   <text x="34" y="612" fill="rgba(180,196,255,0.78)" font-size="14" font-family="Arial, sans-serif">ID: ${escapeXml(user.id)}</text>
 
@@ -230,24 +264,45 @@ function renderProfileSvg(data) {
     <rect x="18" y="18" width="384" height="524" rx="22" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
     <circle cx="44" cy="42" r="16" fill="rgba(65,126,255,0.9)"/>
     <path d="M34 42 L 44 32 L 54 42 L 44 52 Z" fill="#fff"/>
+    <circle cx="352" cy="42" r="4" fill="#fff" opacity="0.8"/>
+    <circle cx="370" cy="38" r="3" fill="#fff" opacity="0.7"/>
+    <circle cx="386" cy="44" r="2.5" fill="#fff" opacity="0.75"/>
     <rect x="52" y="74" width="316" height="332" rx="18" fill="rgba(0,0,0,0.32)" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
     <rect x="62" y="84" width="296" height="312" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(97,158,255,0.8)" stroke-width="4"/>
-    ${avatarBlock}
+    ${rightAvatar}
     <rect x="36" y="420" width="348" height="74" rx="12" fill="rgba(9,14,28,0.96)" stroke="rgba(255,255,255,0.12)"/>
     <text x="210" y="454" text-anchor="middle" fill="#8fb4ff" font-size="34" font-weight="800" font-family="Arial, sans-serif">${escapeXml(titleName)}</text>
     <text x="210" y="482" text-anchor="middle" fill="rgba(234,240,255,0.92)" font-size="22" font-family="Arial, sans-serif">${escapeXml(handle)}</text>
-    <rect x="132" y="526" width="156" height="16" rx="8" fill="rgba(255,255,255,0.06)"/>
-    <text x="210" y="538" text-anchor="middle" fill="rgba(255,255,255,0.96)" font-size="18" font-weight="700" font-family="Arial, sans-serif">NOX</text>
+    <circle cx="208" cy="526" r="20" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)"/>
+    ${guildIconDataUri ? `<image href="${guildIconDataUri}" x="192" y="510" width="32" height="32" clip-path="url(#serverIconClip)" preserveAspectRatio="xMidYMid slice" />` : renderServerIconFallback(guild)}
+    <text x="210" y="558" text-anchor="middle" fill="rgba(255,255,255,0.96)" font-size="18" font-weight="700" font-family="Arial, sans-serif">NOX</text>
+    <path d="M18 284 C 90 264, 124 312, 180 286 S 300 242, 402 280" fill="none" stroke="rgba(81,132,255,0.14)" stroke-width="2"/>
   </g>
 </svg>`;
 }
 
-function renderAvatarFallback(user) {
+function renderAvatarFallbackLeft(user) {
   const initials = getInitials(user.username);
   return `
-    <rect x="62" y="84" width="296" height="312" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(97,158,255,0.8)" stroke-width="4" />
-    <circle cx="210" cy="240" r="76" fill="rgba(255,255,255,0.08)" />
-    <text x="210" y="257" text-anchor="middle" fill="#ffffff" font-size="64" font-weight="700" font-family="Arial, sans-serif">${escapeXml(initials)}</text>
+    <circle cx="132" cy="132" r="56" fill="rgba(255,255,255,0.08)" />
+    <text x="132" y="150" text-anchor="middle" fill="#ffffff" font-size="48" font-weight="700" font-family="Arial, sans-serif">${escapeXml(initials)}</text>
+  `;
+}
+
+function renderAvatarFallbackRight(user) {
+  const initials = getInitials(user.username);
+  return `
+    <rect x="744" y="130" width="222" height="222" rx="16" fill="rgba(255,255,255,0.03)" />
+    <circle cx="855" cy="241" r="74" fill="rgba(255,255,255,0.08)" />
+    <text x="855" y="259" text-anchor="middle" fill="#ffffff" font-size="56" font-weight="700" font-family="Arial, sans-serif">${escapeXml(initials)}</text>
+  `;
+}
+
+function renderServerIconFallback(guild) {
+  const initials = getInitials(guild?.name || "Server");
+  return `
+    <circle cx="206" cy="524" r="18" fill="rgba(255,255,255,0.08)" />
+    <text x="206" y="530" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700" font-family="Arial, sans-serif">${escapeXml(initials.slice(0, 2))}</text>
   `;
 }
 
@@ -308,6 +363,25 @@ function formatDuration(totalSeconds) {
   const minutes = Math.floor((seconds % 3600) / 60);
   const remaining = seconds % 60;
   return `${hours} hora(s) ${minutes} minuto(s) ${remaining} segundo(s)`;
+}
+
+function formatDurationCompact(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remaining = seconds % 60;
+  return `${hours}h ${minutes}m ${remaining}s`;
+}
+
+function formatNumberPtBr(value) {
+  return new Intl.NumberFormat("pt-BR").format(Math.max(0, Math.floor(Number(value) || 0)));
+}
+
+function getShortTag(user) {
+  const discriminator = String(user?.discriminator || "").trim();
+  if (discriminator && discriminator !== "0") return discriminator;
+  const fallback = String(user?.id || "").slice(-4);
+  return fallback || "";
 }
 
 module.exports = {
