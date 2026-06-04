@@ -48,7 +48,10 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
     shortTag: getShortTag(user),
     bio,
     badges
-  }).catch(() => null);
+  }).catch(error => {
+    console.error("profile card render failed:", error?.message || error);
+    return null;
+  });
   if (!png) return null;
   const file = new AttachmentBuilder(png, { name: "profile.png" });
   const dateText = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";

@@ -4,7 +4,8 @@
   "description": "Bot Discord Nox Tweaks com tickets, logs, seguranca, embeds e menu de configuracao.",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "postinstall": "playwright install chromium"
   },
   "dependencies": {
     "@discord-player/extractor": "^7.1.0",
