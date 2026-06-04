@@ -9,7 +9,7 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   const user = member?.user || await guild.client.users.fetch(member?.id).catch(() => null);
   if (!user) return null;
 
-  const profile = profileOverride || getStoredProfileEntry(guild.id, user.id);
+  const profile = profileOverride || await getStoredProfileEntry(guild.id, user.id);
   const chatConfig = config.community?.ranks?.chat || {};
   const callConfig = config.community?.ranks?.call || {};
   const chatEnabled = Boolean(chatConfig.enabled);

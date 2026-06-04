@@ -6,5 +6,9 @@
   "g1:u1": {
     "bio": "Bio cluster ok",
     "updatedAt": 1780574822148
+  },
+  "default:guild-x:user-x": {
+    "bio": "Bio persistente",
+    "updatedAt": 1780575200129
   }
 }

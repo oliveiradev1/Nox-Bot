@@ -288,14 +288,14 @@ async function handleMessageCreate(message) {
       }
       const normalized = bioText.toLowerCase();
       if (["limpar", "clear", "apagar", "remove", "remover"].includes(normalized)) {
-        saveProfileBio(message.guild.id, message.author.id, null);
+        await saveProfileBio(message.guild.id, message.author.id, null);
         const sent = await sendTemporaryMessage(message.channel, { content: `${message.author}, sua bio foi removida.` }, 10_000);
         setTimeout(() => message.delete().catch(() => null), 3000);
         return sent;
       }
 
       const bio = bioText.slice(0, 300);
-      saveProfileBio(message.guild.id, message.author.id, bio);
+      await saveProfileBio(message.guild.id, message.author.id, bio);
       const sent = await sendTemporaryMessage(message.channel, { content: `${message.author}, sua bio foi atualizada.` }, 10_000);
       setTimeout(() => message.delete().catch(() => null), 3000);
       return sent;

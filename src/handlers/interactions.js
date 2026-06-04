@@ -3095,7 +3095,7 @@ function isDevUserId(userId, guild) {
 async function handleProfileBioModal(interaction) {
   const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
   const bio = interaction.fields.getTextInputValue("bio").trim().slice(0, 300);
-  const savedProfile = saveProfileBio(guildId, targetId, bio);
+  const savedProfile = await saveProfileBio(guildId, targetId, bio);
 
   const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
   const channel = guild?.channels.cache.get(sourceChannelId || interaction.channelId);

@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { loadProfilesFromMongo, persistProfileToMongo } = require("./guildStore");
+const { loadProfilesFromMongo, loadProfileFromMongo, persistProfileToMongo } = require("./guildStore");
 
 const DATA_DIR = path.join(__dirname, "..", "..", "data");
 const BOT_SCOPE = resolveBotScope();
@@ -51,6 +51,10 @@ function sanitizeStorageId(value) {
 }
 
 function key(guildId, userId) {
+  return `${BOT_SCOPE}:${guildId}:${userId}`;
+}
+
+function legacyKey(guildId, userId) {
   return `${guildId}:${userId}`;
 }
 
@@ -64,22 +68,36 @@ async function initProfileStore() {
   writeDb(cache);
 }
 
-function getProfileEntry(guildId, userId) {
+async function getProfileEntry(guildId, userId) {
+  const mongoProfile = await loadProfileFromMongo(guildId, userId).catch(() => null);
+  if (mongoProfile) {
+    const storeKey = key(guildId, userId);
+    if (!cache || !Object.keys(cache).length) cache = readDb();
+    cache[storeKey] = {
+      ...(cache[storeKey] || {}),
+      ...mongoProfile
+    };
+    writeDb(cache);
+    return cache[storeKey];
+  }
+
   const disk = readDb();
   cache = {
     ...(cache || {}),
     ...disk
   };
-  return cache[key(guildId, userId)] || {};
+  return cache[key(guildId, userId)] || cache[legacyKey(guildId, userId)] || {};
 }
 
-function saveProfileEntry(guildId, userId, data) {
+async function saveProfileEntry(guildId, userId, data) {
   if (!cache || !Object.keys(cache).length) cache = readDb();
   const storeKey = key(guildId, userId);
+  const oldKey = legacyKey(guildId, userId);
   if (!data) {
     delete cache[storeKey];
+    delete cache[oldKey];
     writeDb(cache);
-    persistProfileToMongo(guildId, userId, null).catch(() => null);
+    await persistProfileToMongo(guildId, userId, null).catch(() => null);
     return null;
   }
   cache[storeKey] = {
@@ -87,12 +105,13 @@ function saveProfileEntry(guildId, userId, data) {
     ...data,
     updatedAt: Date.now()
   };
+  delete cache[oldKey];
   writeDb(cache);
-  persistProfileToMongo(guildId, userId, cache[storeKey]).catch(() => null);
+  await persistProfileToMongo(guildId, userId, cache[storeKey]).catch(() => null);
   return cache[storeKey];
 }
 
-function saveProfileBio(guildId, userId, bio) {
+async function saveProfileBio(guildId, userId, bio) {
   if (!bio) return saveProfileEntry(guildId, userId, null);
   return saveProfileEntry(guildId, userId, {
     bio: String(bio).slice(0, 300)

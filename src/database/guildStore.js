@@ -203,6 +203,14 @@ async function loadProfilesFromMongo() {
   return profiles;
 }
 
+async function loadProfileFromMongo(guildId, userId) {
+  if (!mongoOnline || !mongoProfileCollection) return null;
+
+  const _id = storageKey(`${guildId}:${userId}`);
+  const doc = await mongoProfileCollection.findOne({ _id }).catch(() => null);
+  return doc?.profile || null;
+}
+
 async function persistProfileToMongo(guildId, userId, profile) {
   if (!mongoOnline || !mongoProfileCollection) return;
 
@@ -274,6 +282,7 @@ module.exports = {
   getGuildConfig,
   saveGuildConfig,
   loadProfilesFromMongo,
+  loadProfileFromMongo,
   persistProfileToMongo
 };
 
