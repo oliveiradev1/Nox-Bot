@@ -1,4 +1,4 @@
-const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
+const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { getGuildConfig } = require("../database/guildStore");
 const { getProfileEntry: getStoredProfileEntry, saveProfileBio } = require("../database/profileStore");
 const { normalizeColor } = require("../utils/discord");
@@ -54,11 +54,6 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   });
   if (!png) return null;
   const file = new AttachmentBuilder(png, { name: "profile.png" });
-  const dateText = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";
-  const embed = new EmbedBuilder()
-    .setColor(accent)
-    .setImage("attachment://profile.png")
-    .setDescription(null);
   const components = [];
   if (!viewerId || viewerId === user.id) {
     components.push(new ActionRowBuilder().addComponents(
@@ -69,7 +64,7 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
     ));
   }
 
-  return { embeds: [embed], files: [file], components };
+  return { files: [file], components };
 }
 
 function buildBadges(user, member) {

@@ -308,9 +308,6 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId.startsWith("profile:bio:")) {
     const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
-    if (interaction.user.id !== targetId) {
-      return interaction.reply({ content: "Apenas o dono do perfil pode alterar a própria bio.", flags: MessageFlags.Ephemeral });
-    }
     const currentConfig = getGuildConfig(guildId || interaction.guild.id);
     const currentBio = String(currentConfig.community?.profiles?.[targetId]?.bio || "");
     return interaction.showModal(modal(`modal:profile:bio:${guildId}:${targetId}:${sourceChannelId || interaction.channelId}:${sourceMessageId || interaction.message.id}`, "Atualizar bio", [
