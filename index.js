@@ -7,6 +7,7 @@ const {
 } = require("discord.js");
 const { registerEvents } = require("./src/events/registerEvents");
 const { initDatabase } = require("./src/database/guildStore");
+const { initProfileStore } = require("./src/database/profileStore");
 
 const client = new Client({
   intents: [
@@ -33,6 +34,7 @@ async function main() {
   }
 
   await initDatabase();
+  await initProfileStore();
   await client.login(process.env.DISCORD_TOKEN);
 }
 

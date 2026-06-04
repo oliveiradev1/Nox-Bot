@@ -10,12 +10,14 @@ const DEFAULT_CERT_FILE = path.join(CERTS_DIR, "certificate.pem");
 const DEFAULT_KEY_FILE = path.join(CERTS_DIR, "private-key.key");
 const DATABASE_NAME = "nox_bot";
 const COLLECTION_NAME = "guilds";
+const PROFILE_COLLECTION_NAME = "profiles";
 const BOT_SCOPE = resolveBotScope();
 const DB_PATH = path.join(DATA_DIR, `guilds-${BOT_SCOPE}.json`);
 
 let cache = {};
 let mongoClient = null;
 let mongoCollection = null;
+let mongoProfileCollection = null;
 let mongoOnline = false;
 let reconnectTimer = null;
 
@@ -143,6 +145,7 @@ async function connectMongo() {
     await mongoClient.connect();
     const db = mongoClient.db(DATABASE_NAME);
     mongoCollection = db.collection(COLLECTION_NAME);
+    mongoProfileCollection = db.collection(PROFILE_COLLECTION_NAME);
 
     const docs = await mongoCollection.find({ botId: BOT_SCOPE }).toArray();
     const mongoData = {};
@@ -187,6 +190,36 @@ async function persistGuildToMongo(guildId, config) {
   } catch (error) {
     mongoOnline = false;
     console.error("MongoDB caiu. Salvando apenas no JSON local até reiniciar/reconectar.", error.message);
+  }
+}
+
+async function loadProfilesFromMongo() {
+  if (!mongoOnline || !mongoProfileCollection) return {};
+  const docs = await mongoProfileCollection.find({ botId: BOT_SCOPE }).toArray();
+  const profiles = {};
+  for (const doc of docs) {
+    profiles[doc._id] = doc.profile || {};
+  }
+  return profiles;
+}
+
+async function persistProfileToMongo(guildId, userId, profile) {
+  if (!mongoOnline || !mongoProfileCollection) return;
+
+  const _id = storageKey(`${guildId}:${userId}`);
+  try {
+    if (!profile) {
+      await mongoProfileCollection.deleteOne({ _id }).catch(() => null);
+      return;
+    }
+    await mongoProfileCollection.updateOne(
+      { _id },
+      { $set: { botId: BOT_SCOPE, guildId, userId, profile, updatedAt: new Date() } },
+      { upsert: true }
+    );
+  } catch (error) {
+    mongoOnline = false;
+    console.error("MongoDB caiu ao salvar profile. Usando apenas JSON local até reconectar.", error.message);
   }
 }
 
@@ -239,6 +272,8 @@ module.exports = {
   initDatabase,
   getDatabaseStatus,
   getGuildConfig,
-  saveGuildConfig
+  saveGuildConfig,
+  loadProfilesFromMongo,
+  persistProfileToMongo
 };
 

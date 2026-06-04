@@ -330,6 +330,7 @@ function defaultGuildConfig() {
           blockedUserIds: [],
           logChannelId: null
         },
+        profiles: {},
         levelUp: {
           enabled: false,
           channelId: null,

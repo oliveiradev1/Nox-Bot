@@ -28,6 +28,7 @@ const { runMessageSecurity } = require("../systems/security/core");
 const { getRecentErrors } = require("../systems/errorStore");
 const { alertIncident, isTrustedActor } = require("../systems/security/ops");
 const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
+const { buildProfileCard, saveProfileBio } = require("./profileCard");
 const {
   createEmbedSession,
   createNewEmbedSession,
@@ -217,8 +218,8 @@ async function handleMessageCreate(message) {
   }
 
   if (cmd === "tempo") {
-    await message.delete().catch(() => null);
-    const targetId = message.mentions.users.first()?.id || parseUserId(message.content.slice(config.prefix.length).trim().split(/\s+/)[1]) || message.author.id;
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]) || message.author.id;
     const targetUser = await message.client.users.fetch(targetId).catch(() => null) || message.author;
     const callEnabled = Boolean(config.community?.ranks?.call?.enabled);
     const botName = message.client.user?.username || "Nox Tweaks";
@@ -251,6 +252,10 @@ async function handleMessageCreate(message) {
     lines.push("");
     lines.push(`*Sistema Rank - ${botName}*`);
 
+    const plainText = [
+      `Tempo em call de: ${targetUser.username}`,
+      ...lines
+    ].join("\n");
     const embed = new EmbedBuilder()
       .setColor(normalizeColor(config.menuColor))
       .setAuthor({
@@ -260,7 +265,60 @@ async function handleMessageCreate(message) {
       .setDescription(lines.join("\n"))
       .setThumbnail(targetUser.displayAvatarURL?.({ size: 256 }) || null);
 
-    return replyAndDelete(message, { embeds: [embed] }, 15_000);
+    const botMember = message.guild.members.me;
+    const canUseEmbeds = Boolean(botMember?.permissionsIn?.(message.channel)?.has?.(PermissionsBitField.Flags.EmbedLinks));
+    if (!canUseEmbeds) {
+      const sent = await sendTemporaryMessage(message.channel, { content: plainText }, 15_000);
+      setTimeout(() => message.delete().catch(() => null), 3000);
+      return sent;
+    }
+    const sent = await sendTemporaryMessage(message.channel, { content: plainText, embeds: [embed] }, 15_000);
+    setTimeout(() => message.delete().catch(() => null), 3000);
+    return sent;
+  }
+
+  if (cmd === "perfil" || cmd === "profile") {
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const subcommand = (args[1] || "").toLowerCase();
+
+    if (subcommand === "bio") {
+      const bioText = args.slice(2).join(" ").trim();
+      if (!bioText) {
+        return message.reply(`Use: \`${config.prefix}perfil bio <sua bio>\` ou \`${config.prefix}perfil bio limpar\``).catch(() => null);
+      }
+      const normalized = bioText.toLowerCase();
+      if (["limpar", "clear", "apagar", "remove", "remover"].includes(normalized)) {
+        saveProfileBio(message.guild.id, message.author.id, null);
+        const sent = await sendTemporaryMessage(message.channel, { content: `${message.author}, sua bio foi removida.` }, 10_000);
+        setTimeout(() => message.delete().catch(() => null), 3000);
+        return sent;
+      }
+
+      const bio = bioText.slice(0, 300);
+      saveProfileBio(message.guild.id, message.author.id, bio);
+      const sent = await sendTemporaryMessage(message.channel, { content: `${message.author}, sua bio foi atualizada.` }, 10_000);
+      setTimeout(() => message.delete().catch(() => null), 3000);
+      return sent;
+    }
+
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]) || message.author.id;
+    const member = await message.guild.members.fetch(targetId).catch(() => null);
+    if (!member) {
+      const sent = await sendTemporaryMessage(message.channel, { content: "Usuário não encontrado no servidor." }, 10_000);
+      setTimeout(() => message.delete().catch(() => null), 3000);
+      return sent;
+    }
+
+    const payload = await buildProfileCard(message.guild, member, config, message.author.id);
+    if (!payload) {
+      const sent = await sendTemporaryMessage(message.channel, { content: "Não consegui montar este perfil agora." }, 10_000);
+      setTimeout(() => message.delete().catch(() => null), 3000);
+      return sent;
+    }
+
+    const sent = await sendTemporaryMessage(message.channel, payload, 60_000);
+    setTimeout(() => message.delete().catch(() => null), 3000);
+    return sent;
   }
 
   if (await handleMusicCommand({ message, config, cmd, command })) return;
@@ -1250,6 +1308,8 @@ function helpEmbed(message, config) {
       [`${p}site`, "Mostra o link oficial da Nox Tweaks."],
       [`${p}rank [@usuário]`, "Mostra as mensagens do rank chat do usuário."],
       [`${p}tempo [@usuário]`, "Mostra estatísticas de tempo em call e posição no ranking."],
+      [`${p}perfil [@usuário]`, "Mostra o perfil em imagem com ranks, entrada e bio."],
+      [`${p}perfil bio <texto>`, "Define sua bio no perfil."],
       [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
     ]],
     ["Música", [
@@ -1435,6 +1495,15 @@ function parseDurationToSeconds(value) {
 
 async function replyAndDelete(message, payload, delayMs = 15_000) {
   const sent = await message.reply(payload).catch(() => null);
+  if (!sent) return null;
+  setTimeout(() => {
+    sent.delete().catch(() => null);
+  }, delayMs);
+  return sent;
+}
+
+async function sendTemporaryMessage(channel, payload, delayMs = 15_000) {
+  const sent = await channel.send(payload).catch(() => null);
   if (!sent) return null;
   setTimeout(() => {
     sent.delete().catch(() => null);

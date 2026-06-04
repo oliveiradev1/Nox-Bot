@@ -113,6 +113,7 @@ const {
   setUploadSession,
   updateEmbedSession
 } = require("../systems/embedEditor");
+const { buildProfileCard, saveProfileBio } = require("./profileCard");
 
 const DEV_USER_IDS = new Set([
   "846883751866400768",
@@ -140,7 +141,8 @@ async function handleInteractionCreate(interaction) {
         interaction.customId?.startsWith("dev:changelog:channelSelect:") ||
         interaction.customId?.startsWith("community:register:pick:") ||
         interaction.customId?.startsWith("community:suggestion:vote:") ||
-        interaction.customId?.startsWith("community:suggestion:info:");
+        interaction.customId?.startsWith("community:suggestion:info:") ||
+        interaction.customId?.startsWith("profile:bio:");
       const publicFeedbackAction = interaction.customId?.startsWith("feedback:rate:");
       const salesAction = interaction.customId?.startsWith("sales:");
       if (!publicTicketAction && !publicFeedbackAction && !(salesAction ? hasSalesAccess(interaction.member) : hasMenuAccess(interaction.member))) {
@@ -304,6 +306,17 @@ async function handleButton(interaction) {
   if (interaction.customId === "menu:reports") return interaction.update(reportsMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:embed") return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
   if (interaction.customId === "menu:log") return interaction.update(logMenu(config, interaction.user, interaction.client.user));
+  if (interaction.customId.startsWith("profile:bio:")) {
+    const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
+    if (interaction.user.id !== targetId) {
+      return interaction.reply({ content: "Apenas o dono do perfil pode alterar a própria bio.", flags: MessageFlags.Ephemeral });
+    }
+    const currentConfig = getGuildConfig(guildId || interaction.guild.id);
+    const currentBio = String(currentConfig.community?.profiles?.[targetId]?.bio || "");
+    return interaction.showModal(modal(`modal:profile:bio:${guildId}:${targetId}:${sourceChannelId || interaction.channelId}:${sourceMessageId || interaction.message.id}`, "Atualizar bio", [
+      { id: "bio", label: "Sua bio", style: TextInputStyle.Paragraph, required: true, value: currentBio.slice(0, 300), maxLength: 300 }
+    ]));
+  }
   if (interaction.customId === "community:giveaway:join") {
     const giveaway = config.community?.giveaway?.active;
     if (!giveaway || giveaway.messageId !== interaction.message?.id) {
@@ -3082,6 +3095,29 @@ function isDevUserId(userId, guild) {
   return DEV_USER_IDS.has(userId);
 }
 
+async function handleProfileBioModal(interaction) {
+  const [, , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
+  if (interaction.user.id !== targetId) {
+    return interaction.reply({ content: "Apenas o dono do perfil pode alterar a própria bio.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const bio = interaction.fields.getTextInputValue("bio").trim().slice(0, 300);
+  saveProfileBio(guildId, targetId, bio);
+
+  const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
+  const channel = guild?.channels.cache.get(sourceChannelId || interaction.channelId);
+  if (guild && channel?.isTextBased?.() && sourceMessageId) {
+    const member = await guild.members.fetch(targetId).catch(() => null);
+    const refreshed = await buildProfileCard(guild, member, getGuildConfig(guildId), interaction.user.id);
+    const original = await channel.messages.fetch(sourceMessageId).catch(() => null);
+    if (original && refreshed) {
+      await original.edit(refreshed).catch(() => null);
+    }
+  }
+
+  return interaction.reply({ content: "Sua bio foi atualizada e o perfil foi recarregado.", flags: MessageFlags.Ephemeral }).catch(() => null);
+}
+
 async function handleFeedbackRating(interaction) {
   const [, , guildId, ticketChannelId, rating] = interaction.customId.split(":");
   const config = getGuildConfig(guildId);
@@ -4345,6 +4381,7 @@ async function handleModal(interaction) {
   }
 
   if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
+  if (interaction.customId.startsWith("modal:profile:bio:")) return handleProfileBioModal(interaction);
   if (interaction.customId.startsWith("modal:devChangelog:")) {
     if (!isDevUserId(interaction.user.id, interaction.guild)) {
       return interaction.reply({ content: "Apenas dev autorizado pode usar este comando.", flags: MessageFlags.Ephemeral });
