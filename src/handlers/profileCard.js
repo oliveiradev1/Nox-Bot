@@ -30,6 +30,7 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   const svg = renderProfileSvg({
     user,
     guild,
+    displayName: member?.displayName || user.globalName || user.username,
     accent,
     avatarDataUri,
     chatEnabled,
@@ -113,6 +114,7 @@ function renderProfileSvg(data) {
   const {
     user,
     guild,
+    displayName,
     accent,
     avatarDataUri,
     chatEnabled,
@@ -125,85 +127,127 @@ function renderProfileSvg(data) {
     badges
   } = data;
 
-  const joinText = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";
-  const bioLines = wrapText(bio, 36, 5);
-  const badgeLines = badges.length ? badges.map((badge, index) => `<g transform="translate(${70 + index * 150}, 112)"><rect x="0" y="0" rx="14" ry="14" width="140" height="34" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.08)"/><text x="14" y="22" fill="#ffffff" font-size="15" font-family="Arial, sans-serif">${escapeXml(`${badge.icon} ${badge.label}`)}</text></g>`).join("") : `<text x="70" y="138" fill="rgba(255,255,255,0.7)" font-size="18" font-family="Arial, sans-serif">Nenhuma insigna encontrada</text>`;
+  const bioLines = wrapText(bio, 34, 3);
+  const joinedAt = joinDate ? formatDatePtBr(joinDate) : "Desconhecido";
   const avatarBlock = avatarDataUri
-    ? `<image href="${avatarDataUri}" x="760" y="70" width="180" height="180" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice" />`
+    ? `<image href="${avatarDataUri}" x="732" y="118" width="250" height="250" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice" />`
     : renderAvatarFallback(user);
 
+  const statBox = (x, y, title, value, color, icon) => `
+    <g transform="translate(${x} ${y})">
+      <rect x="0" y="0" width="195" height="72" rx="10" fill="rgba(12, 18, 38, 0.78)" stroke="${color}" stroke-opacity="0.65"/>
+      <text x="14" y="23" fill="${color}" font-size="13" font-family="Arial, sans-serif">${escapeXml(icon)} ${escapeXml(title)}</text>
+      <text x="14" y="49" fill="#ffffff" font-size="18" font-weight="700" font-family="Arial, sans-serif">${escapeXml(String(value))}</text>
+    </g>
+  `;
+
+  const badgesLine = badges.slice(0, 4).map((badge, index) => {
+    const badgeColors = ["#9f7bff", "#ff7ddb", "#7be7d3", "#ffd86a"];
+    const color = badgeColors[index] || "#7aa5ff";
+    return `
+      <g transform="translate(${34 + index * 118} 34)">
+        <rect x="0" y="0" width="108" height="26" rx="10" fill="rgba(255,255,255,0.03)" stroke="${color}" stroke-opacity="0.85"/>
+        <text x="10" y="17" fill="${color}" font-size="12" font-weight="700" font-family="Arial, sans-serif">${escapeXml(`${badge.icon} ${badge.label}`)}</text>
+      </g>`;
+  }).join("");
+
+  const titleName = String(displayName || user.username || "Usuário").toUpperCase().slice(0, 16);
+  const handle = String(user.username || "user").toLowerCase().slice(0, 16);
+  const tagText = user.id ? `#${String(user.id).slice(-4)}` : "";
+
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="680" viewBox="0 0 1180 680">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0d1018"/>
-      <stop offset="50%" stop-color="#151a28"/>
-      <stop offset="100%" stop-color="#09111d"/>
+      <stop offset="0%" stop-color="#050714"/>
+      <stop offset="55%" stop-color="#071120"/>
+      <stop offset="100%" stop-color="#02040b"/>
     </linearGradient>
-    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="rgba(255,255,255,0.18)"/>
-      <stop offset="100%" stop-color="rgba(255,255,255,0.05)"/>
+    <radialGradient id="glow" cx="0.5" cy="0.35" r="0.75">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="${accent}" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="rgba(11,16,31,0.96)"/>
+      <stop offset="100%" stop-color="rgba(4,8,16,0.92)"/>
     </linearGradient>
-    <linearGradient id="accentGlow" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="${accent}"/>
-      <stop offset="100%" stop-color="#ffffff"/>
+    <linearGradient id="cardBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f8ff"/>
+      <stop offset="18%" stop-color="${accent}"/>
+      <stop offset="54%" stop-color="#2f75ff"/>
+      <stop offset="100%" stop-color="#edf3ff"/>
     </linearGradient>
     <clipPath id="avatarClip">
-      <rect x="760" y="70" width="180" height="180" rx="24" ry="24" />
+      <rect x="746" y="132" width="222" height="222" rx="16" ry="16" />
     </clipPath>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#000000" flood-opacity="0.5"/>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#000000" flood-opacity="0.55"/>
     </filter>
+    <filter id="glowBorder" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="${accent}" flood-opacity="0.95"/>
+    </filter>
+    <pattern id="grid" width="66" height="66" patternUnits="userSpaceOnUse">
+      <path d="M 66 0 L 0 0 0 66" fill="none" stroke="rgba(255,255,255,0.028)" stroke-width="1"/>
+    </pattern>
   </defs>
 
-  <rect width="1000" height="560" fill="url(#bg)" />
-  <circle cx="110" cy="80" r="150" fill="${accent}" opacity="0.12"/>
-  <circle cx="920" cy="500" r="180" fill="${accent}" opacity="0.08"/>
-  <path d="M-40 460 C 200 380, 360 560, 620 460 S 1000 420, 1060 520" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-  <path d="M-40 500 C 220 420, 380 600, 640 500 S 1000 460, 1060 560" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="2"/>
+  <rect width="1180" height="680" fill="url(#bg)"/>
+  <rect width="1180" height="680" fill="url(#glow)"/>
+  <rect width="1180" height="680" fill="url(#grid)" opacity="0.65"/>
 
-  <rect x="36" y="36" width="928" height="488" rx="34" fill="url(#glass)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="36" y="36" width="928" height="8" rx="4" fill="${accent}" opacity="0.95"/>
+  <circle cx="165" cy="165" r="220" fill="${accent}" opacity="0.09"/>
+  <circle cx="940" cy="460" r="280" fill="${accent}" opacity="0.08"/>
+  <circle cx="790" cy="180" r="120" fill="#2b6cff" opacity="0.05"/>
 
-  <text x="70" y="96" fill="#ffffff" font-size="40" font-weight="700" font-family="Arial, sans-serif">${escapeXml(user.username)}</text>
-  <text x="70" y="132" fill="rgba(255,255,255,0.72)" font-size="20" font-family="Arial, sans-serif">${escapeXml(user.tag || user.username)}</text>
+  <rect x="24" y="24" width="1132" height="632" rx="28" fill="url(#panel)" stroke="rgba(97,136,255,0.18)" stroke-width="1.5" filter="url(#shadow)"/>
 
-  <g>
-    ${badgeLines}
+  ${badgesLine}
+  ${badges.length ? "" : `<text x="34" y="51" fill="rgba(255,255,255,0.45)" font-size="14" font-family="Arial, sans-serif">Nenhuma insigna encontrada</text>`}
+
+  <circle cx="132" cy="170" r="64" fill="rgba(8,13,24,0.96)" stroke="rgba(80,140,255,0.9)" stroke-width="3" filter="url(#glowBorder)"/>
+  <circle cx="132" cy="170" r="55" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+  ${avatarDataUri ? `<image href="${avatarDataUri}" x="82" y="120" width="100" height="100" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice" />` : renderAvatarFallback(user)}
+  <circle cx="182" cy="214" r="12" fill="#2fe66f" stroke="#05070f" stroke-width="4"/>
+
+  <text x="232" y="150" fill="#ffffff" font-size="44" font-weight="800" font-family="Arial, sans-serif" letter-spacing="1">${escapeXml(titleName)}</text>
+  <text x="232" y="180" fill="rgba(214,226,255,0.8)" font-size="18" font-family="Arial, sans-serif">${escapeXml(handle)} <tspan fill="rgba(214,226,255,0.5)">${escapeXml(tagText)}</tspan></text>
+
+  ${statBox(34, 188, "Msg do rank chat", chatEnabled ? chatMessages : "Desativado", "#5d7bff", "💬")}
+  ${statBox(248, 188, "Level do rank chat", chatEnabled ? level : "Desativado", "#2ea8ff", "📈")}
+  ${statBox(34, 274, "Tempo call total", callEnabled ? formatDuration(callSeconds) : "Desativado", "#28e1d6", "🎧")}
+  ${statBox(248, 274, "Entrou no servidor", joinedAt, "#9b8cff", "📅")}
+
+  <rect x="34" y="360" width="426" height="126" rx="12" fill="rgba(11,17,34,0.82)" stroke="rgba(118,132,255,0.38)"/>
+  <text x="48" y="390" fill="#b27cff" font-size="20" font-weight="700" font-family="Arial, sans-serif">Bio</text>
+  ${bioLines.map((line, index) => `<text x="48" y="${418 + index * 22}" fill="#eef4ff" font-size="17" font-family="Arial, sans-serif">${escapeXml(line)}</text>`).join("")}
+  <text x="432" y="454" fill="#b27cff" font-size="28" font-family="Arial, sans-serif">❝</text>
+
+  <text x="34" y="612" fill="rgba(180,196,255,0.78)" font-size="14" font-family="Arial, sans-serif">ID: ${escapeXml(user.id)}</text>
+
+  <g transform="translate(650 52) rotate(8 210 270)">
+    <rect x="0" y="0" width="420" height="560" rx="26" fill="rgba(8,13,25,0.98)" stroke="url(#cardBorder)" stroke-width="3" filter="url(#shadow)"/>
+    <rect x="18" y="18" width="384" height="524" rx="22" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+    <circle cx="44" cy="42" r="16" fill="rgba(65,126,255,0.9)"/>
+    <path d="M34 42 L 44 32 L 54 42 L 44 52 Z" fill="#fff"/>
+    <rect x="52" y="74" width="316" height="332" rx="18" fill="rgba(0,0,0,0.32)" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+    <rect x="62" y="84" width="296" height="312" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(97,158,255,0.8)" stroke-width="4"/>
+    ${avatarBlock}
+    <rect x="36" y="420" width="348" height="74" rx="12" fill="rgba(9,14,28,0.96)" stroke="rgba(255,255,255,0.12)"/>
+    <text x="210" y="454" text-anchor="middle" fill="#8fb4ff" font-size="34" font-weight="800" font-family="Arial, sans-serif">${escapeXml(titleName)}</text>
+    <text x="210" y="482" text-anchor="middle" fill="rgba(234,240,255,0.92)" font-size="22" font-family="Arial, sans-serif">${escapeXml(handle)}</text>
+    <rect x="132" y="526" width="156" height="16" rx="8" fill="rgba(255,255,255,0.06)"/>
+    <text x="210" y="538" text-anchor="middle" fill="rgba(255,255,255,0.96)" font-size="18" font-weight="700" font-family="Arial, sans-serif">NOX</text>
   </g>
-
-  <rect x="68" y="176" width="310" height="76" rx="18" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.08)"/>
-  <text x="90" y="208" fill="rgba(255,255,255,0.65)" font-size="16" font-family="Arial, sans-serif">Mensagens do rank chat</text>
-  <text x="90" y="234" fill="#ffffff" font-size="26" font-weight="700" font-family="Arial, sans-serif">${chatEnabled ? chatMessages : "Sistema desativado"}</text>
-
-  <rect x="68" y="266" width="310" height="76" rx="18" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.08)"/>
-  <text x="90" y="298" fill="rgba(255,255,255,0.65)" font-size="16" font-family="Arial, sans-serif">Level do rank chat</text>
-  <text x="90" y="324" fill="#ffffff" font-size="26" font-weight="700" font-family="Arial, sans-serif">${chatEnabled ? level : "Sistema desativado"}</text>
-
-  <rect x="68" y="356" width="310" height="76" rx="18" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.08)"/>
-  <text x="90" y="388" fill="rgba(255,255,255,0.65)" font-size="16" font-family="Arial, sans-serif">Tempo call total</text>
-  <text x="90" y="414" fill="#ffffff" font-size="24" font-weight="700" font-family="Arial, sans-serif">${callEnabled ? escapeXml(formatDuration(callSeconds)) : "Sistema desativado"}</text>
-
-  <text x="70" y="458" fill="rgba(255,255,255,0.7)" font-size="18" font-weight="700" font-family="Arial, sans-serif">Bio</text>
-  ${bioLines.map((line, index) => `<text x="70" y="${486 + index * 22}" fill="#ffffff" font-size="18" font-family="Arial, sans-serif">${escapeXml(line)}</text>`).join("")}
-
-  <rect x="690" y="54" width="240" height="320" rx="28" fill="rgba(0,0,0,0.16)" stroke="rgba(255,255,255,0.12)"/>
-  <rect x="750" y="60" width="210" height="210" rx="28" fill="rgba(255,255,255,0.06)" stroke="url(#accentGlow)" stroke-width="4" transform="rotate(8 855 165)"/>
-  <rect x="762" y="72" width="176" height="176" rx="20" fill="rgba(0,0,0,0.2)" stroke="rgba(255,255,255,0.12)"/>
-  ${avatarBlock}
-
-  <text x="810" y="330" fill="${accent}" font-size="34" font-weight="700" font-family="Arial, sans-serif">${escapeXml(user.username.slice(0, 14))}</text>
-  <text x="762" y="366" fill="rgba(255,255,255,0.8)" font-size="16" font-family="Arial, sans-serif">ID: ${escapeXml(user.id)}</text>
-  <text x="762" y="392" fill="rgba(255,255,255,0.6)" font-size="14" font-family="Arial, sans-serif">Servidor: ${escapeXml(guild.name)}</text>
 </svg>`;
 }
 
 function renderAvatarFallback(user) {
   const initials = getInitials(user.username);
   return `
-    <rect x="762" y="72" width="176" height="176" rx="20" fill="#111826" />
-    <circle cx="850" cy="160" r="62" fill="rgba(255,255,255,0.08)" />
-    <text x="850" y="170" text-anchor="middle" fill="#ffffff" font-size="54" font-weight="700" font-family="Arial, sans-serif">${escapeXml(initials)}</text>
+    <rect x="62" y="84" width="296" height="312" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(97,158,255,0.8)" stroke-width="4" />
+    <circle cx="210" cy="240" r="76" fill="rgba(255,255,255,0.08)" />
+    <text x="210" y="257" text-anchor="middle" fill="#ffffff" font-size="64" font-weight="700" font-family="Arial, sans-serif">${escapeXml(initials)}</text>
   `;
 }
 

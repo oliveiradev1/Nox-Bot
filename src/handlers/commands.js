@@ -272,7 +272,7 @@ async function handleMessageCreate(message) {
       setTimeout(() => message.delete().catch(() => null), 3000);
       return sent;
     }
-    const sent = await sendTemporaryMessage(message.channel, { content: plainText, embeds: [embed] }, 15_000);
+    const sent = await sendTemporaryMessage(message.channel, { embeds: [embed] }, 15_000);
     setTimeout(() => message.delete().catch(() => null), 3000);
     return sent;
   }
