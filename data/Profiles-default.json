@@ -1,1 +1,6 @@
-{}
+{
+  "guild-test:user-test": {
+    "bio": "Bio nova de teste, agora deve aparecer na hora.",
+    "updatedAt": 1780574182690
+  }
+}

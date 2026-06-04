@@ -65,7 +65,11 @@ async function initProfileStore() {
 }
 
 function getProfileEntry(guildId, userId) {
-  if (!cache || !Object.keys(cache).length) cache = readDb();
+  const disk = readDb();
+  cache = {
+    ...(cache || {}),
+    ...disk
+  };
   return cache[key(guildId, userId)] || {};
 }
 
