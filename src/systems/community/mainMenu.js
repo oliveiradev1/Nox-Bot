@@ -12,13 +12,10 @@ function communityMenu(config, requester, botUser, panelHeader) {
       { label: "Pontuação Staff", value: "staffScore" },
       { label: "Sugestão", value: "suggestion" },
       { label: "Sorteio", value: "giveaway" },
-      { label: "Rank's", value: "ranks" }
+      { label: "Ranks", value: "ranks" },
+      { label: "Badge Perfil", value: "profile_badges" }
     );
   return { embeds: [panelHeader(config, requester, botUser)], components: [new ActionRowBuilder().addComponents(select)] };
 }
 
 module.exports = { communityMenu };
-
-
-
-

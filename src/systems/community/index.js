@@ -10,6 +10,7 @@ const {
 const { communitySuggestionMenu } = require("./suggestionMenu");
 const { communityGiveawayMenu, communityGiveawayRequirementsMenu, communityGiveawayEmbedMenu } = require("./giveawayMenu");
 const { communityStaffScoreMenu, communityStaffScoreAreaTypeMenu, communityStaffScoreEmbedMenu } = require("./staffScoreMenu");
+const { communityProfileBadgeMenu } = require("./profileBadgeMenu");
 const { communitySoonMenu } = require("./soonMenu");
 const {
   communityRanksMenu,
@@ -44,6 +45,7 @@ function communitySectionMenu(config, section, panelHeader, botUser = null) {
   if (section === "ranks_settings") return communityRanksSettingsMenu(config, c.ranks || {});
   if (section === "ranks_userpanel") return communityRanksUserPanelMenu(config, c.ranks || {});
   if (section === "ranks_levelup") return communityRanksLevelUpMenu(config, c.ranks || {});
+  if (section === "profile_badges") return communityProfileBadgeMenu(config, c.profileBadges || {}, panelHeader);
   return communitySoonMenu(config, section);
 }
 

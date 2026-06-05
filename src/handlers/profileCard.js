@@ -1,6 +1,6 @@
 const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { getGuildConfig } = require("../database/guildStore");
-const { getProfileEntry: getStoredProfileEntry, saveProfileBio } = require("../database/profileStore");
+const { getProfileEntry: getStoredProfileEntry, saveProfileBio, saveProfileBadges } = require("../database/profileStore");
 const { normalizeColor } = require("../utils/discord");
 const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
 const { renderProfileCard } = require("../cards/profile/generate");
@@ -23,11 +23,7 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   const callSeconds = persistedCallSeconds + (member?.voice?.channelId ? runtime.cacheSeconds : 0);
   const joinDate = member?.joinedAt || null;
   const bio = String(profile.bio || "").trim() || "Sem bio cadastrada.";
-  const badges = buildBadges(user, member);
-
-  console.log(
-    `[profile] guild=${guild.id} user=${user.id} source=${profileOverride ? "override" : "store"} bio=${JSON.stringify(bio)}`
-  );
+  const badges = buildBadgesV2(user, member, profile, config);
 
   const avatarDataUri = await getAvatarDataUri(user.displayAvatarURL({ extension: "png", size: 256 }))
     .catch(() => null);
@@ -51,6 +47,7 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
     formattedCall: formatDurationCompact(callSeconds),
     shortTag: getShortTag(user),
     bio,
+    boostedSince: member?.premiumSince || null,
     badges
   }).catch(error => {
     console.error("profile card render failed:", error?.message || error);
@@ -71,9 +68,97 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   return { files: [file], components };
 }
 
+function buildBadgesV2(user, member, profile, config) {
+  const badges = [];
+  const flags = [
+    ...(user.flags?.toArray?.() || []),
+    ...(user.publicFlags?.toArray?.() || [])
+  ];
+
+  const flagMap = {
+    ActiveDeveloper: { label: "Dev Ativo", kind: "asset", assetKey: "developer" },
+    BugHunterLevel1: { label: "Caçador de Bugs", kind: "asset", assetKey: "bughunter_1" },
+    BugHunterLevel2: { label: "Caçador de Bugs II", kind: "asset", assetKey: "bughunter_2" },
+    CertifiedModerator: { label: "Mod Certificado", kind: "emoji", emoji: "🛡️" },
+    HypeSquad: { label: "HypeSquad", kind: "asset", assetKey: "hypesquad_events" },
+    HypeSquadOnlineHouse1: { label: "Bravery", kind: "asset", assetKey: "bravery" },
+    HypeSquadOnlineHouse2: { label: "Brilliance", kind: "asset", assetKey: "brilliance" },
+    HypeSquadOnlineHouse3: { label: "Balance", kind: "asset", assetKey: "balance" },
+    Partner: { label: "Parceiro", kind: "asset", assetKey: "partner" },
+    PremiumEarlySupporter: { label: "Early Supporter", kind: "asset", assetKey: "early_supporter" },
+    Staff: { label: "Discord Staff", kind: "asset", assetKey: "staff" }
+  };
+
+  flagMap.VerifiedBot = { label: "Bot Verificado", kind: "emoji", emoji: "🤖" };
+  flagMap.VerifiedBotDeveloper = { label: "Bot Dev", kind: "emoji", emoji: "🧩" };
+
+  for (const flag of flags) {
+    if (flagMap[flag] && !badges.some(item => item.label === flagMap[flag].label)) badges.push(flagMap[flag]);
+  }
+
+  if (member?.premiumSince) {
+    badges.push({ label: "Impulsionando", kind: "asset", assetKey: getBoostBadgeAssetKey(member.premiumSince) });
+  }
+  if (Number(user.premiumType || 0) > 0) {
+    badges.push({ label: "Nitro", kind: "asset", assetKey: "nitro" });
+  }
+
+  const definitions = Array.isArray(config?.community?.profileBadges?.definitions) ? config.community.profileBadges.definitions : [];
+  const definitionMap = new Map(definitions.map(def => [String(def.id || "").trim(), def]));
+  const assignedIds = Array.isArray(profile?.badgeIds)
+    ? profile.badgeIds
+    : Array.isArray(profile?.customBadgeIds)
+      ? profile.customBadgeIds
+      : [];
+
+  for (const badgeId of assignedIds) {
+    const definition = definitionMap.get(String(badgeId || "").trim());
+    if (!definition) continue;
+    const customBadge = buildCustomBadge(definition);
+    if (customBadge && !badges.some(item => item.id === customBadge.id)) badges.push(customBadge);
+  }
+
+  const priority = {
+    Nitro: 0,
+    Impulsionando: 1,
+    HypeSquad: 2,
+    "Early Supporter": 3,
+    "Dev Ativo": 4,
+    "Caçador de Bugs": 5
+  };
+
+  return badges
+    .sort((left, right) => (priority[left.label] ?? 99) - (priority[right.label] ?? 99))
+    .slice(0, 20);
+}
+
+function buildCustomBadge(definition) {
+  const id = String(definition?.id || "").trim();
+  if (!id) return null;
+  const name = String(definition?.name || id).trim().slice(0, 64) || id;
+  const emoji = String(definition?.emoji || "").trim();
+  const emojiUrl = String(definition?.emojiUrl || "").trim();
+  if (emojiUrl) return { id, label: name, kind: "image", src: emojiUrl, custom: true };
+  if (emoji) return { id, label: name, kind: "emoji", emoji, custom: true };
+  return { id, label: name, kind: "emoji", emoji: "⭐", custom: true };
+}
+
+function getBoostBadgeAssetKey(boostedSince) {
+  if (!boostedSince) return "boosting_1";
+  const started = new Date(boostedSince);
+  if (Number.isNaN(started.getTime())) return "boosting_1";
+  const now = new Date();
+  const months = Math.max(0, (now.getUTCFullYear() - started.getUTCFullYear()) * 12 + (now.getUTCMonth() - started.getUTCMonth()));
+  const tier = Math.max(1, Math.min(9, months + 1));
+  return `boosting_${tier}`;
+}
+
 function buildBadges(user, member) {
   const badges = [];
-  const flags = user.flags?.toArray?.() || [];
+  const flags = [
+    ...(user.flags?.toArray?.() || []),
+    ...(user.publicFlags?.toArray?.() || [])
+  ];
   const flagMap = {
     ActiveDeveloper: { label: "Dev Ativo", icon: "🛠️" },
     BugHunterLevel1: { label: "Caçador de Bugs", icon: "🐞" },
@@ -88,8 +173,11 @@ function buildBadges(user, member) {
     Staff: { label: "Discord Staff", icon: "🏢" }
   };
 
+  flagMap.VerifiedBot = { label: "Bot Verificado", icon: "🤖" };
+  flagMap.VerifiedBotDeveloper = { label: "Bot Dev", icon: "🧩" };
+
   for (const flag of flags) {
-    if (flagMap[flag]) badges.push(flagMap[flag]);
+    if (flagMap[flag] && !badges.some(item => item.label === flagMap[flag].label)) badges.push(flagMap[flag]);
   }
 
   if (member?.premiumSince) badges.push({ label: "Impulsionando", icon: "💎" });
@@ -106,7 +194,7 @@ function buildBadges(user, member) {
 
   return badges
     .sort((left, right) => (priority[left.label] ?? 99) - (priority[right.label] ?? 99))
-    .slice(0, 5);
+    .slice(0, 12);
 }
 
 async function getAvatarDataUri(url) {
@@ -382,5 +470,6 @@ function getShortTag(user) {
 module.exports = {
   buildProfileCard,
   getStoredProfileEntry,
-  saveProfileBio
+  saveProfileBio,
+  saveProfileBadges
 };

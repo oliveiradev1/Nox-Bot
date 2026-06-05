@@ -25,14 +25,51 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-function badgeMarkup(badges = []) {
-  return badges.slice(0, 4).map((badge, index) => {
-    const iconColor = badgeColors[index] || badgeColors[badgeColors.length - 1];
-    return `<div class="badge" style="color:${iconColor}"><img class="badge-icon" src="${badgeIconDataUri(badge)}" alt="" />${escapeHtml(badge.label)}</div>`;
+const BADGE_ASSET_URLS = {
+  nitro: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/nitro.png",
+  boosting_1: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_1.png",
+  boosting_2: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_2.png",
+  boosting_3: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_3.png",
+  boosting_4: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_4.png",
+  boosting_5: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_5.png",
+  boosting_6: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_6.png",
+  boosting_7: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_7.png",
+  boosting_8: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_8.png",
+  boosting_9: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/boosting_9.png",
+  bravery: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/bravery.png",
+  brilliance: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/brilliance.png",
+  balance: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/balance.png",
+  bughunter_1: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/bughunter_1.png",
+  bughunter_2: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/bughunter_2.png",
+  developer: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/developer.png",
+  early_supporter: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/early_supporter.png",
+  hypesquad_events: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/hypesquad_events.png",
+  partner: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/partner.png",
+  staff: "https://raw.githubusercontent.com/Debuggingss/discord-badges/master/pngs_named/staff.png"
+};
+
+function badgeMarkup(badges = [], boostedSince = null) {
+  return badges.map(badge => {
+    if (badge?.kind === "image" && badge.src) {
+      return `<div class="badge"><img class="badge-icon" src="${escapeHtml(badge.src)}" alt="" /></div>`;
+    }
+    if (badge?.kind === "emoji" && badge.emoji) {
+      return `<div class="badge"><span class="badge-emoji">${escapeHtml(badge.emoji)}</span></div>`;
+    }
+
+    const assetKey = getBadgeAssetKey(badge, boostedSince);
+    const src = BADGE_ASSET_URLS[assetKey];
+    if (!src) return "";
+    return `<div class="badge"><img class="badge-icon" src="${src}" alt="" /></div>`;
   }).join("");
 }
 
-const badgeColors = ["#a12c2c", "#c06a6a", "#a9a9a9", "#7e7e7e", "#8f1f1f"];
+function splitBadges(badges = []) {
+  return {
+    discordBadges: badges.filter(badge => !badge?.custom),
+    customBadges: badges.filter(badge => badge?.custom)
+  };
+}
 
 function statMarkup(stats = []) {
   return stats.map(stat => `
@@ -49,6 +86,39 @@ function imageMarkup(source, fallbackText, fallbackClass) {
   }
   const initials = String(fallbackText || "U").split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() || "").join("") || "U";
   return `<div class="${fallbackClass}">${escapeHtml(initials)}</div>`;
+}
+
+function getBadgeAssetKey(badge, boostedSince) {
+  const label = String(badge?.label || "").toLowerCase();
+  const assetKey = String(badge?.assetKey || "").trim();
+  if (assetKey) return assetKey;
+  if (label.includes("nitro")) return "nitro";
+  if (label.includes("impulsion")) return getBoostBadgeAssetKey(boostedSince);
+  if (label.includes("dev") && label.includes("ativo")) return "developer";
+  if (label.includes("bug") && label.includes("ii")) return "bughunter_2";
+  if (label.includes("bug")) return "bughunter_1";
+  if (label.includes("bravery")) return "bravery";
+  if (label.includes("brilliance")) return "brilliance";
+  if (label.includes("balance")) return "balance";
+  if (label.includes("early")) return "early_supporter";
+  if (label.includes("parceir")) return "partner";
+  if (label.includes("staff")) return "staff";
+  if (label.includes("hypesquad") && label.includes("events")) return "hypesquad_events";
+  if (label.includes("hypesquad")) return "hypesquad_events";
+  if (label === "bot verificado") return null;
+  if (label === "bot dev") return null;
+  if (label === "mod certificado") return null;
+  return null;
+}
+
+function getBoostBadgeAssetKey(boostedSince) {
+  if (!boostedSince) return "boosting_1";
+  const started = new Date(boostedSince);
+  if (Number.isNaN(started.getTime())) return "boosting_1";
+  const now = new Date();
+  const months = Math.max(0, (now.getUTCFullYear() - started.getUTCFullYear()) * 12 + (now.getUTCMonth() - started.getUTCMonth()));
+  const tier = Math.max(1, Math.min(9, months + 1));
+  return `boosting_${tier}`;
 }
 
 function badgeIconDataUri(badge) {
@@ -91,9 +161,11 @@ function badgeIconDataUri(badge) {
 
 async function renderProfileCard(data) {
   const { html, css } = await readTemplate();
+  const { discordBadges, customBadges } = splitBadges(data.badges);
   const replacements = {
     CSS: css,
-    BADGES: badgeMarkup(data.badges),
+    DISCORD_BADGES: badgeMarkup(discordBadges, data.boostedSince),
+    CUSTOM_BADGES: badgeMarkup(customBadges, data.boostedSince),
     LEFT_AVATAR: imageMarkup(data.avatarDataUri, data.displayName || data.user.username, "avatar"),
     RIGHT_AVATAR: imageMarkup(data.avatarDataUri, data.displayName || data.user.username, "avatar"),
     SERVER_ICON: imageMarkup(data.guildIconDataUri, data.guild?.name || "S", "server-avatar"),

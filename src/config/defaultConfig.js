@@ -270,7 +270,7 @@ function defaultGuildConfig() {
         requiresMessages: false,
         embed: {
           title: "Título",
-          description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+          description: "Todos os campos vazios não irão aparecer ao enviar a mensagem.",
           image: null,
           thumbnail: null,
           color: "#2B6CFF"
@@ -289,7 +289,7 @@ function defaultGuildConfig() {
         customAreas: [],
         rankEmbed: {
           title: "Título",
-          description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+          description: "Todos os campos vazios não irão aparecer ao enviar a mensagem.",
           image: null,
           thumbnail: null,
           color: "#2B6CFF"
@@ -331,6 +331,11 @@ function defaultGuildConfig() {
           logChannelId: null
         },
         profiles: {},
+        profileBadges: {
+          enabled: false,
+          definitions: [],
+          assignments: {}
+        },
         levelUp: {
           enabled: false,
           channelId: null,

@@ -121,8 +121,20 @@ async function saveProfileBio(guildId, userId, bio) {
   });
 }
 
+async function saveProfileBadges(guildId, userId, badgeIds) {
+  const normalizedBadgeIds = [...new Set((Array.isArray(badgeIds) ? badgeIds : [])
+    .map(id => String(id || "").trim())
+    .filter(Boolean))].slice(0, 12);
+
+  return saveProfileEntry(guildId, userId, {
+    badgeIds: normalizedBadgeIds
+  });
+}
+
 module.exports = {
   getProfileEntry,
   initProfileStore,
-  saveProfileBio
+  saveProfileBio,
+  saveProfileBadges,
+  saveProfileEntry
 };

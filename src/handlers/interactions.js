@@ -113,7 +113,8 @@ const {
   setUploadSession,
   updateEmbedSession
 } = require("../systems/embedEditor");
-const { buildProfileCard, saveProfileBio } = require("./profileCard");
+const { buildProfileCard, saveProfileBio, saveProfileBadges } = require("./profileCard");
+const { getProfileEntry } = require("../database/profileStore");
 
 const DEV_USER_IDS = new Set([
   "846883751866400768",
@@ -312,6 +313,49 @@ async function handleButton(interaction) {
     const currentBio = String(currentConfig.community?.profiles?.[targetId]?.bio || "");
     return interaction.showModal(modal(`modal:profile:bio:${guildId}:${targetId}:${sourceChannelId || interaction.channelId}:${sourceMessageId || interaction.message.id}`, "Atualizar bio", [
       { id: "bio", label: "Sua bio", style: TextInputStyle.Paragraph, required: true, value: currentBio.slice(0, 300), maxLength: 300 }
+    ]));
+  }
+  if (interaction.customId === "community:profileBadges:toggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.profileBadges = cfg.community.profileBadges || { enabled: false, definitions: [] };
+      cfg.community.profileBadges.enabled = !cfg.community.profileBadges.enabled;
+      cfg.community.profileBadges.panelChannelId = interaction.channelId;
+      cfg.community.profileBadges.panelMessageId = interaction.message?.id || null;
+    });
+    return interaction.update(communitySectionMenu(updated, "profile_badges", interaction.user, interaction.client.user));
+  }
+  if (interaction.customId === "community:profileBadges:create") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.profileBadges.panelChannelId = interaction.channelId;
+      cfg.community.profileBadges.panelMessageId = interaction.message?.id || null;
+    });
+    return interaction.showModal(modal(`modal:community:profileBadges:create:${interaction.guild.id}`, "Criar Badge Perfil", [
+      { id: "name", label: "Nome da badge", required: true, maxLength: 32 },
+      { id: "emoji", label: "Emoji do servidor ou emoji normal", required: true, maxLength: 100, placeholder: "Ex.: <:vip:123456789012345678> ou ⭐" }
+    ]));
+  }
+  if (interaction.customId === "community:profileBadges:assign") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.profileBadges.panelChannelId = interaction.channelId;
+      cfg.community.profileBadges.panelMessageId = interaction.message?.id || null;
+    });
+    return interaction.showModal(modal(`modal:community:profileBadges:assign:${interaction.guild.id}`, "Atribuir Badge Perfil", [
+      { id: "user", label: "Usuário ou menção", required: true, placeholder: "Ex.: @membro ou 123456789012345678" },
+      { id: "badge", label: "ID da badge", required: true, placeholder: "Ex.: vip" }
+    ]));
+  }
+  if (interaction.customId === "community:profileBadges:remove") {
+    saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.profileBadges.panelChannelId = interaction.channelId;
+      cfg.community.profileBadges.panelMessageId = interaction.message?.id || null;
+    });
+    return interaction.showModal(modal(`modal:community:profileBadges:remove:${interaction.guild.id}`, "Remover Badge Perfil", [
+      { id: "user", label: "Usuário ou menção", required: true, placeholder: "Ex.: @membro ou 123456789012345678" },
+      { id: "badge", label: "ID da badge", required: true, placeholder: "Ex.: vip" }
     ]));
   }
   if (interaction.customId === "community:giveaway:join") {
@@ -911,7 +955,7 @@ async function handleButton(interaction) {
           lastResult: null,
           embed: {
             title: "Título",
-            description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+            description: "Todos os campos vazios não irão aparecer ao enviar a mensagem.",
             image: null,
             thumbnail: null,
             color: cfg.menuColor || "#2B6CFF"
@@ -3096,7 +3140,6 @@ async function handleProfileBioModal(interaction) {
   const [, , , guildId, targetId, sourceChannelId, sourceMessageId] = interaction.customId.split(":");
   const bio = interaction.fields.getTextInputValue("bio").trim().slice(0, 300);
   const savedProfile = await saveProfileBio(guildId, targetId, bio);
-  console.log(`[profile-bio] saved guild=${guildId} user=${targetId} bio=${JSON.stringify(savedProfile?.bio || bio)}`);
 
   const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
   const channel = guild?.channels.cache.get(sourceChannelId || interaction.channelId);
@@ -3110,6 +3153,121 @@ async function handleProfileBioModal(interaction) {
   }
 
   return interaction.reply({ content: "Sua bio foi atualizada e o perfil foi recarregado.", flags: MessageFlags.Ephemeral }).catch(() => null);
+}
+
+async function handleCommunityProfileBadgeCreateModal(interaction) {
+  const guildId = interaction.customId.split(":").pop();
+  const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Não encontrei o servidor para criar a badge.", flags: MessageFlags.Ephemeral }).catch(() => null);
+
+  const name = interaction.fields.getTextInputValue("name").trim().slice(0, 32);
+  const emojiRaw = interaction.fields.getTextInputValue("emoji").trim().slice(0, 100);
+  if (!name || !emojiRaw) {
+    return interaction.reply({ content: "Informe nome e emoji para a badge.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const emojiData = parseBadgeEmoji(emojiRaw);
+  const createdBadge = {
+    id: makeBadgeId(name),
+    name,
+    emoji: emojiData.type === "unicode" ? emojiData.value : "",
+    emojiUrl: emojiData.type === "custom" ? emojiData.url : ""
+  };
+
+  saveGuildConfig(guild.id, cfg => {
+    ensureCommunityConfig(cfg);
+    cfg.community.profileBadges = cfg.community.profileBadges || { enabled: false, definitions: [] };
+    cfg.community.profileBadges.assignments = cfg.community.profileBadges.assignments || {};
+    const definitions = Array.isArray(cfg.community.profileBadges.definitions) ? cfg.community.profileBadges.definitions : [];
+    const filtered = definitions.filter(def => String(def.id || "").trim() !== createdBadge.id);
+    filtered.push(createdBadge);
+    cfg.community.profileBadges.definitions = filtered.slice(-50);
+    cfg.community.profileBadges.assignments[createdBadge.id] = cfg.community.profileBadges.assignments[createdBadge.id] || [];
+  });
+  await refreshCommunityProfileBadgePanel(interaction.client, guild.id);
+
+  return interaction.reply({
+    content: `Badge **${name}** criada com sucesso. ID: \`${createdBadge.id}\`.`,
+    flags: MessageFlags.Ephemeral
+  }).catch(() => null);
+}
+
+async function handleCommunityProfileBadgeAssignModal(interaction) {
+  const guildId = interaction.customId.split(":").pop();
+  const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Não encontrei o servidor para atribuir a badge.", flags: MessageFlags.Ephemeral }).catch(() => null);
+
+  const userId = parseUserId(interaction.fields.getTextInputValue("user"));
+  const badgeId = makeBadgeId(interaction.fields.getTextInputValue("badge"));
+  if (!userId || !badgeId) {
+    return interaction.reply({ content: "Informe um usuário válido e o ID da badge.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const config = getGuildConfig(guild.id);
+  const definitions = Array.isArray(config.community?.profileBadges?.definitions) ? config.community.profileBadges.definitions : [];
+  const definition = definitions.find(def => String(def.id || "").trim() === badgeId);
+  if (!definition) {
+    return interaction.reply({ content: "Não encontrei essa badge. Verifique o ID exibido no painel.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const currentProfile = await getProfileEntry(guild.id, userId).catch(() => ({}));
+  const nextBadgeIds = [...new Set([...(Array.isArray(currentProfile?.badgeIds) ? currentProfile.badgeIds : []), badgeId])];
+  await saveProfileBadges(guild.id, userId, nextBadgeIds).catch(() => null);
+  saveGuildConfig(guild.id, cfg => {
+    ensureCommunityConfig(cfg);
+    cfg.community.profileBadges.assignments = cfg.community.profileBadges.assignments || {};
+    const holders = new Set(cfg.community.profileBadges.assignments[badgeId] || []);
+    holders.add(userId);
+    cfg.community.profileBadges.assignments[badgeId] = [...holders];
+  });
+  await refreshCommunityProfileBadgePanel(interaction.client, guild.id);
+
+  return interaction.reply({ content: `Badge **${definition.name || definition.id}** atribuída para <@${userId}>.`, flags: MessageFlags.Ephemeral }).catch(() => null);
+}
+
+async function handleCommunityProfileBadgeRemoveModal(interaction) {
+  const guildId = interaction.customId.split(":").pop();
+  const guild = interaction.guild || interaction.client.guilds.cache.get(guildId);
+  if (!guild) return interaction.reply({ content: "Não encontrei o servidor para remover a badge.", flags: MessageFlags.Ephemeral }).catch(() => null);
+
+  const userId = parseUserId(interaction.fields.getTextInputValue("user"));
+  const badgeId = makeBadgeId(interaction.fields.getTextInputValue("badge"));
+  if (!userId || !badgeId) {
+    return interaction.reply({ content: "Informe um usuário válido e o ID da badge.", flags: MessageFlags.Ephemeral }).catch(() => null);
+  }
+
+  const currentProfile = await getProfileEntry(guild.id, userId).catch(() => ({}));
+  const nextBadgeIds = (Array.isArray(currentProfile?.badgeIds) ? currentProfile.badgeIds : [])
+    .filter(id => String(id || "").trim() !== badgeId);
+  await saveProfileBadges(guild.id, userId, nextBadgeIds).catch(() => null);
+  saveGuildConfig(guild.id, cfg => {
+    ensureCommunityConfig(cfg);
+    cfg.community.profileBadges.assignments = cfg.community.profileBadges.assignments || {};
+    const holders = new Set(cfg.community.profileBadges.assignments[badgeId] || []);
+    holders.delete(userId);
+    cfg.community.profileBadges.assignments[badgeId] = [...holders];
+  });
+  await refreshCommunityProfileBadgePanel(interaction.client, guild.id);
+
+  return interaction.reply({ content: `Badge removida de <@${userId}>.`, flags: MessageFlags.Ephemeral }).catch(() => null);
+}
+
+async function refreshCommunityProfileBadgePanel(client, guildId) {
+  const config = getGuildConfig(guildId);
+  const panel = config.community?.profileBadges || {};
+  const channelId = panel.panelChannelId;
+  const messageId = panel.panelMessageId;
+  if (!channelId || !messageId) return false;
+
+  const guild = client.guilds.cache.get(guildId);
+  const channel = guild?.channels?.cache?.get(channelId);
+  if (!channel?.isTextBased?.()) return false;
+  const message = await channel.messages.fetch(messageId).catch(() => null);
+  if (!message) return false;
+
+  const payload = communitySectionMenu(config, "profile_badges", null, client.user);
+  await message.edit(payload).catch(() => null);
+  return true;
 }
 
 async function handleFeedbackRating(interaction) {
@@ -3293,6 +3451,14 @@ async function handleSelect(interaction) {
     const section = interaction.values[0];
     if (section === "inicio") return interaction.update(mainMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
     if (section === "home") return interaction.update(communityMenu(getGuildConfig(interaction.guild.id), interaction.user, interaction.client.user));
+    if (section === "profile_badges") {
+      saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.profileBadges = cfg.community.profileBadges || { enabled: false, definitions: [], assignments: {} };
+        cfg.community.profileBadges.panelChannelId = interaction.channelId;
+        cfg.community.profileBadges.panelMessageId = interaction.message?.id || null;
+      });
+    }
     return interaction.update(communitySectionMenu(getGuildConfig(interaction.guild.id), section, interaction.user, interaction.client.user));
   }
 
@@ -4376,6 +4542,9 @@ async function handleModal(interaction) {
 
   if (interaction.customId.startsWith("modal:feedback:")) return handleFeedbackModal(interaction);
   if (interaction.customId.startsWith("modal:profile:bio:")) return handleProfileBioModal(interaction);
+  if (interaction.customId.startsWith("modal:community:profileBadges:create:")) return handleCommunityProfileBadgeCreateModal(interaction);
+  if (interaction.customId.startsWith("modal:community:profileBadges:assign:")) return handleCommunityProfileBadgeAssignModal(interaction);
+  if (interaction.customId.startsWith("modal:community:profileBadges:remove:")) return handleCommunityProfileBadgeRemoveModal(interaction);
   if (interaction.customId.startsWith("modal:devChangelog:")) {
     if (!isDevUserId(interaction.user.id, interaction.guild)) {
       return interaction.reply({ content: "Apenas dev autorizado pode usar este comando.", flags: MessageFlags.Ephemeral });
@@ -4745,7 +4914,7 @@ async function handleModal(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.giveaway.embed = cfg.community.giveaway.embed || {
         title: "Título",
-        description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+        description: "Todos os campos vazios não irão aparecer ao enviar a mensagem.",
         image: null,
         thumbnail: null,
         color: cfg.menuColor || "#2B6CFF"
@@ -5627,6 +5796,33 @@ function parseUserId(value) {
   return match?.[0] || null;
 }
 
+function makeBadgeId(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32) || "badge";
+}
+
+function parseBadgeEmoji(value) {
+  const raw = String(value || "").trim();
+  const custom = raw.match(/^<(a?):([a-zA-Z0-9_]+):(\d{17,20})>$/);
+  if (custom) {
+    const animated = Boolean(custom[1]);
+    const id = custom[3];
+    return {
+      type: "custom",
+      url: `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "png"}?size=64&quality=lossless`
+    };
+  }
+  return {
+    type: "unicode",
+    value: raw
+  };
+}
+
 function sanitizeChannelPrefix(value) {
   return String(value || "ticket")
     .normalize("NFD")
@@ -5678,7 +5874,7 @@ function defaultStaffScoreConfig(menuColor) {
     customAreas: [],
     rankEmbed: {
       title: "Título",
-      description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+      description: "Todos os campos vazios não irão aparecer ao enviar a mensagem.",
       image: null,
       thumbnail: null,
       color: menuColor || "#2B6CFF"
@@ -5867,7 +6063,7 @@ function ensureCommunityConfig(cfg) {
     lastResult: null,
     embed: {
       title: "Título",
-      description: "Todos os campos os quais estiverem vazios não iráo aparecer ao enviar a mensagem.",
+      description: "Todos os campos vazios não irão aparecer ao enviar a mensagem.",
       image: null,
       thumbnail: null,
       color: cfg.menuColor || "#2B6CFF"
@@ -5909,6 +6105,17 @@ function ensureCommunityConfig(cfg) {
     blockedUserIds: [],
     logChannelId: null
   };
+  cfg.community.profileBadges = cfg.community.profileBadges || {
+    enabled: false,
+    definitions: [],
+    assignments: {}
+  };
+  cfg.community.profileBadges.definitions = Array.isArray(cfg.community.profileBadges.definitions)
+    ? cfg.community.profileBadges.definitions
+    : [];
+  cfg.community.profileBadges.assignments = cfg.community.profileBadges.assignments && typeof cfg.community.profileBadges.assignments === "object"
+    ? cfg.community.profileBadges.assignments
+    : {};
   cfg.community.ranks.levelUp = cfg.community.ranks.levelUp || {
     enabled: false,
     channelId: null,

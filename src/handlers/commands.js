@@ -29,6 +29,7 @@ const { getRecentErrors } = require("../systems/errorStore");
 const { alertIncident, isTrustedActor } = require("../systems/security/ops");
 const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
 const { buildProfileCard, saveProfileBio } = require("./profileCard");
+const { getProfileEntry, saveProfileBadges } = require("../database/profileStore");
 const {
   createEmbedSession,
   createNewEmbedSession,
@@ -47,6 +48,21 @@ const DEV_USER_IDS = new Set([
   "880169129242407014"
 ]);
 const commandRateMap = new Map();
+
+async function refreshProfileBadgePanel(guild) {
+  const config = getGuildConfig(guild.id);
+  const panel = config.community?.profileBadges || {};
+  const channelId = panel.panelChannelId;
+  const messageId = panel.panelMessageId;
+  if (!channelId || !messageId) return false;
+
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel?.isTextBased?.()) return false;
+  const message = await channel.messages.fetch(messageId).catch(() => null);
+  if (!message) return false;
+  await message.edit(communitySectionMenu(config, "profile_badges", null, guild.client.user)).catch(() => null);
+  return true;
+}
 
 async function handleMessageCreate(message) {
   if (!message.guild || message.author.bot) return;
@@ -190,6 +206,50 @@ async function handleMessageCreate(message) {
 
   if (cmd === "help") {
     return message.reply({ embeds: [helpEmbed(message, config)] }).catch(() => null);
+  }
+
+  if (cmd === "addbadge" || cmd === "removerbadge") {
+    if (!hasMenuAccess(message.member)) {
+      return message.reply(`${message.member}, você não tem acesso ao painel. Peça para alguém que tenha permissão liberar você com \`${config.prefix}perm add @usuário\`.`).catch(() => null);
+    }
+
+    const args = message.content.slice(config.prefix.length).trim().split(/\s+/);
+    const targetId = message.mentions.users.first()?.id || parseUserId(args[1]);
+    const badgeTokens = args.slice(2);
+    const badgeName = normalizeBadgeNameFromArgs(badgeTokens);
+    const badgeId = normalizeBadgeId(badgeName);
+
+    if (!targetId || !badgeId) {
+      return message.reply(`Use: \`${config.prefix}${cmd} @usuário id nome_da_badge\``).catch(() => null);
+    }
+
+    const badgeConfig = config.community?.profileBadges || {};
+    const definitions = Array.isArray(badgeConfig.definitions) ? badgeConfig.definitions : [];
+    const definition = definitions.find(def => matchesBadgeDefinition(def, badgeId, badgeName));
+    if (!definition) {
+      return message.reply(`Não encontrei a badge \`${badgeName}\`. Confira o ID ou o nome cadastrado no painel de badges.`).catch(() => null);
+    }
+
+    const profile = await getProfileEntry(message.guild.id, targetId).catch(() => ({}));
+    const currentIds = Array.isArray(profile?.badgeIds) ? profile.badgeIds : [];
+    const nextIds = cmd === "addbadge"
+      ? [...new Set([...currentIds, definition.id])]
+      : currentIds.filter(id => String(id || "").trim() !== String(definition.id || "").trim());
+
+    await saveProfileBadges(message.guild.id, targetId, nextIds).catch(() => null);
+    saveGuildConfig(message.guild.id, cfg => {
+      cfg.community = cfg.community || {};
+      cfg.community.profileBadges = cfg.community.profileBadges || { enabled: false, definitions: [], assignments: {} };
+      cfg.community.profileBadges.assignments = cfg.community.profileBadges.assignments || {};
+      const holders = new Set(cfg.community.profileBadges.assignments[definition.id] || []);
+      if (cmd === "addbadge") holders.add(targetId);
+      else holders.delete(targetId);
+      cfg.community.profileBadges.assignments[definition.id] = [...holders];
+    });
+    await refreshProfileBadgePanel(message.guild);
+
+    const actionText = cmd === "addbadge" ? "adicionada" : "removida";
+    return message.reply(`Badge **${definition.name || definition.id}** ${actionText} de <@${targetId}>.`).catch(() => null);
   }
 
   if (cmd === "rank") {
@@ -580,7 +640,7 @@ function isBlockedByEmergencyMode(config, cmd, userId) {
   const emergency = config.security?.emergencyMode;
   if (!emergency?.enabled) return false;
   if ((config.security?.trustedUserIds || []).includes(userId)) return false;
-  const blocked = new Set(["embed", "menu", "bot-call", "addemoji", "perm", "dev"]);
+  const blocked = new Set(["embed", "menu", "bot-call", "addemoji", "addbadge", "removerbadge", "perm", "dev"]);
   return blocked.has(cmd);
 }
 
@@ -590,7 +650,7 @@ async function hitSensitiveCommandRateLimit(message, config, cmd) {
   if (message.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) return false;
   if (isTrustedActor(config, message.author.id, false)) return false;
 
-  const sensitive = new Set(["menu", "embed", "addemoji", "perm", "bot-call", "dev"]);
+  const sensitive = new Set(["menu", "embed", "addemoji", "addbadge", "removerbadge", "perm", "bot-call", "dev"]);
   if (!sensitive.has(cmd)) return false;
 
   const limit = Math.max(2, Number(limiter.limit) || 4);
@@ -1301,41 +1361,39 @@ async function findMessageById(guild, messageId) {
 
 function helpEmbed(message, config) {
   const p = config.prefix;
-  const categories = [
-    ["Principal", [
-      [`${p}help`, "Mostra esta lista."],
-      [`${p}menu`, "Abre a central de configuração."],
-      [`${p}site`, "Mostra o link oficial da Nox Tweaks."],
-      [`${p}rank [@usuário]`, "Mostra as mensagens do rank chat do usuário."],
-      [`${p}tempo [@usuário]`, "Mostra estatísticas de tempo em call e posição no ranking."],
-      [`${p}perfil [@usuário]`, "Mostra o perfil em imagem com ranks, entrada e bio."],
-      [`${p}perfil bio <texto>`, "Define sua bio no perfil."],
-      [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
-    ]],
-    ["Música", [
-      [`${p}p <link ou nome>`, "Toca ou adiciona uma música na fila."],
-      [`${p}play <link ou nome>`, "Alias do comando de tocar música."],
-      [`${p}loop`, "Ativa/desativa loop da fila atual."],
-      [`${p}autoplay`, "Ativa/desativa recomendações baseadas na música atual."],
-      [`${p}stop`, "Para a música e limpa a fila."]
-    ]],
-    ["Administracao", [
-      [`${p}bot-call`, "Abre o painel da call 24/7."],
-      [`${p}embed`, "Abre o editor de embed."],
-      [`${p}embed editar <id_mensagem>`, "Edita uma embed enviada pelo bot."],
-      [`${p}addemoji <emoji_ou_url...> [nome]`, "Adiciona até 10 emojis."]
-    ]],
-    ["Permissões", [
-      [`${p}perm add @usuário`, "Libera acesso ao menu."],
-      [`${p}perm remove @usuário`, "Remove acesso ao menu."],
-      [`${p}perm list`, "Lista usuários liberados."]
-    ]],
-    ["Moderação", [
-      [`${p}ban @usuário [descrição]`, "Bane um usuário (requer permissão: Banir Membros)."],
-      [`${p}unban @usuário|id`, "Remove banimento (requer permissão: Banir Membros)."],
-      [`${p}mute @usuário|id <tempo>`, "Aplica timeout (requer Moderar Membros). Ex: 10s, 5m, 1h, 1d."],
-      [`${p}unmute @usuário|id`, "Remove timeout (requer permissão: Moderar Membros)."]
-    ]]
+  const administration = [
+    [`${p}bot-call`, "Abre o painel da call 24/7."],
+    [`${p}embed`, "Abre o editor de embed."],
+    [`${p}embed editar <id_mensagem>`, "Edita uma embed enviada pelo bot."],
+    [`${p}addemoji <emoji_ou_url...> [nome]`, "Adiciona até 10 emojis."],
+    [`${p}perm add @usuário`, "Libera acesso ao menu."],
+    [`${p}perm remove @usuário`, "Remove acesso ao menu."],
+    [`${p}perm list`, "Lista usuários liberados."]
+  ];
+  const moderation = [
+    [`${p}ban @usuário [descrição]`, "Bane um usuário (requer permissão: Banir Membros)."],
+    [`${p}unban @usuário|id`, "Remove banimento (requer permissão: Banir Membros)."],
+    [`${p}mute @usuário|id <tempo>`, "Aplica timeout (requer Moderar Membros). Ex: 10s, 5m, 1h, 1d."],
+    [`${p}unmute @usuário|id`, "Remove timeout (requer permissão: Moderar Membros)."]
+  ];
+  const communityPrincipal = [
+    [`${p}help`, "Mostra esta lista."],
+    [`${p}menu`, "Abre a central de configuração."],
+    [`${p}site`, "Mostra o link oficial da Nox Tweaks."],
+    [`${p}rank [@usuário]`, "Mostra as mensagens do rank chat do usuário."],
+    [`${p}tempo [@usuário]`, "Mostra estatísticas de tempo em call e posição no ranking."],
+    [`${p}perfil [@usuário]`, "Mostra o perfil em imagem com ranks, entrada e bio."],
+    [`${p}perfil bio <texto>`, "Define sua bio no perfil."],
+    [`${p}addbadge @usuário id nome_da_badge`, "Adiciona uma badge personalizada ao perfil."],
+    [`${p}removerbadge @usuário id nome_da_badge`, "Remove uma badge personalizada do perfil."],
+    [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
+  ];
+  const communityMusic = [
+    [`${p}p <link ou nome>`, "Toca ou adiciona uma música na fila."],
+    [`${p}play <link ou nome>`, "Alias do comando de tocar música."],
+    [`${p}loop`, "Ativa/desativa loop da fila atual."],
+    [`${p}autoplay`, "Ativa/desativa recomendações baseadas na música atual."],
+    [`${p}stop`, "Para a música e limpa a fila."]
   ];
   const menuResources = [
     "Tickets e painéis",
@@ -1344,23 +1402,31 @@ function helpEmbed(message, config) {
     "Segurança avançada (allowlist, quarentena, anti-massa, rate-limit, backup, emergência)",
     "Bem-vindo",
     "Auto cargo",
-    "Auto reacoes",
+    "Auto reações",
     "Auto mensagens",
-    "Personalizacao"
+    "Personalização"
   ];
 
   const description = [
-    "Esses sao os comandos reais de prefixo. As outras funcoes ficam dentro da central aberta por **menu**.",
+    "Esses são os comandos reais de prefixo. As outras funções ficam dentro da central aberta por **menu**.",
     "",
-    ...categories.flatMap(([name, commands]) => [
-      `**${name}**`,
-      ...commands.map(([command, description]) => `\`${command}\` - ${description}`),
-      ""
-    ]),
+    "**Administração**",
+    ...administration.map(([command, description]) => `\`${command}\` - ${description}`),
+    "",
+    "**Moderação**",
+    ...moderation.map(([command, description]) => `\`${command}\` - ${description}`),
+    "",
+    "**Comunidade**",
+    "**Principal**",
+    ...communityPrincipal.map(([command, description]) => `\`${command}\` - ${description}`),
+    "",
+    "**Música**",
+    ...communityMusic.map(([command, description]) => `\`${command}\` - ${description}`),
+    "",
     "**Recursos pelo menu**",
     menuResources.map(item => `\`${item}\``).join(", "),
     "",
-    `Total: **${categories.reduce((total, [, commands]) => total + commands.length, 0)} comandos de prefixo**.`
+    `Total: **${administration.length + moderation.length + communityPrincipal.length + communityMusic.length} comandos de prefixo**.`
   ].join("\n");
 
   return new EmbedBuilder()
@@ -1371,7 +1437,6 @@ function helpEmbed(message, config) {
     .setFooter({ text: `Prefixo atual: ${p}` })
     .setTimestamp();
 }
-
 function parseEmojiInput(input) {
   if (!input) return null;
   const custom = input.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
@@ -1474,6 +1539,38 @@ function parseUserId(value) {
   return match?.[0] || null;
 }
 
+function normalizeBadgeNameFromArgs(parts) {
+  const filtered = (Array.isArray(parts) ? parts : [])
+    .map(part => String(part || "").trim())
+    .filter(Boolean);
+  if (!filtered.length) return "";
+  const startIndex = filtered[0]?.toLowerCase() === "id" ? 1 : 0;
+  return filtered.slice(startIndex).join(" ").trim();
+}
+
+function normalizeBadgeId(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+}
+
+function matchesBadgeDefinition(definition, badgeId, badgeName) {
+  const definedId = normalizeBadgeId(definition?.id);
+  const definedName = normalizeBadgeId(definition?.name);
+  const wantedId = normalizeBadgeId(badgeId);
+  const wantedName = normalizeBadgeId(badgeName);
+  return Boolean(
+    (definedId && definedId === wantedId) ||
+    (definedName && definedName === wantedId) ||
+    (definedId && definedId === wantedName) ||
+    (definedName && definedName === wantedName)
+  );
+}
+
 function parseChannelId(value) {
   const match = String(value || "").match(/\d{17,20}/);
   return match?.[0] || null;
@@ -1545,18 +1642,3 @@ module.exports = {
   resolveDevRoleLevel,
   sanitizedConfigAttachment
 };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
