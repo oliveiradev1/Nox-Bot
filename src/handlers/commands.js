@@ -44,6 +44,7 @@ const {
   normalizeMemberCounterEmojis,
   parseMemberCounterEmojiInput
 } = require("../systems/community/memberCounter");
+const { syncCommunityMemberCounter } = require("../systems/community/memberCounterSync");
 const {
   defaultBlockedMessagesConfig,
   parseBlockedWordsInput,
@@ -1241,28 +1242,6 @@ async function refreshSecurityPanelFromSession(message, session, updatedConfig, 
   await panelMessage.edit(securityOptionMenu(updatedConfig, session.panelSection || section, message.client.user)).catch(() => null);
 }
 
-async function syncCommunityMemberCounter(guild) {
-  const config = getGuildConfig(guild.id);
-  const counter = config.community?.memberCounter || {};
-  if (!counter.enabled || !counter.channelId) return false;
-
-  const channel = guild.channels.cache.get(counter.channelId);
-  if (!channel?.isTextBased?.() || typeof channel.setTopic !== "function") return false;
-
-  const topic = buildMemberCounterTopic(config, guild.memberCount ?? guild.approximateMemberCount ?? 0);
-  if (!topic) return false;
-  if (String(channel.topic || "").trim() === topic) return true;
-
-  const updatedChannel = await channel.setTopic(topic).catch(() => null);
-  if (!updatedChannel && String(channel.topic || "").trim() !== topic) return false;
-  saveGuildConfig(guild.id, cfg => {
-    cfg.community = cfg.community || {};
-    cfg.community.memberCounter = cfg.community.memberCounter || defaultMemberCounterConfig();
-    cfg.community.memberCounter.lastUpdatedAt = Date.now();
-  });
-  return true;
-}
-
 function isDevCommand(content, prefix) {
   return content === "dev" || content === `${String(prefix || "").toLowerCase()}dev`;
 }
@@ -1813,6 +1792,5 @@ module.exports = {
   callPanel,
   handleMessageCreate,
   resolveDevRoleLevel,
-  syncCommunityMemberCounter,
   sanitizedConfigAttachment
 };

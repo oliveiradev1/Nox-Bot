@@ -25,8 +25,7 @@ const {
   buildDevTickets,
   canRunDevDangerousAction,
   callPanel,
-  sanitizedConfigAttachment,
-  syncCommunityMemberCounter
+  sanitizedConfigAttachment
 } = require("./commands");
 const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
 const {
@@ -120,6 +119,7 @@ const {
   defaultMemberCounterConfig,
   normalizeMemberCounterEmojis
 } = require("../systems/community/memberCounter");
+const { syncCommunityMemberCounter } = require("../systems/community/memberCounterSync");
 const { defaultInviteCleanupConfig } = require("../systems/security/inviteCleanup");
 const {
   BLOCK_MESSAGE_ACTIONS,
