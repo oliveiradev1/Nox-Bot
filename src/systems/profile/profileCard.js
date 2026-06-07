@@ -1,9 +1,9 @@
 const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder } = require("discord.js");
-const { getGuildConfig } = require("../database/guildStore");
-const { getProfileEntry: getStoredProfileEntry, saveProfileBio, saveProfileBadges, saveProfileVisuals } = require("../database/profileStore");
-const { normalizeColor } = require("../utils/discord");
-const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
-const { renderProfileCard } = require("../cards/profile/generate");
+const { getGuildConfig } = require("../../database/guildStore");
+const { getProfileEntry: getStoredProfileEntry, saveProfileBio, saveProfileBadges, saveProfileVisuals } = require("../../database/profileStore");
+const { normalizeColor } = require("../../utils/discord");
+const { getVoiceRankRuntime } = require("../../events/handlers/voiceEvents");
+const { renderProfileCard } = require("../../cards/profile/generate");
 const { getProfileImagePreset, listProfileImagePresets } = require("./assets");
 
 async function buildProfileCard(guild, member, config = getGuildConfig(guild.id), viewerId = null, profileOverride = null) {
