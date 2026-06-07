@@ -179,7 +179,7 @@ function startConfigBackupScheduler(client) {
       const last = Number(backupCfg.lastBackupAt) || 0;
       if (last && now - last < intervalMs) continue;
 
-      const backupFile = writeGuildConfigBackup(guild.id);
+      writeGuildConfigBackup(guild.id);
       saveGuildConfig(guild.id, cfg => {
         cfg.security = cfg.security || {};
         cfg.security.configBackups = cfg.security.configBackups || {};
@@ -194,7 +194,6 @@ function startConfigBackupScheduler(client) {
             `Data: <t:${Math.floor(now / 1000)}:F>`,
             `Próximo Backup: <t:${Math.floor(nextMs / 1000)}:F>`
           ].join("\n"), config.menuColor)],
-          files: [backupFile]
         }).catch(() => null);
       }
     }

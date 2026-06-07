@@ -28,7 +28,7 @@ const { runMessageSecurity } = require("../systems/security/core");
 const { getRecentErrors } = require("../systems/errorStore");
 const { alertIncident, isTrustedActor } = require("../systems/security/ops");
 const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
-const { buildProfileCard, saveProfileBio } = require("./profileCard");
+const { buildProfileCard, buildProfileImageEditor, saveProfileBio, setProfileImageSlot } = require("../systems/profile");
 const { getProfileEntry, saveProfileBadges } = require("../database/profileStore");
 const {
   createEmbedSession,
@@ -49,10 +49,7 @@ const {
   parseBlockedWordsInput,
   normalizeBlockedMessagesConfig,
   normalizeBlockedWords
-} = require("../systems/security/blockedMessages");
-const {
-  handleMusicCommand
-} = require("../systems/music/commandRouter");
+  } = require("../systems/security/blockedMessages");
 
 const DEV_USER_IDS = new Set([
   "846883751866400768",
@@ -196,6 +193,29 @@ async function handleMessageCreate(message) {
       setUploadSession(message.guild.id, message.author.id, uploadSession.type, uploadSession);
       const action = uploadSession.type === "security:blockedMessages:addWords" ? "adicionadas" : "removidas";
       return message.reply(`Palavras ${action}: **${words.length}**.`).catch(() => null);
+    }
+    if (uploadSession.type?.startsWith("profile:image:")) {
+      const slot = uploadSession.type.split(":")[2];
+      const attachment = message.attachments.first();
+      const imageUrl = attachment ? getAttachmentImageUrl(attachment) : parseImageLinks(message.content.trim())[0] || null;
+      if (!imageUrl) {
+        setUploadSession(message.guild.id, message.author.id, uploadSession.type, uploadSession);
+        return message.reply("Envie uma imagem válida como anexo ou cole um link de imagem direto.").catch(() => null);
+      }
+
+      await setProfileImageSlot(message.guild.id, message.author.id, slot, imageUrl);
+      const refreshedMember = await message.guild.members.fetch(message.author.id).catch(() => message.member);
+      const panelChannel = message.guild.channels.cache.get(uploadSession.panelChannelId || "");
+      const panelMessage = panelChannel?.isTextBased?.()
+        ? await panelChannel.messages.fetch(uploadSession.panelMessageId || "").catch(() => null)
+        : null;
+      if (panelMessage) {
+        const panelPayload = await buildProfileImageEditor(message.guild, refreshedMember, config, message.author.id).catch(() => null);
+        if (panelPayload) await panelMessage.edit(panelPayload).catch(() => null);
+      }
+
+      const label = slot === "bg" ? "fundo" : "card direito";
+      return message.reply(`Imagem do ${label} salva com sucesso. A prévia do perfil foi atualizada.`).catch(() => null);
     }
     if (uploadSession.type?.startsWith("ticket:")) {
       return handleTicketChatInput(message, uploadSession);
@@ -427,6 +447,19 @@ async function handleMessageCreate(message) {
       return sent;
     }
 
+    if (subcommand === "image") {
+      const payload = await buildProfileImageEditor(message.guild, message.member, config, message.author.id);
+      if (!payload) {
+        const sent = await sendTemporaryMessage(message.channel, { content: "Não consegui abrir o editor de imagem do perfil agora." }, 10_000);
+        setTimeout(() => message.delete().catch(() => null), 3000);
+        return sent;
+      }
+
+      const sent = await message.reply(payload).catch(() => null);
+      setTimeout(() => message.delete().catch(() => null), 3000);
+      return sent;
+    }
+
     const targetId = message.mentions.users.first()?.id || parseUserId(args[1]) || message.author.id;
     const member = await message.guild.members.fetch(targetId).catch(() => null);
     if (!member) {
@@ -442,12 +475,10 @@ async function handleMessageCreate(message) {
       return sent;
     }
 
-    const sent = await sendTemporaryMessage(message.channel, payload, 60_000);
+    const sent = await sendTemporaryMessage(message.channel, payload, 180_000);
     setTimeout(() => message.delete().catch(() => null), 3000);
     return sent;
   }
-
-  if (await handleMusicCommand({ message, config, cmd, command })) return;
 
   if (cmd === "ban") {
     if (!message.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
@@ -796,6 +827,59 @@ function buildDevPanel(guild, config, options = {}) {
   };
 }
 
+function buildDevBackupEmbed(guild, config) {
+  const backup = config.security?.configBackups || {};
+  const snapshot = backup.structureBackup || null;
+  const snapshotAt = backup.structureBackupAt ? `<t:${Math.floor(Number(backup.structureBackupAt) / 1000)}:F>` : "`Nunca`";
+  const rolesCount = Array.isArray(snapshot?.roles) ? snapshot.roles.length : 0;
+  const channelsCount = Array.isArray(snapshot?.channels) ? snapshot.channels.length : 0;
+  const emojisCount = Array.isArray(snapshot?.emojis) ? snapshot.emojis.length : 0;
+
+  return new EmbedBuilder()
+    .setTitle("Painel Dev - Restaurar Servidor")
+    .setColor(config.menuColor || "#2B6CFF")
+    .setDescription([
+      "Central de backup estrutural para salvar e reconstruir o servidor com segurança.",
+      "",
+      "Use `Salvar Backup` para atualizar o snapshot atual e `Restaurar Servidor` para aplicar uma cópia salva.",
+      "",
+      "**Resumo rápido**"
+    ].join("\n"))
+    .addFields(
+      {
+        name: "Estado",
+        value: snapshot ? "🟢 Snapshot disponível" : "🔴 Nenhum snapshot salvo",
+        inline: true
+      },
+      {
+        name: "Último backup",
+        value: snapshotAt,
+        inline: true
+      },
+      {
+        name: "Origem",
+        value: backup.structureBackupGuildId ? `\`${backup.structureBackupGuildId}\`` : "`Não definido`",
+        inline: true
+      },
+      {
+        name: "Conteúdo salvo",
+        value: [
+          `Cargos: **${rolesCount}**`,
+          `Canais: **${channelsCount}**`,
+          `Emojis: **${emojisCount}**`
+        ].join("\n"),
+        inline: false
+      },
+      {
+        name: "Aviso",
+        value: "A restauração recria a estrutura principal do servidor. Use com cuidado e apenas quando precisar recuperar o ambiente.",
+        inline: false
+      }
+    )
+    .setFooter({ text: "Painel de restauração estrutural" })
+    .setTimestamp();
+}
+
 function buildDevHomeEmbed(guild, config, options = {}) {
   const database = options.database || { online: false, type: process.env.MONGO_URI ? "MongoDB" : "JSON local", pingMs: null, error: null };
   const client = guild.client;
@@ -817,29 +901,29 @@ function buildDevHomeEmbed(guild, config, options = {}) {
     .setThumbnail((options.botUser || client.user)?.displayAvatarURL({ size: 256 }))
     .setDescription([
       options.requester ? `Solicitado por: ${options.requester}` : null,
-      "Central do desenvolvedor verificado para revisar saúde, permissão, tickets e configurações do bot.",
+      "Central interna de manutenção para revisar saúde, permissões, tickets e estado geral do bot.",
       "",
       invalid.length ? `Atenção: **${invalid.length}** ponto(s) precisam de revisão.` : "Checklist básico OK."
     ].filter(Boolean).join("\n"))
     .addFields(
-      { name: "Bot", value: [
+      { name: "📊 Bot", value: [
         `Ping WS: **${Math.round(client.ws.ping)}ms**`,
         `Uptime: **${uptime}**`,
         `Memória: **${memoryMb} MB**`,
         `Servidores: **${client.guilds.cache.size}**`
       ].join("\n"), inline: true },
-      { name: "Banco de dados", value: databaseLine, inline: true },
-      { name: "Servidor", value: [
+      { name: "🗄️ Banco de dados", value: databaseLine, inline: true },
+      { name: "🏠 Servidor", value: [
         `Nome: **${guild.name}**`,
         `Membros: **${guild.memberCount ?? "N/A"}**`,
         `Canais: **${guild.channels.cache.size}**`,
         `Tickets abertos: **${openTickets}**`
       ].join("\n"), inline: false },
-      { name: "Menu", value: [
+      { name: "👥 Menu", value: [
         `Membros adicionados: **${menuUsers.length}**`,
         menuUsers.length ? menuUsers.map(id => `<@${id}>`).slice(0, 20).join("\n") : "Nenhum usuário liberado."
       ].join("\n"), inline: false },
-      { name: "Ambiente", value: [
+      { name: "⚙️ Ambiente", value: [
         `Node: **${process.version}**`,
         `Plataforma: **${process.platform}**`,
         `PID: **${process.pid}**`,
@@ -847,14 +931,14 @@ function buildDevHomeEmbed(guild, config, options = {}) {
       ].join("\n").slice(0, 1024), inline: false }
     )
     .addFields({
-      name: "Manutenção",
+      name: "🛡️ Manutenção",
       value: maintenance.enabled
         ? `ATIVA por <@${maintenance.updatedBy || "desconhecido"}>\nMotivo: ${maintenance.reason || "Não informado"}`
         : "Desativada",
       inline: false
     })
-    .addFields({ name: "Erros recentes", value: recentErrors.length ? recentErrors.map(error => `- ${error.source}: ${error.message}`).join("\n").slice(0, 700) : "Nenhum erro registrado.", inline: false })
-    .setFooter({ text: `Node ${process.version}` })
+    .addFields({ name: "⚠️ Erros recentes", value: recentErrors.length ? recentErrors.map(error => `- ${error.source}: ${error.message}`).join("\n").slice(0, 700) : "Nenhum erro registrado.", inline: false })
+    .setFooter({ text: `Node ${process.version} • Painel dev` })
     .setTimestamp();
 }
 
@@ -863,25 +947,27 @@ function devPanelComponents(guildId, current = "inicio") {
     new StringSelectMenuBuilder()
       .setCustomId(`dev:navigate:${guildId}`)
       .setPlaceholder("Navegar no painel dev")
-      .addOptions(
-        { label: "Início", value: "inicio", default: current === "inicio" },
-        { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
-        { label: "Saúde em tempo real", value: "health", default: current === "health" },
-        { label: "Tickets", value: "tickets", default: current === "tickets" },
-        { label: "Permissões", value: "permissions", default: current === "permissions" },
-        { label: "Últimos Erros", value: "errors", default: current === "errors" },
-        { label: "Manutenção", value: "maintenance", default: current === "maintenance" },
-        { label: "Configurações", value: "config", default: current === "config" },
-        { label: "Exportar Config", value: "export", default: current === "export" }
-      )
-  );
+        .addOptions(
+          { label: "Início", value: "inicio", default: current === "inicio" },
+          { label: "Diagnóstico", value: "diagnostic", default: current === "diagnostic" },
+          { label: "Saúde em tempo real", value: "health", default: current === "health" },
+          { label: "Tickets", value: "tickets", default: current === "tickets" },
+          { label: "Permissões", value: "permissions", default: current === "permissions" },
+          { label: "Últimos Erros", value: "errors", default: current === "errors" },
+          { label: "Manutenção", value: "maintenance", default: current === "maintenance" },
+          { label: "Restaurar Servidor", value: "backup", default: current === "backup" },
+          { label: "Configurações", value: "config", default: current === "config" },
+          { label: "Exportar Config", value: "export", default: current === "export" }
+        )
+    );
   const actions = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Atualizar").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId(`dev:maintenance:${guildId}`).setLabel("Manutenção").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`dev:fixConfig:${guildId}`).setLabel("Auto-corrigir").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success)
-  );
+      new ButtonBuilder().setCustomId(`dev:maintenance:${guildId}`).setLabel("Manutenção").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dev:fixConfig:${guildId}`).setLabel("Auto-corrigir").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dev:backup:${guildId}`).setLabel("Restaurar Servidor").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success)
+    );
   const closeRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
   );
@@ -1481,16 +1567,10 @@ function helpEmbed(message, config) {
     [`${p}tempo [@usuário]`, "Mostra estatísticas de tempo em call e posição no ranking."],
     [`${p}perfil [@usuário]`, "Mostra o perfil em imagem com ranks, entrada e bio."],
     [`${p}perfil bio <texto>`, "Define sua bio no perfil."],
+    [`${p}perfil image`, "Abre o editor visual do perfil com fundo e card direito."],
     [`${p}addbadge @usuário id nome_da_badge`, "Adiciona uma badge personalizada ao perfil."],
     [`${p}removerbadge @usuário id nome_da_badge`, "Remove uma badge personalizada do perfil."],
     [`${p}afk [motivo]`, "Ativa seu modo AFK com aviso automático em menções e respostas."]
-  ];
-  const communityMusic = [
-    [`${p}p <link ou nome>`, "Toca ou adiciona uma música na fila."],
-    [`${p}play <link ou nome>`, "Alias do comando de tocar música."],
-    [`${p}loop`, "Ativa/desativa loop da fila atual."],
-    [`${p}autoplay`, "Ativa/desativa recomendações baseadas na música atual."],
-    [`${p}stop`, "Para a música e limpa a fila."]
   ];
   const menuResources = [
     "Tickets e painéis",
@@ -1514,16 +1594,12 @@ function helpEmbed(message, config) {
     ...moderation.map(([command, description]) => `\`${command}\` - ${description}`),
     "",
     "**Comunidade**",
-    "**Principal**",
     ...communityPrincipal.map(([command, description]) => `\`${command}\` - ${description}`),
-    "",
-    "**Música**",
-    ...communityMusic.map(([command, description]) => `\`${command}\` - ${description}`),
     "",
     "**Recursos pelo menu**",
     menuResources.map(item => `\`${item}\``).join(", "),
     "",
-    `Total: **${administration.length + moderation.length + communityPrincipal.length + communityMusic.length} comandos de prefixo**.`
+    `Total: **${administration.length + moderation.length + communityPrincipal.length} comandos de prefixo**.`
   ].join("\n");
 
   return new EmbedBuilder()

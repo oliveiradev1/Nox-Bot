@@ -157,7 +157,10 @@ function defaultGuildConfig() {
         intervalMinutes: 360,
         keep: 20,
         channelId: null,
-        allowedRoleIds: []
+        allowedRoleIds: [],
+        structureBackupAt: null,
+        structureBackupGuildId: null,
+        structureBackup: null
       }
     },
     ticket: {

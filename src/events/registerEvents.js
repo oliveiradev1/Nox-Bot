@@ -7,7 +7,6 @@ const { registerMemberEvents } = require("./handlers/memberEvents");
 const { registerModerationEvents } = require("./handlers/moderationEvents");
 const { registerAuditEvents } = require("./handlers/auditEvents");
 const { startSchedulers } = require("./handlers/schedulers");
-const { getMusicPlayer } = require("../systems/music/player");
 
 function registerEvents(client) {
   client.once("clientReady", async () => {
@@ -15,9 +14,6 @@ function registerEvents(client) {
     const config = firstGuild ? getGuildConfig(firstGuild.id) : { prefix: "nt!" };
     updateBotPresence(client, config.prefix);
     startSchedulers(client);
-    await getMusicPlayer(client).catch(error => {
-      console.error("Falha ao inicializar player de música:", error?.message || error);
-    });
     console.log(`Online como ${client.user.tag}`);
   });
 

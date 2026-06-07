@@ -1,6 +1,5 @@
 const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
 const { sendLog, userLogEmbed } = require("../../utils/logs");
-const { handleMusicVoiceStateUpdate } = require("../../systems/music");
 const { updateCallRankBoard } = require("./schedulers");
 
 // Runtime por usuário em call:
@@ -50,7 +49,6 @@ async function refreshCallRankBoard(client, guildId) {
 function registerVoiceEvents(client) {
   startVoiceRankFlush(client);
   client.on("voiceStateUpdate", async (oldState, newState) => {
-    handleMusicVoiceStateUpdate(oldState, newState);
     await trackVoiceRank(oldState, newState);
 
     if (!oldState.channelId && newState.channelId) {

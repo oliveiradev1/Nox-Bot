@@ -131,10 +131,25 @@ async function saveProfileBadges(guildId, userId, badgeIds) {
   });
 }
 
+async function saveProfileVisuals(guildId, userId, visuals = {}) {
+  const next = {};
+  if (Object.prototype.hasOwnProperty.call(visuals, "backgroundImage")) {
+    next.backgroundImage = visuals.backgroundImage || null;
+  }
+  if (Object.prototype.hasOwnProperty.call(visuals, "rightPanelImage")) {
+    next.rightPanelImage = visuals.rightPanelImage || null;
+  }
+  if (Object.prototype.hasOwnProperty.call(visuals, "overlayImage")) {
+    next.overlayImage = visuals.overlayImage || null;
+  }
+  return saveProfileEntry(guildId, userId, next);
+}
+
 module.exports = {
   getProfileEntry,
   initProfileStore,
   saveProfileBio,
   saveProfileBadges,
-  saveProfileEntry
+  saveProfileEntry,
+  saveProfileVisuals
 };

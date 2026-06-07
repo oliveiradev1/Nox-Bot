@@ -1679,12 +1679,12 @@ function navigationRow(current = "inicio") {
       .addOptions(
         { label: "Voltar para o Início", value: "inicio", default: current === "inicio" },
         { label: "Personalizar", value: "personalizar", default: current === "personalizar" },
+        { label: "Segurança", value: "seguranca", default: current === "seguranca" },
         { label: "Servidor", value: "servidor", default: current === "servidor" },
         { label: "Comunidade", value: "comunidade", default: current === "comunidade" },
-        { label: "Segurança", value: "seguranca", default: current === "seguranca" },
         { label: "Ticket", value: "ticket", default: current === "ticket" },
+        { label: "Ticket Venda", value: "sales", default: current === "sales" },
         { label: "Feedback", value: "feedback", default: current === "feedback" },
-        { label: "Vendas", value: "sales", default: current === "sales" },
         { label: "Relatórios", value: "reports", default: current === "reports" },
         { label: "Embed", value: "embed", default: current === "embed" },
         { label: "Log", value: "log", default: current === "log" }

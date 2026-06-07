@@ -107,13 +107,3 @@ Este arquivo mostra onde cada sistema principal esta no projeto para facilitar o
 - `src/handlers/interactions.js` (modal de configuracao avancada)
 - `src/config/defaultConfig.js` (defaults)
 
-## Musica
-- `src/systems/music.js`
-- `src/systems/music/player.js`
-- `src/systems/music/play.js`
-- `src/systems/music/modes.js`
-- `src/systems/music/stop.js`
-- `src/systems/music/events.js`
-- `src/systems/music/notifier.js`
-- `src/systems/music/voiceMonitor.js`
-

@@ -179,7 +179,9 @@ async function renderProfileCard(data) {
     ]),
     BIO: escapeHtml(data.bio || "Sem bio cadastrada."),
     USER_ID: escapeHtml(data.user.id || ""),
-    PROFILE_BG: escapeHtml(data.backgroundImage || "")
+    PROFILE_BG: escapeHtml(data.backgroundImage || ""),
+    RIGHT_PANEL_BG: escapeHtml(data.rightPanelImage || ""),
+    PROFILE_OVERLAY: escapeHtml(data.overlayImage || "")
   };
 
   let output = html;
