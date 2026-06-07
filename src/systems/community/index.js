@@ -11,6 +11,7 @@ const { communitySuggestionMenu } = require("./suggestionMenu");
 const { communityGiveawayMenu, communityGiveawayRequirementsMenu, communityGiveawayEmbedMenu } = require("./giveawayMenu");
 const { communityStaffScoreMenu, communityStaffScoreAreaTypeMenu, communityStaffScoreEmbedMenu } = require("./staffScoreMenu");
 const { communityProfileBadgeMenu } = require("./profileBadgeMenu");
+const { communityMemberCounterMenu } = require("./memberCounterMenu");
 const { communitySoonMenu } = require("./soonMenu");
 const {
   communityRanksMenu,
@@ -36,6 +37,7 @@ function communitySectionMenu(config, section, panelHeader, botUser = null) {
   if (section === "giveaway") return communityGiveawayMenu(config, c.giveaway || {});
   if (section === "giveaway_requirements") return communityGiveawayRequirementsMenu(config, c.giveaway || {});
   if (section === "giveaway_embed") return communityGiveawayEmbedMenu(config, c.giveaway || {});
+  if (section === "memberCounter") return communityMemberCounterMenu(config, c.memberCounter || {});
   if (section === "staffScore") return communityStaffScoreMenu(config, c.staffScore || {});
   if (section === "staffScore_areaType") return communityStaffScoreAreaTypeMenu(config, c.staffScore || {});
   if (section === "staffScore_embed") return communityStaffScoreEmbedMenu(config, c.staffScore || {});

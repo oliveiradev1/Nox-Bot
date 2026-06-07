@@ -9,6 +9,8 @@ const fs = require("fs");
 const path = require("path");
 const { normalizeColor } = require("../utils/discord");
 const { communityMenu: buildCommunityMenu, communitySectionMenu: buildCommunitySectionMenu } = require("../systems/community");
+const { securityInviteCleanupMenu } = require("../systems/security/inviteCleanupMenu");
+const { securityBlockedMessagesMenu } = require("../systems/security/blockedMessagesMenu");
 
 const EMBED_SEPARATOR_LINE = "\u2501".repeat(34);
 
@@ -267,6 +269,8 @@ function securityMenu(config, requester = null, botUser = null) {
       { label: "Anti webhook", value: "antiWebhookCreate" },
       { label: "Anti criação em massa", value: "antiMassCreateEnabled" },
       { label: "Anti ban", value: "antiBan" },
+      { label: "Bloquear Mensagens", value: "blockedMessages" },
+      { label: "Limpeza de convites", value: "inviteCleanup" },
       { label: "Backup/Restore Automático", value: "backupRestoreAuto" }
     );
 
@@ -274,6 +278,8 @@ function securityMenu(config, requester = null, botUser = null) {
 }
 
 function securityOptionMenu(config, key, botUser = null) {
+  if (key === "blockedMessages") return securityBlockedMessagesMenu(config, botUser);
+  if (key === "inviteCleanup") return securityInviteCleanupMenu(config, botUser);
   if (key === "backupRestoreAuto") return securityBackupRestoreAutoMenu(config, botUser);
   const labels = {
     enabled: "Sistema de Segurança",
@@ -287,7 +293,9 @@ function securityOptionMenu(config, key, botUser = null) {
     antiRoleCreate: "Anti Criar Cargos",
     antiWebhookCreate: "Anti Webhook",
     antiMassCreateEnabled: "Anti Criação em Massa",
-    antiBan: "Anti Ban"
+    antiBan: "Anti Ban",
+    blockedMessages: "Bloquear Mensagens",
+    inviteCleanup: "Limpeza de Convites"
   };
   const themes = {
     enabled: {
@@ -337,11 +345,21 @@ function securityOptionMenu(config, key, botUser = null) {
     antiBan: {
       emoji: "⛔",
       note: "Impede bans indevidos feitos por contas comprometidas."
+    },
+    blockedMessages: {
+      emoji: "🚫",
+      note: "Bloqueia palavras proibidas em canais configurados, com exceções por cargo e canal."
+    },
+    inviteCleanup: {
+      emoji: "🧹",
+      note: "Remove convites antigos ou criados por membros sem cargos permitidos."
     }
   };
   const theme = themes[key] || { emoji: "🛡️", note: "Proteção de segurança do servidor." };
   const active = key === "antiMassCreateEnabled"
     ? Boolean(config.security?.antiMassCreate?.enabled)
+    : key === "blockedMessages"
+      ? Boolean(config.security?.blockMessages?.enabled)
     : Boolean(config.security[key]);
   const statusText = active ? "(Ativado)" : "(Desativado)";
   const statusIcon = active ? "🟢" : "🔴";
@@ -366,7 +384,11 @@ function securityOptionMenu(config, key, botUser = null) {
       `Modo observar: **${config.security.observeOnly ? "Sim" : "Não"}**`,
       `Spam: **${config.security.spamLimit || 4} msg / ${config.security.spamWindowSeconds || 2}s**`,
       key === "antiBan" ? `Cargos com AntBan: ${protectedRoles.length ? `\`${protectedRoles.length}\`` : "`Não Definido`"}` : null,
-      key === "antiBan" ? `Cargos Permitidos: ${allowedExecutorRoles.length ? `\`${allowedExecutorRoles.length}\`` : "`Não Definido`"}` : null,
+    key === "antiBan" ? `Cargos Permitidos: ${allowedExecutorRoles.length ? `\`${allowedExecutorRoles.length}\`` : "`Não Definido`"}` : null,
+      key === "blockedMessages" ? `Palavras bloqueadas: **${(config.security?.blockMessages?.words || []).length}**` : null,
+      key === "blockedMessages" ? `Canais de exceção: **${(config.security?.blockMessages?.allowedChannelIds || []).length}**` : null,
+      key === "blockedMessages" ? `Cargos de exceção: **${(config.security?.blockMessages?.allowedRoleIds || []).length}**` : null,
+      key === "blockedMessages" ? `Ação: **${config.security?.blockMessages?.action || "delete"}**` : null,
       key === "enabled" ? `Confiáveis: **${(config.security?.trustedUserIds || []).length} usuários / ${(config.security?.trustedBotIds || []).length} bots**` : null,
       key === "enabled" ? `Quarentena bot: **${config.security?.botQuarantine?.enabled ? "on" : "off"}**` : null,
       key === "enabled" ? `Anti-massa: **${config.security?.antiMassCreate?.enabled ? "on" : "off"}**` : null,
@@ -392,6 +414,28 @@ function securityOptionMenu(config, key, botUser = null) {
       new ButtonBuilder().setCustomId("security:antiban:reset").setLabel("Resetar Configurações").setStyle(ButtonStyle.Danger)
     );
     return { embeds: [embed], components: [row1, row2] };
+  }
+
+  if (key === "blockedMessages") {
+    const row1 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("security:back").setLabel("Voltar").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`security:set:${key}:${active ? "off" : "on"}`).setLabel(active ? "Desativar" : "Ativar").setStyle(active ? ButtonStyle.Danger : ButtonStyle.Success),
+      new ButtonBuilder().setCustomId("security:blockedMessages:addWords").setLabel(`+ Palavra (${(config.security?.blockMessages?.words || []).length})`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:removeWords").setLabel(`- Palavra (${(config.security?.blockMessages?.words || []).length})`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:action").setLabel(`Ação: ${config.security?.blockMessages?.action === "ban" ? "banir" : config.security?.blockMessages?.action === "kick" ? "kikar" : "apagar"}`).setStyle(ButtonStyle.Secondary)
+    );
+    const row2 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("security:blockedMessages:addChannels").setLabel(`+ Canal (${(config.security?.blockMessages?.allowedChannelIds || []).length})`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:removeChannels").setLabel(`- Canal (${(config.security?.blockMessages?.allowedChannelIds || []).length})`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:addRoles").setLabel(`+ Cargo (${(config.security?.blockMessages?.allowedRoleIds || []).length})`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:removeRoles").setLabel(`- Cargo (${(config.security?.blockMessages?.allowedRoleIds || []).length})`).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:list").setLabel("Listar").setStyle(ButtonStyle.Primary)
+    );
+    const row3 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("security:blockedMessages:logs").setLabel("Canal de Logs").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("security:blockedMessages:reset").setLabel("Resetar Tudo").setStyle(ButtonStyle.Danger)
+    );
+    return { embeds: [embed], components: [row1, row2, row3] };
   }
 
   const row = new ActionRowBuilder().addComponents(

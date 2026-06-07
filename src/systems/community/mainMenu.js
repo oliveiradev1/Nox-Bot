@@ -9,6 +9,7 @@ function communityMenu(config, requester, botUser, panelHeader) {
       { label: "Verificação", value: "verification" },
       { label: "Whitelist", value: "whitelist" },
       { label: "Registro", value: "register" },
+      { label: "Contador de Membros", value: "memberCounter" },
       { label: "Pontuação Staff", value: "staffScore" },
       { label: "Sugestão", value: "suggestion" },
       { label: "Sorteio", value: "giveaway" },

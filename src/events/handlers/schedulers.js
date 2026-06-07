@@ -2,6 +2,8 @@ const { ChannelType } = require("discord.js");
 const { getGuildConfig, saveGuildConfig } = require("../../database/guildStore");
 const { logEmbed, sendLog, userLogEmbed } = require("../../utils/logs");
 const { startCall24hAutoReconnect } = require("../../systems/call24h");
+const { syncCommunityMemberCounter } = require("../../handlers/commands");
+const { runInviteCleanup } = require("../../systems/security/inviteCleanup");
 const { writeGuildConfigBackup } = require("../../systems/security/ops");
 const { wait } = require("../helpers/common");
 
@@ -11,6 +13,8 @@ function startSchedulers(client) {
   startCall24hAutoReconnect(client);
   startConfigBackupScheduler(client);
   startRankBoardScheduler(client);
+  startMemberCounterScheduler(client);
+  startInviteCleanupScheduler(client);
 }
 
 function startMessageCleanupScheduler(client) {
@@ -207,6 +211,38 @@ function startRankBoardScheduler(client) {
       await updateChatRankBoard(guild, config);
     }
   }, 5 * 60_000);
+}
+
+function startMemberCounterScheduler(client) {
+  if (client.__noxMemberCounterStarted) return;
+  client.__noxMemberCounterStarted = true;
+
+  const run = async () => {
+    for (const guild of client.guilds.cache.values()) {
+      await syncCommunityMemberCounter(guild);
+    }
+  };
+
+  run().catch(() => null);
+  setInterval(() => {
+    run().catch(error => console.error("Erro ao atualizar contador de membros:", error));
+  }, 5 * 60_000);
+}
+
+function startInviteCleanupScheduler(client) {
+  if (client.__noxInviteCleanupStarted) return;
+  client.__noxInviteCleanupStarted = true;
+
+  const run = async () => {
+    for (const guild of client.guilds.cache.values()) {
+      await runInviteCleanup(guild).catch(() => null);
+    }
+  };
+
+  run().catch(() => null);
+  setInterval(() => {
+    run().catch(error => console.error("Erro ao limpar convites:", error));
+  }, 60_000);
 }
 
 async function updateCallRankBoard(guild, config) {

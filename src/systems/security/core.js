@@ -1,6 +1,7 @@
 const { PermissionsBitField } = require("discord.js");
 const { sendLog, userLogEmbed } = require("../../utils/logs");
 const { isTrustedActor, triggerEmergencyMode } = require("./ops");
+const { detectBlockedWord, isAllowedBlockedMessageChannel } = require("./blockedMessages");
 
 const spamMap = new Map();
 const floodMap = new Map();
@@ -23,6 +24,25 @@ async function runMessageSecurity(message, config) {
       `Canal: ${message.channel}`,
       "Ação: **mensagem removida**"
     ], 0xff4d4f));
+  }
+
+  const block = s.blockMessages || {};
+  if (block.enabled) {
+    const blockedWord = detectBlockedWord(content, block.words || []);
+    if (blockedWord) {
+      const allowedRoleIds = new Set(block.allowedRoleIds || []);
+      const hasAllowedRole = Boolean(message.member?.roles?.cache?.some?.(role => allowedRoleIds.has(role.id)));
+      const isAllowedChannel = isAllowedBlockedMessageChannel(message.channel, block.allowedChannelIds || []);
+      if (!hasAllowedRole && !isAllowedChannel) {
+        await applyBlockedMessageAction(message, block.action || "delete", blockedWord);
+        await sendLog(message.guild, "security", userLogEmbed("Bloqueio de palavras", message.member || message.author, [
+          `Canal: ${message.channel}`,
+          `Palavra detectada: \`${blockedWord.slice(0, 80)}\``,
+          `Ação: **${block.action || "delete"}**`
+        ], 0xff4d4f));
+        return;
+      }
+    }
   }
 
   if (s.antiEveryone && (message.mentions.everyone || content.includes("@everyone") || content.includes("@here"))) {
@@ -69,6 +89,20 @@ async function runMessageSecurity(message, config) {
       "Detecção: **4 mensagens em até 2 segundos**",
       `Ação: **${s.observeOnly ? "observar" : s.action || "timeout"}**`
     ], 0xff4d4f));
+  }
+}
+
+async function applyBlockedMessageAction(message, action, blockedWord) {
+  if (action === "delete") {
+    await message.delete().catch(() => null);
+    return;
+  }
+  await message.delete().catch(() => null);
+  if (action === "kick") {
+    await message.member?.kick(`Palavra proibida detectada: ${blockedWord}`).catch(() => null);
+  }
+  if (action === "ban") {
+    await message.member?.ban({ reason: `Palavra proibida detectada: ${blockedWord}` }).catch(() => null);
   }
 }
 

@@ -103,6 +103,22 @@ function defaultGuildConfig() {
         protectedRoleIds: [],
         allowedExecutorRoleIds: []
       },
+      blockMessages: {
+        enabled: false,
+        logChannelId: null,
+        words: [],
+        allowedRoleIds: [],
+        allowedChannelIds: [],
+        action: "delete",
+        lastUpdatedAt: null
+      },
+      inviteCleanup: {
+        enabled: false,
+        logChannelId: null,
+        allowedRoleIds: [],
+        intervalMinutes: null,
+        lastRunAt: null
+      },
       action: "timeout",
       spamLimit: 4,
       spamWindowSeconds: 2,
@@ -275,6 +291,24 @@ function defaultGuildConfig() {
           thumbnail: null,
           color: "#2B6CFF"
         }
+      },
+      memberCounter: {
+        enabled: false,
+        channelId: null,
+        message: "**Membros:**",
+        emojis: {
+          0: "0️⃣",
+          1: "1️⃣",
+          2: "2️⃣",
+          3: "3️⃣",
+          4: "4️⃣",
+          5: "5️⃣",
+          6: "6️⃣",
+          7: "7️⃣",
+          8: "8️⃣",
+          9: "9️⃣"
+        },
+        lastUpdatedAt: null
       },
       staffScore: {
         enabled: false,

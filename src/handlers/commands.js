@@ -8,7 +8,7 @@ const {
   StringSelectMenuBuilder
 } = require("discord.js");
 const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
-const { mainMenu, communitySectionMenu } = require("../ui/menus");
+const { mainMenu, communitySectionMenu, securityOptionMenu } = require("../ui/menus");
 const {
   ticketButtonMenu,
   ticketEmbedConfigMenu,
@@ -38,6 +38,18 @@ const {
   takeUploadSession,
   updateEmbedSession
 } = require("../systems/embedEditor");
+const {
+  buildMemberCounterTopic,
+  defaultMemberCounterConfig,
+  normalizeMemberCounterEmojis,
+  parseMemberCounterEmojiInput
+} = require("../systems/community/memberCounter");
+const {
+  defaultBlockedMessagesConfig,
+  parseBlockedWordsInput,
+  normalizeBlockedMessagesConfig,
+  normalizeBlockedWords
+} = require("../systems/security/blockedMessages");
 const {
   handleMusicCommand
 } = require("../systems/music/commandRouter");
@@ -130,6 +142,60 @@ async function handleMessageCreate(message) {
         return message.reply(`Canal do sorteio definido: <#${channelId}>`).catch(() => null);
       }
       return null;
+    }
+    if (uploadSession.type === "community:memberCounter:emojis") {
+      const text = message.content.trim();
+      const lower = text.toLowerCase();
+      if (lower === "cancelar") return message.reply("Configuração de emojis cancelada.").catch(() => null);
+      if (lower === "finalizar") return message.reply("Configuração de emojis finalizada.").catch(() => null);
+
+      const parsed = parseMemberCounterEmojiInput(text);
+      if (!parsed) {
+        setUploadSession(message.guild.id, message.author.id, "community:memberCounter:emojis", uploadSession);
+        return message.reply("Envie no chat a numeração e o emoji com espaço, exemplo: `0 😀`\nPara cancelar a operação digite: `cancelar`").catch(() => null);
+      }
+
+      const updated = saveGuildConfig(message.guild.id, cfg => {
+        cfg.community = cfg.community || {};
+        cfg.community.memberCounter = cfg.community.memberCounter || defaultMemberCounterConfig();
+        cfg.community.memberCounter.emojis = normalizeMemberCounterEmojis(cfg.community.memberCounter.emojis);
+        cfg.community.memberCounter.emojis[parsed.digit] = parsed.emoji;
+      });
+      await refreshCommunityPanelFromSession(message, uploadSession, updated, "memberCounter");
+      await syncCommunityMemberCounter(message.guild);
+      setUploadSession(message.guild.id, message.author.id, "community:memberCounter:emojis", uploadSession);
+      return message.reply(`Emoji do número \`${parsed.digit}\` atualizado para ${parsed.emoji}.\nEnvie outro número ou digite \`finalizar\` para encerrar.`).catch(() => null);
+    }
+    if (uploadSession.type === "security:blockedMessages:addWords" || uploadSession.type === "security:blockedMessages:removeWords") {
+      const text = message.content.trim();
+      const lower = text.toLowerCase();
+      if (lower === "cancelar") return message.reply("Operação cancelada.").catch(() => null);
+
+      const words = parseBlockedWordsInput(text);
+      if (!words.length) {
+        setUploadSession(message.guild.id, message.author.id, uploadSession.type, uploadSession);
+        return message.reply("Envie as palavras separadas por linha ou vírgula. Exemplo: `palavra 1, palavra 2`\nPara cancelar: `cancelar`").catch(() => null);
+      }
+
+      const currentWords = normalizeBlockedWords(getGuildConfig(message.guild.id).security?.blockMessages?.words || []);
+      const nextWords = uploadSession.type === "security:blockedMessages:addWords"
+        ? [...new Set([...currentWords, ...words])]
+        : currentWords.filter(word => !new Set(words).has(word));
+      if (nextWords.length > 3000) {
+        return message.reply("Você atingiu o limite máximo de 3000 palavras proibidas. Remova algumas antes de adicionar novas.").catch(() => null);
+      }
+
+      const updated = saveGuildConfig(message.guild.id, cfg => {
+        cfg.security = cfg.security || {};
+        cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+        cfg.security.blockMessages = normalizeBlockedMessagesConfig(cfg.security.blockMessages);
+        cfg.security.blockMessages.words = nextWords;
+        cfg.security.blockMessages.lastUpdatedAt = Date.now();
+      });
+      await refreshSecurityPanelFromSession(message, uploadSession, updated, "blockedMessages");
+      setUploadSession(message.guild.id, message.author.id, uploadSession.type, uploadSession);
+      const action = uploadSession.type === "security:blockedMessages:addWords" ? "adicionadas" : "removidas";
+      return message.reply(`Palavras ${action}: **${words.length}**.`).catch(() => null);
     }
     if (uploadSession.type?.startsWith("ticket:")) {
       return handleTicketChatInput(message, uploadSession);
@@ -1080,6 +1146,37 @@ async function refreshCommunityPanelFromSession(message, session, updatedConfig,
   await panelMessage.edit(communitySectionMenu(updatedConfig, session.panelSection || section)).catch(() => null);
 }
 
+async function refreshSecurityPanelFromSession(message, session, updatedConfig, section = "enabled") {
+  if (!session?.panelChannelId || !session?.panelMessageId) return;
+  const channel = message.guild.channels.cache.get(session.panelChannelId);
+  if (!channel?.isTextBased?.()) return;
+  const panelMessage = await channel.messages.fetch(session.panelMessageId).catch(() => null);
+  if (!panelMessage) return;
+  await panelMessage.edit(securityOptionMenu(updatedConfig, session.panelSection || section, message.client.user)).catch(() => null);
+}
+
+async function syncCommunityMemberCounter(guild) {
+  const config = getGuildConfig(guild.id);
+  const counter = config.community?.memberCounter || {};
+  if (!counter.enabled || !counter.channelId) return false;
+
+  const channel = guild.channels.cache.get(counter.channelId);
+  if (!channel?.isTextBased?.() || typeof channel.setTopic !== "function") return false;
+
+  const topic = buildMemberCounterTopic(config, guild.memberCount ?? guild.approximateMemberCount ?? 0);
+  if (!topic) return false;
+  if (String(channel.topic || "").trim() === topic) return true;
+
+  const updatedChannel = await channel.setTopic(topic).catch(() => null);
+  if (!updatedChannel && String(channel.topic || "").trim() !== topic) return false;
+  saveGuildConfig(guild.id, cfg => {
+    cfg.community = cfg.community || {};
+    cfg.community.memberCounter = cfg.community.memberCounter || defaultMemberCounterConfig();
+    cfg.community.memberCounter.lastUpdatedAt = Date.now();
+  });
+  return true;
+}
+
 function isDevCommand(content, prefix) {
   return content === "dev" || content === `${String(prefix || "").toLowerCase()}dev`;
 }
@@ -1640,5 +1737,6 @@ module.exports = {
   callPanel,
   handleMessageCreate,
   resolveDevRoleLevel,
+  syncCommunityMemberCounter,
   sanitizedConfigAttachment
 };

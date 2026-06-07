@@ -25,7 +25,8 @@ const {
   buildDevTickets,
   canRunDevDangerousAction,
   callPanel,
-  sanitizedConfigAttachment
+  sanitizedConfigAttachment,
+  syncCommunityMemberCounter
 } = require("./commands");
 const { getDatabaseStatus, getGuildConfig, saveGuildConfig } = require("../database/guildStore");
 const {
@@ -115,6 +116,19 @@ const {
 } = require("../systems/embedEditor");
 const { buildProfileCard, saveProfileBio, saveProfileBadges } = require("./profileCard");
 const { getProfileEntry } = require("../database/profileStore");
+const {
+  defaultMemberCounterConfig,
+  normalizeMemberCounterEmojis
+} = require("../systems/community/memberCounter");
+const { defaultInviteCleanupConfig } = require("../systems/security/inviteCleanup");
+const {
+  BLOCK_MESSAGE_ACTIONS,
+  buildBlockedMessagesListEmbeds,
+  defaultBlockedMessagesConfig,
+  normalizeAllowedChannels,
+  normalizeBlockedMessagesConfig,
+  normalizeBlockedWords
+} = require("../systems/security/blockedMessages");
 
 const DEV_USER_IDS = new Set([
   "846883751866400768",
@@ -455,6 +469,58 @@ async function handleButton(interaction) {
   if (interaction.customId.startsWith("community:")) {
     if (interaction.customId.startsWith("community:soon:")) {
       return interaction.reply({ content: "Em Breve", flags: MessageFlags.Ephemeral });
+    }
+
+    if (interaction.customId === "community:memberCounter:back") {
+      return interaction.update(communitySectionMenu(config, "home", interaction.user, interaction.client.user));
+    }
+    if (interaction.customId === "community:memberCounter:toggle") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.memberCounter.enabled = !cfg.community.memberCounter.enabled;
+      });
+      await syncCommunityMemberCounter(interaction.guild);
+      return interaction.update(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user));
+    }
+    if (interaction.customId === "community:memberCounter:channel") {
+      const row = new ActionRowBuilder().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId("community:memberCounter:channelSelect")
+          .setPlaceholder("Selecione o canal do contador")
+          .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setMinValues(1)
+          .setMaxValues(1)
+      );
+      return interaction.reply({ content: "Selecione o canal que o bot vai atualizar no tópico.", components: [row], flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:memberCounter:message") {
+      const counter = config.community?.memberCounter || {};
+      return interaction.showModal(modal("modal:community:memberCounter:message", "Configurar mensagem do contador", [
+        { id: "message", label: "Mensagem do assunto do canal", required: true, style: TextInputStyle.Paragraph, value: counter.message || "**Membros:**", maxLength: 400 }
+      ]));
+    }
+    if (interaction.customId === "community:memberCounter:emojis") {
+      setUploadSession(interaction.guild.id, interaction.user.id, "community:memberCounter:emojis", {
+        panelChannelId: interaction.channelId,
+        panelMessageId: interaction.message?.id || null,
+        panelSection: "memberCounter"
+      });
+      return interaction.reply({
+        content: "Envie no chat a numeração e o emoji com espaço, exemplo: `0 😀`\nPara cancelar a operação digite: `cancelar`",
+        flags: MessageFlags.Ephemeral
+      });
+    }
+    if (interaction.customId === "community:memberCounter:sync") {
+      await syncCommunityMemberCounter(interaction.guild);
+      return interaction.reply({ content: "Tópico do contador atualizado agora.", flags: MessageFlags.Ephemeral });
+    }
+    if (interaction.customId === "community:memberCounter:reset") {
+      const updated = saveGuildConfig(interaction.guild.id, cfg => {
+        ensureCommunityConfig(cfg);
+        cfg.community.memberCounter = defaultMemberCounterConfig();
+      });
+      await syncCommunityMemberCounter(interaction.guild);
+      return interaction.update(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user));
     }
 
     if (interaction.customId === "community:whitelist:toggle") {
@@ -2186,6 +2252,170 @@ async function handleButton(interaction) {
     return interaction.update(securityMenu(config, interaction.user, interaction.client.user));
   }
 
+  if (interaction.customId === "security:blockedMessages:toggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+      cfg.security.blockMessages.enabled = !cfg.security.blockMessages.enabled;
+    });
+    return interaction.update(securityOptionMenu(updated, "blockedMessages", interaction.client.user));
+  }
+
+  if (interaction.customId === "security:blockedMessages:addWords" || interaction.customId === "security:blockedMessages:removeWords") {
+    setUploadSession(interaction.guild.id, interaction.user.id, interaction.customId, {
+      panelChannelId: interaction.channelId,
+      panelMessageId: interaction.message?.id || null,
+      panelSection: "blockedMessages"
+    });
+    const mode = interaction.customId.endsWith("addWords") ? "adicionar" : "remover";
+    return interaction.reply({
+      content: `Envie no chat as palavras para ${mode}, separadas por vírgula ou linha.\nVocê pode mandar até 100 por vez e o total não pode passar de 3000.\nPara cancelar, digite: \`cancelar\``,
+      flags: MessageFlags.Ephemeral
+    });
+  }
+
+  if (interaction.customId === "security:blockedMessages:addChannels" || interaction.customId === "security:blockedMessages:removeChannels") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId(interaction.customId === "security:blockedMessages:addChannels" ? "security:blockedMessages:addChannelsSelect" : "security:blockedMessages:removeChannelsSelect")
+        .setPlaceholder("Selecione canais ou categorias")
+        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildCategory)
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({
+      content: "Selecione os canais ou categorias de exceção.",
+      embeds: interaction.message.embeds,
+      components: [row]
+    });
+  }
+
+  if (interaction.customId === "security:blockedMessages:addRoles" || interaction.customId === "security:blockedMessages:removeRoles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId(interaction.customId === "security:blockedMessages:addRoles" ? "security:blockedMessages:addRolesSelect" : "security:blockedMessages:removeRolesSelect")
+        .setPlaceholder("Selecione os cargos de exceção")
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({
+      content: "Selecione os cargos de exceção.",
+      embeds: interaction.message.embeds,
+      components: [row]
+    });
+  }
+
+  if (interaction.customId === "security:blockedMessages:logs") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("security:blockedMessages:logsSelect")
+        .setPlaceholder("Escolha o canal de logs")
+        .setChannelTypes(ChannelType.GuildText)
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.update({ content: "Selecione o canal de logs.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:blockedMessages:actionSelect") {
+    const action = interaction.values?.[0];
+    if (!["delete", "kick", "ban"].includes(action)) {
+      return interaction.reply({ content: "Selecione uma ação válida.", flags: MessageFlags.Ephemeral });
+    }
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+      cfg.security.blockMessages.action = action;
+    });
+    return interaction.update(securityOptionMenu(updated, "blockedMessages", interaction.client.user));
+  }
+
+  if (interaction.customId === "security:blockedMessages:action") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+      const current = cfg.security.blockMessages.action || "delete";
+      const index = BLOCK_MESSAGE_ACTIONS.indexOf(current);
+      cfg.security.blockMessages.action = BLOCK_MESSAGE_ACTIONS[(index + 1) % BLOCK_MESSAGE_ACTIONS.length];
+    });
+    return interaction.update(securityOptionMenu(updated, "blockedMessages", interaction.client.user));
+  }
+
+  if (interaction.customId === "security:blockedMessages:list") {
+    const updated = getGuildConfig(interaction.guild.id);
+    const words = normalizeBlockedWords(updated.security?.blockMessages?.words || []);
+    const text = words.map((word, index) => `${index + 1}. ${word}`).join("\n");
+    const embeds = buildBlockedMessagesListEmbeds(updated);
+    if (text.length > 3500 || embeds.length > 10) {
+      const file = new AttachmentBuilder(Buffer.from(text, "utf8"), { name: "palavras-bloqueadas.txt" });
+      return interaction.reply({
+        embeds: [logEmbed("Palavras — Configurações", [
+          `Palavras bloqueadas: **${words.length}**`,
+          `Canais de exceção: **${(updated.security?.blockMessages?.allowedChannelIds || []).length}**`,
+          `Cargos de exceção: **${(updated.security?.blockMessages?.allowedRoleIds || []).length}**`
+        ].join("\n"), updated.menuColor)],
+        files: [file],
+        flags: MessageFlags.Ephemeral
+      });
+    }
+    return interaction.reply({ embeds, flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.customId === "security:blockedMessages:reset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = defaultBlockedMessagesConfig();
+    });
+    return interaction.update(securityOptionMenu(updated, "blockedMessages", interaction.client.user));
+  }
+
+  if (interaction.customId === "security:inviteCleanup:toggle") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.inviteCleanup = cfg.security.inviteCleanup || defaultInviteCleanupConfig();
+      cfg.security.inviteCleanup.enabled = !cfg.security.inviteCleanup.enabled;
+    });
+    return interaction.update(securityOptionMenu(updated, "inviteCleanup", interaction.client.user));
+  }
+
+  if (interaction.customId === "security:inviteCleanup:logs") {
+    const row = new ActionRowBuilder().addComponents(
+      new ChannelSelectMenuBuilder()
+        .setCustomId("security:inviteCleanup:logsSelect")
+        .setPlaceholder("Escolha o canal de logs")
+        .setChannelTypes(ChannelType.GuildText)
+        .setMinValues(1)
+        .setMaxValues(1)
+    );
+    return interaction.update({ content: "Selecione o canal de logs para a limpeza de convites.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:inviteCleanup:interval") {
+    const currentMinutes = Math.max(1, Number(config.security?.inviteCleanup?.intervalMinutes) || 60);
+    return interaction.showModal(modal("modal:security:inviteCleanup:interval", "Intervalo da limpeza de convites", [
+      { id: "minutes", label: "A cada quantos minutos?", required: true, value: String(currentMinutes), placeholder: "60" }
+    ]));
+  }
+
+  if (interaction.customId === "security:inviteCleanup:roles") {
+    const row = new ActionRowBuilder().addComponents(
+      new RoleSelectMenuBuilder()
+        .setCustomId("security:inviteCleanup:rolesSelect")
+        .setPlaceholder("Selecione os cargos permitidos")
+        .setMinValues(1)
+        .setMaxValues(10)
+    );
+    return interaction.update({ content: "Selecione os cargos permitidos para criar convites.", embeds: interaction.message.embeds, components: [row] });
+  }
+
+  if (interaction.customId === "security:inviteCleanup:reset") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.inviteCleanup = defaultInviteCleanupConfig();
+    });
+    return interaction.update(securityOptionMenu(updated, "inviteCleanup", interaction.client.user));
+  }
+
   if (interaction.customId.startsWith("security:set:")) {
     const [, , key, state] = interaction.customId.split(":");
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -3476,6 +3706,16 @@ async function handleSelect(interaction) {
     return interaction.update(communitySectionMenu(updated, view)).catch(() => interaction.reply({ content: "Canal de logs definido.", flags: MessageFlags.Ephemeral }));
   }
 
+  if (interaction.customId === "community:memberCounter:channelSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.memberCounter.channelId = interaction.values[0] || null;
+    });
+    await syncCommunityMemberCounter(interaction.guild);
+    return interaction.update(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user))
+      .catch(() => interaction.reply({ content: "Canal do contador definido.", flags: MessageFlags.Ephemeral }));
+  }
+
   if (interaction.customId === "community:register:channelSelect") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       ensureCommunityConfig(cfg);
@@ -4473,6 +4713,72 @@ async function handleSelect(interaction) {
     return interaction.update({ content: null, ...securityOptionMenu(updated, key, interaction.client.user) });
   }
 
+  if (interaction.customId === "security:blockedMessages:logsSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+      cfg.security.blockMessages.logChannelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "blockedMessages", interaction.client.user) });
+  }
+
+  if (interaction.customId === "security:blockedMessages:addChannelsSelect" || interaction.customId === "security:blockedMessages:removeChannelsSelect") {
+    const isAdd = interaction.customId.includes("add");
+    const picked = new Set(interaction.values);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+      cfg.security.blockMessages.allowedChannelIds = Array.isArray(cfg.security.blockMessages.allowedChannelIds) ? cfg.security.blockMessages.allowedChannelIds : [];
+      if (isAdd) {
+        for (const id of interaction.values) {
+          const channel = interaction.guild.channels.cache.get(id);
+          if (!channel) continue;
+          const type = channel.type === ChannelType.GuildCategory ? "category" : "channel";
+          const exists = cfg.security.blockMessages.allowedChannelIds.some(entry => entry.id === id && entry.type === type);
+          if (!exists) cfg.security.blockMessages.allowedChannelIds.push({ id, type });
+        }
+      } else {
+        cfg.security.blockMessages.allowedChannelIds = cfg.security.blockMessages.allowedChannelIds.filter(entry => !picked.has(entry.id));
+      }
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "blockedMessages", interaction.client.user) });
+  }
+
+  if (interaction.customId === "security:blockedMessages:addRolesSelect" || interaction.customId === "security:blockedMessages:removeRolesSelect") {
+    const isAdd = interaction.customId.includes("add");
+    const picked = new Set(interaction.values);
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.blockMessages = cfg.security.blockMessages || defaultBlockedMessagesConfig();
+      const current = new Set(cfg.security.blockMessages.allowedRoleIds || []);
+      if (isAdd) {
+        for (const id of interaction.values) current.add(id);
+      } else {
+        for (const id of interaction.values) current.delete(id);
+      }
+      cfg.security.blockMessages.allowedRoleIds = Array.from(current).slice(0, 100);
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "blockedMessages", interaction.client.user) });
+  }
+
+  if (interaction.customId === "security:inviteCleanup:logsSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.inviteCleanup = cfg.security.inviteCleanup || defaultInviteCleanupConfig();
+      cfg.security.inviteCleanup.logChannelId = interaction.values[0] || null;
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "inviteCleanup", interaction.client.user) });
+  }
+
+  if (interaction.customId === "security:inviteCleanup:rolesSelect") {
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.inviteCleanup = cfg.security.inviteCleanup || defaultInviteCleanupConfig();
+      cfg.security.inviteCleanup.allowedRoleIds = interaction.values.slice(0, 10);
+    });
+    return interaction.update({ content: null, ...securityOptionMenu(updated, "inviteCleanup", interaction.client.user) });
+  }
+
   if (interaction.customId === "security:backup:setLogsSelect") {
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.security = cfg.security || {};
@@ -4545,6 +4851,16 @@ async function handleModal(interaction) {
   if (interaction.customId.startsWith("modal:community:profileBadges:create:")) return handleCommunityProfileBadgeCreateModal(interaction);
   if (interaction.customId.startsWith("modal:community:profileBadges:assign:")) return handleCommunityProfileBadgeAssignModal(interaction);
   if (interaction.customId.startsWith("modal:community:profileBadges:remove:")) return handleCommunityProfileBadgeRemoveModal(interaction);
+  if (interaction.customId === "modal:community:memberCounter:message") {
+    const message = interaction.fields.getTextInputValue("message").trim();
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      ensureCommunityConfig(cfg);
+      cfg.community.memberCounter.message = message.slice(0, 400) || "**Membros:**";
+    });
+    await syncCommunityMemberCounter(interaction.guild);
+    await interaction.message?.edit?.(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user)).catch(() => null);
+    return interaction.reply({ content: "Mensagem do contador atualizada.", flags: MessageFlags.Ephemeral });
+  }
   if (interaction.customId.startsWith("modal:devChangelog:")) {
     if (!isDevUserId(interaction.user.id, interaction.guild)) {
       return interaction.reply({ content: "Apenas dev autorizado pode usar este comando.", flags: MessageFlags.Ephemeral });
@@ -5250,6 +5566,16 @@ async function handleModal(interaction) {
       cfg.security.configBackups.intervalMinutes = hours * 60;
     });
     return interaction.update(securityOptionMenu(updated, "backupRestoreAuto", interaction.client.user));
+  }
+
+  if (interaction.customId === "modal:security:inviteCleanup:interval") {
+    const minutes = Math.max(1, Math.min(10080, Number(interaction.fields.getTextInputValue("minutes").trim()) || 60));
+    const updated = saveGuildConfig(interaction.guild.id, cfg => {
+      cfg.security = cfg.security || {};
+      cfg.security.inviteCleanup = cfg.security.inviteCleanup || defaultInviteCleanupConfig();
+      cfg.security.inviteCleanup.intervalMinutes = minutes;
+    });
+    return interaction.update(securityOptionMenu(updated, "inviteCleanup", interaction.client.user));
   }
 
   if (interaction.customId === "modal:securityAdvanced") {
@@ -6069,6 +6395,8 @@ function ensureCommunityConfig(cfg) {
       color: cfg.menuColor || "#2B6CFF"
     }
   };
+  cfg.community.memberCounter = cfg.community.memberCounter || defaultMemberCounterConfig();
+  cfg.community.memberCounter.emojis = normalizeMemberCounterEmojis(cfg.community.memberCounter.emojis);
   cfg.community.staffScore = cfg.community.staffScore || defaultStaffScoreConfig(cfg.menuColor);
   cfg.community.instagramVerification = cfg.community.instagramVerification || {
     channelId: null,
