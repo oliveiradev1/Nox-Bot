@@ -91,17 +91,6 @@ html, body {
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.03);
 }
 
-.badge-row {
-  position: absolute;
-  top: 12px;
-  left: 10px;
-  display: flex;
-  gap: 8px;
-  z-index: 3;
-  flex-wrap: wrap;
-  max-width: 510px;
-}
-
 .badge {
   height: 26px;
   padding: 0 12px;
@@ -124,71 +113,84 @@ html, body {
   flex: 0 0 14px;
 }
 
-.badge-row-top {
-  top: 18px;
-  left: 56px;
-  right: 30px;
-  max-width: none;
-  gap: 8px;
-  z-index: 5;
-  align-items: center;
-  justify-content: center;
+.badge-strip {
+  margin-top: 12px;
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 30px;
 }
 
-.badge-row-top .badge {
-  width: 26px;
-  height: 26px;
-  padding: 2px;
-  justify-content: center;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.02);
+.badge-strip .badge {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1px;
+  border: 1px solid currentColor;
+  background: rgba(255,255,255,.035);
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
 }
 
-.badge-row-top .badge-icon {
-  width: 100%;
-  height: 100%;
-  flex: 0 0 100%;
-  object-fit: contain;
+.badge-strip .badge-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
 }
 
-.badge-row-top .badge-emoji {
+.badge-strip .badge-emoji {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
-  font-size: 16px;
+  width: 14px;
+  height: 14px;
+  font-size: 13px;
   line-height: 1;
 }
 
-.badge-row-bottom {
-  top: 448px;
-  left: 54px;
-  right: 54px;
-  max-width: 330px;
-  gap: 6px;
-  z-index: 5;
-  align-items: flex-start;
+.badge-stack {
+  position: absolute;
+  top: 14px;
+  left: -18px;
+  width: 36px;
+  min-height: 176px;
+  padding: 6px 4px;
+  border-radius: 18px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
   justify-content: flex-start;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  z-index: 5;
 }
 
-.badge-row-bottom .badge {
+.badge-stack .badge {
   width: 26px;
   height: 26px;
   padding: 2px;
   justify-content: center;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.02);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  flex: 0 0 auto;
 }
 
-.badge-row-bottom .badge-icon {
+.badge-stack .badge-icon {
   width: 100%;
   height: 100%;
   flex: 0 0 100%;
   object-fit: contain;
 }
 
-.badge-row-bottom .badge-emoji {
+.badge-stack .badge-emoji {
   display: grid;
   place-items: center;
   width: 100%;
@@ -338,10 +340,10 @@ html, body {
 .right {
   position: absolute;
   right: 28px;
-  top: 24px;
-  width: 440px;
-  height: 570px;
-  transform: rotate(8deg);
+  top: 22px;
+  width: 452px;
+  height: 584px;
+  transform: rotate(6deg);
   transform-origin: center;
 }
 
@@ -349,7 +351,7 @@ html, body {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 26px;
+  border-radius: 30px;
   background: linear-gradient(180deg, rgba(10,10,12,.98), rgba(4,4,5,.97));
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -394,78 +396,23 @@ html, body {
   pointer-events: none;
 }
 
-.polaroid-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px 0;
-}
-
-.corner-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: rgba(255,59,59,.95);
-  color: #fff;
-  font-size: 16px;
-  box-shadow: 0 0 18px rgba(65,126,255,.4);
-}
-
-.dots {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.dots span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.8);
-}
-
 .photo {
   position: absolute;
-  left: 42px;
-  top: 62px;
-  width: 360px;
-  height: 372px;
-  border-radius: 18px;
+  left: 50%;
+  top: 72px;
+  width: 418px;
+  height: 418px;
+  transform: translateX(-50%);
+  border-radius: 24px;
   overflow: hidden;
   background: rgba(0,0,0,.32);
-  border: 2px solid rgba(255,255,255,.14);
+  border: 2px solid rgba(255,255,255,.12);
+  box-shadow: 0 14px 30px rgba(0,0,0,.28);
 }
 
-.server-badge {
-  position: absolute;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.12);
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-}
-
-.server-badge .server-avatar {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.server-badge .server-avatar:not(img) {
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 800;
-  background: rgba(255,255,255,.08);
+.photo .avatar,
+.photo .avatar-fallback-right {
+  object-position: center center;
 }
 
 .avatar-ring .avatar {
@@ -476,4 +423,10 @@ html, body {
 
 .brand {
   display: none;
+}
+
+@media (max-width: 1200px) {
+  .badge-stack {
+    width: 42px;
+  }
 }

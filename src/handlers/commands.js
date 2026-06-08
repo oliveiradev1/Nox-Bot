@@ -216,7 +216,7 @@ async function handleMessageCreate(message) {
       }
 
       const label = slot === "bg" ? "fundo" : "card direito";
-      return message.reply(`Imagem do ${label} salva com sucesso. A prévia do perfil foi atualizada.`).catch(() => null);
+      return replyAndDelete(message, `Imagem do ${label} salva com sucesso. A prévia do perfil foi atualizada.`, 5_000);
     }
     if (uploadSession.type?.startsWith("ticket:")) {
       return handleTicketChatInput(message, uploadSession);

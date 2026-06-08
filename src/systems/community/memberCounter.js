@@ -72,9 +72,19 @@ function formatMemberCounterEmojiList(emojis) {
   return Object.keys(normalized).map(digit => `${digit}: ${normalized[digit]}`).join("\n");
 }
 
+function buildMemberCounterEmojiFields(emojis) {
+  const normalized = normalizeMemberCounterEmojis(emojis);
+  return Object.keys(normalized).map(digit => ({
+    name: digit,
+    value: normalized[digit] || digit,
+    inline: true
+  }));
+}
+
 module.exports = {
   DEFAULT_MEMBER_COUNTER_MESSAGE,
   buildMemberCounterTopic,
+  buildMemberCounterEmojiFields,
   defaultMemberCounterConfig,
   defaultMemberCounterEmojis,
   formatMemberCounterEmojiList,

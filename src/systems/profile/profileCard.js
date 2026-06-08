@@ -60,14 +60,6 @@ async function buildProfileCard(guild, member, config = getGuildConfig(guild.id)
   if (!png) return null;
   const file = new AttachmentBuilder(png, { name: "profile.png" });
   const components = [];
-  if (!viewerId || viewerId === user.id) {
-    components.push(new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`profile:bio:${guild.id}:${user.id}`)
-        .setLabel("Atualizar Bio")
-        .setStyle(ButtonStyle.Primary)
-    ));
-  }
 
   return { files: [file], components };
 }
