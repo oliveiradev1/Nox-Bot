@@ -10,11 +10,11 @@ function securityBlockedMessagesMenu(config, botUser = null) {
   const actionLabel = action === "delete" ? "apagar" : action === "kick" ? "kikar" : "banir";
 
   const embed = new EmbedBuilder()
-    .setTitle("🚫 Painel - Bloquear Mensagens")
+    .setTitle("\u{1F6AB} Painel - Bloquear Mensagens")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
       "**Informações**",
-      `Status Sistema: ${block.enabled ? "🟢 `(Ativado)`" : "🔴 `(Desativado)`"}`,
+      `Status Sistema: ${block.enabled ? "\u{1F7E2} `(Ativado)`" : "\u{1F534} `(Desativado)`"}`,
       `Canal de Logs: ${block.logChannelId ? `<#${block.logChannelId}>` : "`Não definido`"}`,
       `Palavras: \`${wordsCount} configurações\``,
       `Canais de exceção: ${channelsCount ? `\`${channelsCount} configurações\`` : "`Nenhum`"}`,

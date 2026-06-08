@@ -1,7 +1,8 @@
-﻿const {
+const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  AttachmentBuilder,
   ChannelSelectMenuBuilder,
   ChannelType,
   EmbedBuilder,
@@ -543,7 +544,7 @@ async function handleButton(interaction) {
           .setMinValues(1)
           .setMaxValues(1)
       );
-      return interaction.reply({ content: "Selecione o canal que o bot vai atualizar no tÃ³pico.", components: [row], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Selecione o canal que o bot vai atualizar no tópico.", components: [row], flags: MessageFlags.Ephemeral });
     }
     if (interaction.customId === "community:memberCounter:message") {
       const counter = config.community?.memberCounter || {};
@@ -558,13 +559,15 @@ async function handleButton(interaction) {
         panelSection: "memberCounter"
       });
       return interaction.reply({
-        content: "Envie no chat a numeraÃ§Ã£o e o emoji com espaÃ§o, exemplo: `0 ðŸ˜€`\nPara cancelar a operaÃ§Ã£o digite: `cancelar`",
+        content: "Envie no chat a numeração e o emoji com espaço, exemplo: `0 😀`\nPara cancelar a operaÃ§Ã£o digite: `cancelar`",
         flags: MessageFlags.Ephemeral
       });
     }
     if (interaction.customId === "community:memberCounter:sync") {
+      await interaction.deferUpdate().catch(() => null);
       await syncCommunityMemberCounter(interaction.guild);
-      return interaction.reply({ content: "TÃ³pico do contador atualizado agora.", flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: "Tópico do contador atualizado agora.", flags: MessageFlags.Ephemeral }).catch(() => null);
+      return;
     }
     if (interaction.customId === "community:memberCounter:reset") {
       const updated = saveGuildConfig(interaction.guild.id, cfg => {
@@ -2332,7 +2335,7 @@ async function handleButton(interaction) {
     });
     const mode = interaction.customId.endsWith("addWords") ? "adicionar" : "remover";
     return interaction.reply({
-      content: `Envie no chat as palavras para ${mode}, separadas por vÃ­rgula ou linha.\nVocÃª pode mandar atÃ© 100 por vez e o total nÃ£o pode passar de 3000.\nPara cancelar, digite: \`cancelar\``,
+      content: `Envie no chat as palavras para ${mode}, separadas por vírgula ou linha.\nVocê pode mandar até 100 por vez e o total não pode passar de 3000.\nPara cancelar, digite: \`cancelar\``,
       flags: MessageFlags.Ephemeral
     });
   }
@@ -2347,7 +2350,7 @@ async function handleButton(interaction) {
         .setMaxValues(10)
     );
     return interaction.update({
-      content: "Selecione os canais ou categorias de exceÃ§Ã£o.",
+      content: "Selecione os canais ou categorias de exceção.",
       embeds: interaction.message.embeds,
       components: [row]
     });
@@ -2357,12 +2360,12 @@ async function handleButton(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new RoleSelectMenuBuilder()
         .setCustomId(interaction.customId === "security:blockedMessages:addRoles" ? "security:blockedMessages:addRolesSelect" : "security:blockedMessages:removeRolesSelect")
-        .setPlaceholder("Selecione os cargos de exceÃ§Ã£o")
+        .setPlaceholder("Selecione os cargos de exceção")
         .setMinValues(1)
         .setMaxValues(10)
     );
     return interaction.update({
-      content: "Selecione os cargos de exceÃ§Ã£o.",
+      content: "Selecione os cargos de exceção.",
       embeds: interaction.message.embeds,
       components: [row]
     });
@@ -2383,7 +2386,7 @@ async function handleButton(interaction) {
   if (interaction.customId === "security:blockedMessages:actionSelect") {
     const action = interaction.values?.[0];
     if (!["delete", "kick", "ban"].includes(action)) {
-      return interaction.reply({ content: "Selecione uma aÃ§Ã£o vÃ¡lida.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Selecione uma ação válida.", flags: MessageFlags.Ephemeral });
     }
     const updated = saveGuildConfig(interaction.guild.id, cfg => {
       cfg.security = cfg.security || {};
@@ -2412,10 +2415,10 @@ async function handleButton(interaction) {
     if (text.length > 3500 || embeds.length > 10) {
       const file = new AttachmentBuilder(Buffer.from(text, "utf8"), { name: "palavras-bloqueadas.txt" });
       return interaction.reply({
-        embeds: [logEmbed("Palavras â€” ConfiguraÃ§Ãµes", [
+        embeds: [logEmbed("Palavras - Configurações", [
           `Palavras bloqueadas: **${words.length}**`,
-          `Canais de exceÃ§Ã£o: **${(updated.security?.blockMessages?.allowedChannelIds || []).length}**`,
-          `Cargos de exceÃ§Ã£o: **${(updated.security?.blockMessages?.allowedRoleIds || []).length}**`
+          `Canais de exceção: **${(updated.security?.blockMessages?.allowedChannelIds || []).length}**`,
+          `Cargos de exceção: **${(updated.security?.blockMessages?.allowedRoleIds || []).length}**`
         ].join("\n"), updated.menuColor)],
         files: [file],
         flags: MessageFlags.Ephemeral
@@ -3861,9 +3864,11 @@ async function handleSelect(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.memberCounter.channelId = interaction.values[0] || null;
     });
+    await interaction.deferUpdate().catch(() => null);
     await syncCommunityMemberCounter(interaction.guild);
-    return interaction.update(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user))
-      .catch(() => interaction.reply({ content: "Canal do contador definido.", flags: MessageFlags.Ephemeral }));
+    await interaction.message?.edit?.(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user)).catch(() => null);
+    await interaction.followUp({ content: "Canal do contador definido.", flags: MessageFlags.Ephemeral }).catch(() => null);
+    return;
   }
 
   if (interaction.customId === "community:register:channelSelect") {
@@ -5007,9 +5012,10 @@ async function handleModal(interaction) {
       ensureCommunityConfig(cfg);
       cfg.community.memberCounter.message = message.slice(0, 400) || "**Membros:**";
     });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
     await syncCommunityMemberCounter(interaction.guild);
     await interaction.message?.edit?.(communitySectionMenu(updated, "memberCounter", interaction.user, interaction.client.user)).catch(() => null);
-    return interaction.reply({ content: "Mensagem do contador atualizada.", flags: MessageFlags.Ephemeral });
+    return interaction.editReply({ content: "Mensagem do contador atualizada." }).catch(() => null);
   }
   if (interaction.customId.startsWith("modal:devChangelog:")) {
     if (!isDevUserId(interaction.user.id, interaction.guild)) {

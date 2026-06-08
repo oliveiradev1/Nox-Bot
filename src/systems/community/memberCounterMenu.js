@@ -10,20 +10,20 @@ function communityMemberCounterMenu(config, counter = {}) {
     .setTitle("Painel - Contador de Membros")
     .setColor(normalizeColor(config.menuColor))
     .setDescription([
-      "**Informações**",
+      "**Informa\u00e7\u00f5es**",
       `Status: **${counter.enabled ? "Ativado" : "Desativado"}**`,
-      `Canal do contador: ${counter.channelId ? `<#${counter.channelId}>` : "`Não configurado`"}`,
-      `Mensagem: ${counter.message ? `\`${String(counter.message).slice(0, 120)}\`` : "`Não configurado`"}`,
+      `Canal do contador: ${counter.channelId ? `<#${counter.channelId}>` : "`N\u00e3o configurado`"}`,
+      `Mensagem: ${counter.message ? `\`${String(counter.message).slice(0, 120)}\`` : "`N\u00e3o configurado`"}`,
       "",
-      "**Prévia**",
+      "**Pr\u00e9via**",
       `Exemplo: \`${buildMemberCounterTopic({ community: { memberCounter: counter } }, 1234567890)}\``,
       "",
       "**Emojis configurados**",
       `\`\`\`\n${formatMemberCounterEmojiList(counter.emojis || {}).slice(0, 800)}\n\`\`\``,
       "",
-      "**Observações**",
-      "O bot atualiza o tópico do canal automaticamente a cada 5 minutos.",
-      "Você pode trocar apenas um emoji por vez no chat, no formato `0 emoji`."
+      "**Observa\u00e7\u00f5es**",
+      "O bot atualiza o t\u00f3pico do canal automaticamente a cada 5 minutos.",
+      "Voc\u00ea pode trocar apenas um emoji por vez no chat, no formato `0 emoji`."
     ].join("\n"));
 
   const row1 = new ActionRowBuilder().addComponents(

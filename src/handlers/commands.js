@@ -791,9 +791,14 @@ async function handleDevCommand(message, config) {
     current: "inicio"
   });
 
-  const sent = await message.author.send(panel).catch(() => null);
+  let sent = null;
+  try {
+    sent = await message.author.send(panel);
+  } catch (error) {
+    console.error("Falha ao enviar painel dev por DM:", error?.message || error);
+  }
   if (!sent) {
-    const warning = await message.channel.send(`${message.author}, não consegui te mandar DM. Ative suas mensagens privadas e mande \`dev\` de novo.`).catch(() => null);
+    const warning = await message.channel.send(`${message.author}, não consegui enviar o painel por DM. Verifique se suas mensagens privadas estão abertas e tente \`dev\` de novo.`).catch(() => null);
     if (warning) setTimeout(() => warning.delete().catch(() => null), 8000);
   }
 }
@@ -959,20 +964,22 @@ function devPanelComponents(guildId, current = "inicio") {
           { label: "Restaurar Servidor", value: "backup", default: current === "backup" },
           { label: "Configurações", value: "config", default: current === "config" },
           { label: "Exportar Config", value: "export", default: current === "export" }
-        )
+      )
     );
   const actions = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:refresh:${guildId}`).setLabel("Atualizar").setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId(`dev:maintenance:${guildId}`).setLabel("Manutenção").setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`dev:fixConfig:${guildId}`).setLabel("Auto-corrigir").setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`dev:editConfig:${guildId}`).setLabel("Editar Config").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`dev:backup:${guildId}`).setLabel("Restaurar Servidor").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success)
+      new ButtonBuilder().setCustomId(`dev:backup:${guildId}`).setLabel("Restaurar Servidor").setStyle(ButtonStyle.Secondary)
+    );
+  const exportRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`dev:export:${guildId}`).setLabel("Exportar Config").setStyle(ButtonStyle.Success)
     );
   const closeRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`dev:close:${guildId}`).setLabel("Apagar Painel").setStyle(ButtonStyle.Danger)
   );
-  return [select, actions, closeRow];
+  return [select, actions, exportRow, closeRow];
 }
 
 function devSupportEmbed(guild, config) {
