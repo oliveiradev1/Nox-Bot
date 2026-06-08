@@ -3714,12 +3714,33 @@ async function handleSelect(interaction) {
     if (interaction.user.id !== targetId) {
       return interaction.reply({ content: "Apenas quem abriu o editor pode alterar este perfil.", flags: MessageFlags.Ephemeral });
     }
+    await interaction.deferUpdate().catch(() => null);
+    await interaction.editReply({
+      embeds: [
+        new EmbedBuilder()
+          .setTitle("Editor de imagem do perfil")
+          .setColor(normalizeColor(config.community?.profileColor || "#8A1F1F"))
+          .setDescription("Aplicando preset selecionado... aguarde um instante.")
+      ],
+      components: []
+    }).catch(() => null);
     const slot = picked.slot === "rightPanel" ? "right" : "bg";
     await setProfileImageSlot(interaction.guild.id, targetId, slot, picked.preset.url);
     const member = await interaction.guild.members.fetch(targetId).catch(() => null);
     const payload = await buildProfileImageEditor(interaction.guild, member, config, interaction.user.id).catch(() => null);
-    if (!payload) return interaction.reply({ content: "Não consegui atualizar o editor agora.", flags: MessageFlags.Ephemeral });
-    return interaction.update(payload);
+    if (!payload) {
+      await interaction.editReply({
+        embeds: [
+          new EmbedBuilder()
+            .setTitle("Editor de imagem do perfil")
+            .setColor(normalizeColor(config.community?.profileColor || "#8A1F1F"))
+            .setDescription("Não consegui atualizar o editor agora. Tente novamente em instantes.")
+        ],
+        components: []
+      }).catch(() => null);
+      return interaction.followUp({ content: "Não consegui atualizar o editor agora.", flags: MessageFlags.Ephemeral }).catch(() => null);
+    }
+    return interaction.editReply(payload).catch(() => null);
   }
 
   if (interaction.customId.startsWith("dev:changelog:channelSelect:")) {

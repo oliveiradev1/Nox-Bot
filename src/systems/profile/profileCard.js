@@ -5,6 +5,7 @@ const { normalizeColor } = require("../../utils/discord");
 const { getVoiceRankRuntime } = require("../../events/handlers/voiceEvents");
 const { renderProfileCard } = require("../../cards/profile/generate");
 const { getProfileImagePreset, listProfileImagePresets } = require("./assets");
+const imageDataUriCache = new Map();
 
 async function buildProfileCard(guild, member, config = getGuildConfig(guild.id), viewerId = null, profileOverride = null) {
   const user = await resolveProfileUser(guild, member);
@@ -287,6 +288,9 @@ function buildBadges(user, member) {
 }
 
 async function getAvatarDataUri(url) {
+  if (!url) return null;
+  const cached = imageDataUriCache.get(url);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2500);
   try {
@@ -294,7 +298,12 @@ async function getAvatarDataUri(url) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const buffer = Buffer.from(await response.arrayBuffer());
     const contentType = response.headers.get("content-type") || "image/png";
-    return `data:${contentType};base64,${buffer.toString("base64")}`;
+    const value = `data:${contentType};base64,${buffer.toString("base64")}`;
+    imageDataUriCache.set(url, {
+      value,
+      expiresAt: Date.now() + 10 * 60 * 1000
+    });
+    return value;
   } finally {
     clearTimeout(timeout);
   }

@@ -14,5 +14,11 @@
   "default:guild-z:user-z": {
     "bio": "Bio final de teste",
     "updatedAt": 1780575570543
+  },
+  "default:999999999999999001:999999999999999002": {
+    "backgroundImage": null,
+    "rightPanelImage": null,
+    "overlayImage": null,
+    "updatedAt": 1780911087767
   }
 }

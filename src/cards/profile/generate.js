@@ -5,6 +5,20 @@ const { chromium } = require("playwright");
 const templatePath = path.join(__dirname, "profile.html");
 const cssPath = path.join(__dirname, "profile.css");
 let templatePromise = null;
+let browserPromise = null;
+
+async function getBrowser() {
+  if (!browserPromise) {
+    browserPromise = chromium.launch({
+      headless: true,
+      args: ["--disable-dev-shm-usage", "--no-sandbox"]
+    }).catch(error => {
+      browserPromise = null;
+      throw error;
+    });
+  }
+  return browserPromise;
+}
 
 async function readTemplate() {
   if (!templatePromise) {
@@ -179,9 +193,9 @@ async function renderProfileCard(data) {
     ]),
     BIO: escapeHtml(data.bio || "Sem bio cadastrada."),
     USER_ID: escapeHtml(data.user.id || ""),
-    PROFILE_BG: escapeHtml(data.backgroundImage || ""),
-    RIGHT_PANEL_BG: escapeHtml(data.rightPanelImage || ""),
-    PROFILE_OVERLAY: escapeHtml(data.overlayImage || "")
+    PROFILE_BG_STYLE: data.backgroundImage ? ` style="background-image: url('${escapeHtml(data.backgroundImage)}');"` : "",
+    RIGHT_PANEL_BG_STYLE: data.rightPanelImage ? ` style="background-image: url('${escapeHtml(data.rightPanelImage)}');"` : "",
+    PROFILE_OVERLAY_STYLE: data.overlayImage ? ` style="background-image: url('${escapeHtml(data.overlayImage)}');"` : ""
   };
 
   let output = html;
@@ -189,24 +203,21 @@ async function renderProfileCard(data) {
     output = output.replaceAll(`{{${key}}}`, value);
   }
 
-  const browser = await chromium.launch({
-    headless: true,
-    args: ["--disable-dev-shm-usage", "--no-sandbox"]
-  });
+  const browser = await getBrowser();
+  let page = null;
   try {
-    const page = await browser.newPage({
+    page = await browser.newPage({
       viewport: { width: 1180, height: 680 },
       deviceScaleFactor: 2,
       colorScheme: "dark"
     });
-    await page.setContent(output, { waitUntil: "load" });
+    await page.setContent(output, { waitUntil: "domcontentloaded" });
     const card = page.locator(".card");
     await card.waitFor({ state: "visible" });
     const buffer = await card.screenshot({ type: "png" });
-    await page.close();
     return buffer;
   } finally {
-    await browser.close();
+    if (page) await page.close().catch(() => null);
   }
 }
 

@@ -1,9 +1,6 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
 const { normalizeColor } = require("../../utils/discord");
-const {
-  buildMemberCounterTopic,
-  buildMemberCounterEmojiFields
-} = require("./memberCounter");
+const { buildMemberCounterEmojiFields } = require("./memberCounter");
 
 function communityMemberCounterMenu(config, counter = {}) {
   const embed = new EmbedBuilder()
@@ -17,11 +14,6 @@ function communityMemberCounterMenu(config, counter = {}) {
           `Canal do contador: ${counter.channelId ? `<#${counter.channelId}>` : "`Não configurado`"}`,
           `Mensagem: ${counter.message ? `\`${String(counter.message).slice(0, 120)}\`` : "`Não configurado`"}`
         ].join("\n"),
-        inline: false
-      },
-      {
-        name: "Prévia",
-        value: `Exemplo: \`${buildMemberCounterTopic({ community: { memberCounter: counter } }, 1234567890)}\``,
         inline: false
       },
       ...buildMemberCounterEmojiFields(counter.emojis || {}),
