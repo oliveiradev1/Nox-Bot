@@ -4379,7 +4379,7 @@ async function handleSelect(interaction) {
     }
     if (value === "thumbnail" || value === "image") {
       setUploadSession(interaction.guild.id, interaction.user.id, value === "image" ? "embedImage" : "embedThumbnail", { page: "images" });
-      return interaction.reply({ content: `Envie ${value === "image" ? "a imagem principal" : "a thumbnail"} como anexo.`, flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: `Envie ${value === "image" ? "a imagem principal" : "a thumbnail"} como anexo ou cole um link direto.`, flags: MessageFlags.Ephemeral });
     }
     if (value === "buttonAdd") {
       return interaction.showModal(modal(`modal:embedBuilder:button:${ownerId}`, "Adicionar Botão", [

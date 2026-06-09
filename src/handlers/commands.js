@@ -244,28 +244,30 @@ async function handleMessageCreate(message) {
     }
     const attachment = message.attachments.first();
     const attachmentUrl = attachment ? getAttachmentImageUrl(attachment) : null;
-    if (!attachmentUrl) {
-      return message.reply("Envie uma imagem anexada para aplicar essa personalização.").catch(() => null);
+    const directImageUrl = parseImageLinks(message.content.trim())[0] || null;
+    const mediaUrl = attachmentUrl || directImageUrl;
+    if (!mediaUrl) {
+      return message.reply("Envie uma imagem anexada ou cole um link direto de imagem/GIF para aplicar essa personalização.").catch(() => null);
     }
     if (uploadSession.type === "embedImage" || uploadSession.type === "embedThumbnail") {
       const field = uploadSession.type === "embedImage" ? "image" : "thumbnail";
       const session = updateEmbedSession(message.guild.id, message.author.id, current => {
-        current[field] = attachmentUrl;
+        current[field] = mediaUrl;
       });
       if (!session) return message.reply("Sessão de embed expirada. Use o comando novamente.").catch(() => null);
       return message.reply({ content: "Imagem salva na embed.", ...embedBuilderPanel(session, message.author.id, uploadSession.page || "images") }).catch(() => null);
     }
     if (uploadSession.type === "avatar") {
-      await message.client.user.setAvatar(attachmentUrl).catch(() => null);
+      await message.client.user.setAvatar(mediaUrl).catch(() => null);
       return message.reply("Icon do bot atualizado com o arquivo enviado.").catch(() => null);
     }
     if (uploadSession.type === "banner" && typeof message.client.user.setBanner === "function") {
-      await message.client.user.setBanner(attachmentUrl).catch(() => null);
+      await message.client.user.setBanner(mediaUrl).catch(() => null);
       return message.reply("Banner do bot atualizado com o arquivo enviado.").catch(() => null);
     }
     if (uploadSession.type === "welcomeImage") {
       const updated = saveGuildConfig(message.guild.id, cfg => {
-        cfg.welcome.image = attachmentUrl;
+        cfg.welcome.image = mediaUrl;
       });
       const { serverSectionMenu } = require("../ui/menus");
       return message.reply({ content: "Imagem de boas-vindas salva.", ...serverSectionMenu(updated, "welcome") }).catch(() => null);
@@ -1472,7 +1474,7 @@ function getAttachmentImageUrl(attachment) {
   const name = attachment.name || "";
   if (contentType && !contentType.startsWith("image/")) return null;
   if (!contentType && !/\.(png|jpe?g|gif|webp)$/i.test(name)) return null;
-  return attachment.proxyURL || attachment.url || null;
+  return attachment.url || attachment.proxyURL || null;
 }
 
 function embedUsage(message, config) {
