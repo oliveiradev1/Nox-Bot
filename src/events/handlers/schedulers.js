@@ -76,6 +76,14 @@ function resolveCleanupChannels(guild, targets) {
       }
       continue;
     }
+    if (target.type === "voice" || source.type === ChannelType.GuildVoice || source.type === ChannelType.GuildStageVoice) {
+      const parentId = source.parentId || null;
+      if (!parentId) continue;
+      for (const channel of guild.channels.cache.values()) {
+        if (channel.parentId === parentId && isCleanableTextChannel(channel)) channels.set(channel.id, channel);
+      }
+      continue;
+    }
     if (isCleanableTextChannel(source)) channels.set(source.id, source);
   }
   return [...channels.values()];

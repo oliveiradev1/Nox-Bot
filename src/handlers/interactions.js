@@ -108,10 +108,12 @@ const {
 const {
   buildSessionEmbed,
   buildSessionComponents,
+  hydrateEmbedSession,
   embedBuilderPanel,
   embedEditorMessage,
   getEmbedSession,
   setUploadSession,
+  serializeEmbedSession,
   updateEmbedSession
 } = require("../systems/embedEditor");
 const { buildProfileCard, buildProfileImageEditor, getProfileImagePresetByValue, resetProfileImages, saveProfileBio, saveProfileBadges, setProfileImageSlot } = require("../systems/profile");
@@ -138,6 +140,25 @@ const DEV_USER_IDS = new Set([
   "880169129242407014"
 ]);
 const giveawayTimers = new Map();
+
+function saveEmbedMessageSnapshot(guildId, session, overrides = {}) {
+  const record = serializeEmbedSession(session, overrides);
+  if (!record.messageId) return null;
+  const updated = saveGuildConfig(guildId, cfg => {
+    cfg.embed = cfg.embed || {};
+    cfg.embed.messages = cfg.embed.messages || {};
+    cfg.embed.messages[record.messageId] = record;
+  });
+  return updated.embed?.messages?.[record.messageId] || record;
+}
+
+function deleteEmbedMessageSnapshot(guildId, messageId) {
+  if (!messageId) return;
+  saveGuildConfig(guildId, cfg => {
+    if (!cfg.embed?.messages?.[messageId]) return;
+    delete cfg.embed.messages[messageId];
+  });
+}
 
 async function handleInteractionCreate(interaction) {
   if (!interaction.guild) {
@@ -2040,7 +2061,13 @@ async function handleButton(interaction) {
       new ChannelSelectMenuBuilder()
         .setCustomId("server:cleanupTargetSelect")
         .setPlaceholder("Escolha canais e categorias")
-        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildCategory)
+        .setChannelTypes(
+          ChannelType.GuildText,
+          ChannelType.GuildAnnouncement,
+          ChannelType.GuildCategory,
+          ChannelType.GuildVoice,
+          ChannelType.GuildStageVoice
+        )
         .setMinValues(1)
         .setMaxValues(25)
     );
@@ -2650,13 +2677,24 @@ async function handleButton(interaction) {
 
     if (action === "update") {
       const message = await channel.messages.fetch(session.messageId).catch(() => null);
-      if (!message) return interaction.reply({ content: "Mensagem original não encontrada.", flags: MessageFlags.Ephemeral });
+      if (!message) {
+        deleteEmbedMessageSnapshot(interaction.guild.id, session.messageId);
+        return interaction.reply({ content: "Mensagem original não encontrada. O registro salvo foi limpo.", flags: MessageFlags.Ephemeral });
+      }
       await message.edit({ embeds: [buildSessionEmbed(session)] }).catch(() => null);
+      saveEmbedMessageSnapshot(interaction.guild.id, session, {
+        channelId: message.channelId,
+        messageId: message.id
+      });
       return interaction.update(embedBuilderPanel(session, ownerId));
     }
 
     if (action === "send") {
-      await channel.send({ embeds: [buildSessionEmbed(session)] });
+      const sent = await channel.send({ embeds: [buildSessionEmbed(session)] });
+      saveEmbedMessageSnapshot(interaction.guild.id, session, {
+        channelId: sent.channelId,
+        messageId: sent.id
+      });
       return interaction.update(embedBuilderPanel(session, ownerId));
     }
   }
@@ -2700,11 +2738,25 @@ async function handleButton(interaction) {
       }
       if (session.messageId) {
         const targetMessage = await channel.messages.fetch(session.messageId).catch(() => null);
-        if (!targetMessage) return interaction.reply({ content: "Mensagem original não encontrada.", flags: MessageFlags.Ephemeral });
+        if (!targetMessage) {
+          deleteEmbedMessageSnapshot(interaction.guild.id, session.messageId);
+          return interaction.reply({ content: "Mensagem original não encontrada. O registro salvo foi limpo.", flags: MessageFlags.Ephemeral });
+        }
         await targetMessage.edit({ embeds: [buildSessionEmbed(session)], components: buildSessionComponents(session) });
+        saveEmbedMessageSnapshot(interaction.guild.id, session, {
+          channelId: targetMessage.channelId,
+          messageId: targetMessage.id
+        });
         return interaction.update(embedBuilderPanel(session, ownerId));
       }
-      await channel.send({ embeds: [buildSessionEmbed(session)], components: buildSessionComponents(session) });
+      const sent = await channel.send({ embeds: [buildSessionEmbed(session)], components: buildSessionComponents(session) });
+      session.messageId = sent.id;
+      session.channelId = sent.channelId;
+      session.mode = "edit";
+      saveEmbedMessageSnapshot(interaction.guild.id, session, {
+        channelId: sent.channelId,
+        messageId: sent.id
+      });
       return interaction.update(embedBuilderPanel(session, ownerId));
     }
   }
@@ -4210,7 +4262,11 @@ async function handleSelect(interaction) {
       ]));
     }
     if (value === "send") {
-      await interaction.channel.send({ embeds: [buildCustomEmbed(config)] });
+      const sent = await interaction.channel.send({ embeds: [buildCustomEmbed(config)] });
+      saveEmbedMessageSnapshot(interaction.guild.id, config.embed, {
+        channelId: sent.channelId,
+        messageId: sent.id
+      });
       return interaction.update(embedMenu(config, interaction.user, interaction.client.user));
     }
     if (value === "builder") {
@@ -4402,7 +4458,11 @@ async function handleSelect(interaction) {
         if (!channel) return null;
         return {
           id,
-          type: channel.type === ChannelType.GuildCategory ? "category" : "channel"
+          type: channel.type === ChannelType.GuildCategory
+            ? "category"
+            : (channel.type === ChannelType.GuildVoice || channel.type === ChannelType.GuildStageVoice)
+              ? "voice"
+              : "channel"
         };
       })
       .filter(Boolean);
@@ -6546,6 +6606,9 @@ function formatCleanupTarget(guild, target) {
   if (!channel) return `\`${target.id}\` (não encontrado)`;
   if (target.type === "category" || channel.type === ChannelType.GuildCategory) {
     return `Categoria: **${channel.name}** (\`${channel.id}\`)`;
+  }
+  if (target.type === "voice" || channel.type === ChannelType.GuildVoice || channel.type === ChannelType.GuildStageVoice) {
+    return `Canal de voz: ${channel} (\`${channel.id}\`)`;
   }
   return `Canal: ${channel} (\`${channel.id}\`)`;
 }

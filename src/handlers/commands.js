@@ -31,11 +31,13 @@ const { getVoiceRankRuntime } = require("../events/handlers/voiceEvents");
 const { buildProfileCard, buildProfileImageEditor, saveProfileBio, setProfileImageSlot } = require("../systems/profile");
 const { getProfileEntry, saveProfileBadges } = require("../database/profileStore");
 const {
+  buildEmbedSessionState,
   createEmbedSession,
   createNewEmbedSession,
   embedBuilderPanel,
   embedEditorMessage,
   takeUploadSession,
+  serializeEmbedSession,
   updateEmbedSession
 } = require("../systems/embedEditor");
 const {
@@ -72,6 +74,25 @@ async function refreshProfileBadgePanel(guild) {
   if (!message) return false;
   await message.edit(communitySectionMenu(config, "profile_badges", null, guild.client.user)).catch(() => null);
   return true;
+}
+
+function saveEmbedMessageSnapshot(guildId, session, overrides = {}) {
+  const record = serializeEmbedSession(session, overrides);
+  if (!record.messageId) return null;
+  const updated = saveGuildConfig(guildId, cfg => {
+    cfg.embed = cfg.embed || {};
+    cfg.embed.messages = cfg.embed.messages || {};
+    cfg.embed.messages[record.messageId] = record;
+  });
+  return updated.embed?.messages?.[record.messageId] || record;
+}
+
+function deleteEmbedMessageSnapshot(guildId, messageId) {
+  if (!messageId) return;
+  saveGuildConfig(guildId, cfg => {
+    if (!cfg.embed?.messages?.[messageId]) return;
+    delete cfg.embed.messages[messageId];
+  });
 }
 
 async function handleMessageCreate(message) {
@@ -702,6 +723,7 @@ async function handleMessageCreate(message) {
     }
 
     const session = createEmbedSession(message.guild.id, message.author.id, targetMessage.channel.id, targetMessage.id, targetEmbed);
+    saveEmbedMessageSnapshot(message.guild.id, session, { channelId: targetMessage.channel.id, messageId: targetMessage.id });
     return message.reply(embedBuilderPanel(session, message.author.id)).catch(() => null);
   }
 
@@ -1460,8 +1482,8 @@ function embedUsage(message, config) {
         .setColor(config.menuColor)
         .setDescription([
           `${message.author}, por favor execute o comando da maneira correta:`,
-          `\`${config.prefix}embed <#canal>\` - Criar nova embed`,
-          `\`${config.prefix}embed editar <id_da_mensagem>\` - Editar embed existente`
+          `\`${config.prefix}embed <id_do_canal ou #canal>\` - Criar nova embed`,
+          `\`${config.prefix}embed editar <id_da_mensagem|url_da_mensagem>\` - Editar embed existente`
         ].join("\n"))
     ]
   };
@@ -1515,14 +1537,63 @@ function formatDuration(totalSeconds) {
   return "agora";
 }
 
-async function findMessageById(guild, messageId) {
+function parseMessageLookupInput(input) {
+  const text = String(input || "").trim();
+  const urlMatch = text.match(/^https?:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/i);
+  if (urlMatch) {
+    return {
+      channelId: urlMatch[2],
+      messageId: urlMatch[3]
+    };
+  }
+
+  const idMatch = text.match(/\d{17,20}/g);
+  return {
+    channelId: null,
+    messageId: idMatch?.at(-1) || text || null
+  };
+}
+
+async function findMessageById(guild, messageIdOrUrl) {
+  const lookup = parseMessageLookupInput(messageIdOrUrl);
+  if (!lookup.messageId) return null;
+
+  const config = getGuildConfig(guild.id);
+  const saved = config.embed?.messages?.[lookup.messageId];
+  if (saved?.channelId) {
+    const savedChannel = guild.channels.cache.get(saved.channelId);
+    if (savedChannel?.isTextBased?.() && savedChannel.viewable) {
+      const direct = await savedChannel.messages.fetch(lookup.messageId).catch(() => null);
+      if (direct) return direct;
+      deleteEmbedMessageSnapshot(guild.id, lookup.messageId);
+    }
+  }
+
+  if (lookup.channelId) {
+    const channel = guild.channels.cache.get(lookup.channelId);
+    if (channel?.isTextBased?.() && channel.viewable) {
+      const direct = await channel.messages.fetch(lookup.messageId).catch(() => null);
+      if (direct) return direct;
+    }
+  }
+
   const channels = guild.channels.cache
     .filter(channel => channel.isTextBased?.() && channel.viewable)
-    .first(50);
+    .map(channel => channel);
 
   for (const channel of channels) {
-    const found = await channel.messages.fetch(messageId).catch(() => null);
-    if (found) return found;
+    const found = await channel.messages.fetch(lookup.messageId).catch(() => null);
+    if (found) {
+      const firstEmbed = found.embeds?.[0];
+      if (firstEmbed) {
+        const session = buildEmbedSessionState(found.channel.id, found.id, firstEmbed);
+        saveEmbedMessageSnapshot(guild.id, session, {
+          channelId: found.channel.id,
+          messageId: found.id
+        });
+      }
+      return found;
+    }
   }
 
   return null;
@@ -1533,7 +1604,7 @@ function helpEmbed(message, config) {
   const administration = [
     [`${p}bot-call`, "Abre o painel da call 24/7."],
     [`${p}embed`, "Abre o editor de embed."],
-    [`${p}embed editar <id_mensagem>`, "Edita uma embed enviada pelo bot."],
+    [`${p}embed editar <id_mensagem|url>`, "Edita uma embed enviada pelo bot."],
     [`${p}addemoji <emoji_ou_url...> [nome]`, "Adiciona até 10 emojis."],
     [`${p}perm add @usuário`, "Libera acesso ao menu."],
     [`${p}perm remove @usuário`, "Remove acesso ao menu."],

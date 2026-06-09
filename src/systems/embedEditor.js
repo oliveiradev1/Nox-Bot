@@ -14,9 +14,9 @@ function sessionKey(guildId, userId) {
   return `${guildId}:${userId}`;
 }
 
-function createEmbedSession(guildId, userId, channelId, messageId, embed) {
+function buildEmbedSessionState(channelId, messageId, embed) {
   const parsed = parseSessionText(embed);
-  const data = {
+  return {
     channelId,
     messageId,
     mode: "edit",
@@ -30,6 +30,10 @@ function createEmbedSession(guildId, userId, channelId, messageId, embed) {
     fields: embed?.fields?.map(field => ({ name: field.name, value: field.value, inline: field.inline })) || [],
     buttons: []
   };
+}
+
+function createEmbedSession(guildId, userId, channelId, messageId, embed) {
+  const data = buildEmbedSessionState(channelId, messageId, embed);
   embedSessions.set(sessionKey(guildId, userId), data);
   return data;
 }
@@ -64,6 +68,41 @@ function updateEmbedSession(guildId, userId, updater) {
   updater(current);
   embedSessions.set(key, current);
   return current;
+}
+
+function serializeEmbedSession(session, overrides = {}) {
+  return {
+    channelId: overrides.channelId ?? session?.channelId ?? null,
+    messageId: overrides.messageId ?? session?.messageId ?? null,
+    title: session?.title ?? null,
+    description: session?.description ?? null,
+    color: session?.color || "#2B6CFF",
+    image: session?.image ?? null,
+    thumbnail: session?.thumbnail ?? null,
+    footer: session?.footer ?? null,
+    author: session?.author ?? null,
+    fields: Array.isArray(session?.fields) ? session.fields.map(field => ({ name: field.name, value: field.value, inline: field.inline })) : [],
+    buttons: Array.isArray(session?.buttons) ? session.buttons.map(button => ({ label: button.label, url: button.url })) : [],
+    updatedAt: Date.now()
+  };
+}
+
+function hydrateEmbedSession(record) {
+  if (!record) return null;
+  return {
+    channelId: record.channelId ?? null,
+    messageId: record.messageId ?? null,
+    mode: "edit",
+    title: record.title ?? null,
+    description: record.description ?? null,
+    color: record.color || "#2B6CFF",
+    image: record.image ?? null,
+    thumbnail: record.thumbnail ?? null,
+    footer: record.footer ?? null,
+    author: record.author ?? null,
+    fields: Array.isArray(record.fields) ? record.fields.map(field => ({ name: field.name, value: field.value, inline: field.inline })) : [],
+    buttons: Array.isArray(record.buttons) ? record.buttons.map(button => ({ label: button.label, url: button.url })) : []
+  };
 }
 
 function buildSessionEmbed(session) {
@@ -165,7 +204,7 @@ function embedBuilderPanel(session, ownerId, page = "main") {
     new ButtonBuilder().setCustomId(`embedbuilder:cancel:${ownerId}`).setLabel("Cancelar").setStyle(ButtonStyle.Danger)
   );
 
-  return { embeds: [embed], components: [row, actions] };
+  return { embeds: [buildSessionEmbed(session), embed], components: [row, actions] };
 }
 
 function selectPlaceholder(page) {
@@ -244,6 +283,7 @@ function takeUploadSession(guildId, userId) {
 }
 
 module.exports = {
+  buildEmbedSessionState,
   buildSessionEmbed,
   buildSessionComponents,
   createNewEmbedSession,
@@ -251,7 +291,9 @@ module.exports = {
   embedBuilderPanel,
   embedEditorMessage,
   getEmbedSession,
+  hydrateEmbedSession,
   setUploadSession,
+  serializeEmbedSession,
   takeUploadSession,
   updateEmbedSession
 };

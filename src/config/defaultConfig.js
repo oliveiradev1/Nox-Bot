@@ -466,7 +466,8 @@ function defaultGuildConfig() {
       footer: "Nox Tweaks",
       author: null,
       fields: [],
-      templates: {}
+      templates: {},
+      messages: {}
     },
     tickets: {}
   };

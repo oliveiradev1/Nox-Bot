@@ -1686,7 +1686,6 @@ function navigationRow(current = "inicio") {
         { label: "Ticket Venda", value: "sales", default: current === "sales" },
         { label: "Feedback", value: "feedback", default: current === "feedback" },
         { label: "Relatórios", value: "reports", default: current === "reports" },
-        { label: "Embed", value: "embed", default: current === "embed" },
         { label: "Log", value: "log", default: current === "log" }
       )
   );
