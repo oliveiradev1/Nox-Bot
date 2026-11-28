@@ -106,7 +106,7 @@ O arquivo `data/guilds-<botId>.json` fica como fallback automático caso o Mongo
 
 ## Banco de dados
 
-Na SquareCloud, configure estas variáveis:
+Configure estas variáveis tanto na SquareCloud quanto na Vercel:
 
 ```env
 DISCORD_TOKEN=token_do_bot
@@ -119,8 +119,32 @@ Se seu MongoDB exigir certificados, envie estes arquivos para a pasta `certs` ju
 - `certificate.pem`
 - `private-key.key`
 
-O bot detecta esses arquivos sozinho quando iniciar. Na SquareCloud, basta configurar `DISCORD_TOKEN` e `MONGO_URI`; os arquivos sensíveis ficam em `certs/` e continuam ignorados pelo Git.
+O bot detecta esses arquivos sozinho quando iniciar. Na Vercel/Docker, onde arquivos privados não entram no build, use as variáveis `MONGO_CA`, `MONGO_CERT` e `MONGO_KEY` com o conteúdo PEM (texto ou base64) no lugar dos arquivos. Os arquivos sensíveis continuam ignorados pelo Git.
 
 ## SquareCloud
 
-Envie estes arquivos para a SquareCloud e configure `DISCORD_TOKEN` e `MONGO_URI` no painel. O arquivo `squarecloud.app` já está pronto.
+Envie estes arquivos para a SquareCloud e configure `DISCORD_TOKEN` e `MONGO_URI` no painel. O arquivo `squarecloud.app` já está pronto. A inicialização continua sendo `npm start` / `node index.js`.
+
+## Vercel
+
+O bot também roda na Vercel usando **Vercel Daemon** (beta, disponível em todos os planos): um container sempre ativo que a Vercel reinicia se o processo cair. O `vercel.json` já declara 1 instância em `gru1` (São Paulo) com 2 GiB de memória.
+
+Para deployar:
+
+1. Faça o push para o GitHub e importe o repositório na Vercel.
+2. Mantenha o **Root Directory** na raiz do repositório (obrigatório para Daemons).
+3. Configure `DISCORD_TOKEN` e `MONGO_URI` nas Environment Variables do projeto (e `MONGO_CA`, `MONGO_CERT`, `MONGO_KEY` se precisar de certificados).
+4. Deploye em **production**: Daemons não rodam em preview deployments nesta beta.
+
+Para testar o mesmo container localmente:
+
+```bash
+docker build -t nox-bot .
+docker run --rm --env-file .env.docker nox-bot
+```
+
+Atenção:
+
+- No plano Hobby, os Daemons têm cota de 5 horas de Active CPU e 420 GB-horas de memória provisionada por mês. Uma instância de 2 GiB rodando 24/7 atinge essa cota em cerca de 9 dias e a Vercel a para até o mês seguinte. Para rodar o mês inteiro, use Pro ou reduza a memória no `vercel.json` (a memória influencia o Chromium usado no card de perfil).
+- O sistema de arquivos do container é temporário: sem `MONGO_URI`, as configurações salvas em `data/` são perdidas quando a instância reinicia. Use MongoDB na Vercel.
+- Para trocar região ou memória, edite `vercel.json` (`instances` e `resources.requests.memory`). O código é o mesmo da SquareCloud; muda apenas o local de execução.

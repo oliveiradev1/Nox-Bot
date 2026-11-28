@@ -1,0 +1,12 @@
+.git
+.github
+.vercel
+node_modules
+.env
+.env.*
+*.log
+data/guilds-*.json
+data/Profiles-*.json
+certs/*.crt
+certs/*.pem
+certs/*.key

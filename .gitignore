@@ -1,7 +1,10 @@
 node_modules/
 .env
+.env.docker
+.vercel/
 *.log
 data/guilds-*.json
+data/Profiles-*.json
 certs/*
 !certs/.gitkeep
 !certs/README.md

@@ -91,32 +91,42 @@ function mergeDefaults(base, saved) {
   return result;
 }
 
+function normalizePem(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (!text.includes("-----BEGIN")) {
+    try {
+      return Buffer.from(text, "base64").toString("utf8");
+    } catch {
+      return text;
+    }
+  }
+  return text.replace(/\\n/g, "\n");
+}
+
+function readTlsValue(envName, filePath) {
+  const fromEnv = normalizePem(process.env[envName]);
+  if (fromEnv) return fromEnv;
+  if (fs.existsSync(filePath)) return fs.readFileSync(path.resolve(filePath));
+  return null;
+}
+
 function buildMongoOptions() {
   const options = {
     serverSelectionTimeoutMS: 8000
   };
-  const caFile = DEFAULT_CA_FILE;
-  const certFile = DEFAULT_CERT_FILE;
-  const keyFile = DEFAULT_KEY_FILE;
 
-  if (fs.existsSync(caFile) || fs.existsSync(certFile) || fs.existsSync(keyFile)) {
-    options.tls = true;
-  }
+  // Na Vercel/Docker os arquivos de certificado podem vir das variáveis
+  // MONGO_CA, MONGO_CERT e MONGO_KEY (PEM em texto ou base64).
+  const ca = readTlsValue("MONGO_CA", DEFAULT_CA_FILE);
+  const cert = readTlsValue("MONGO_CERT", DEFAULT_CERT_FILE);
+  const key = readTlsValue("MONGO_KEY", DEFAULT_KEY_FILE);
 
-  if (fs.existsSync(caFile)) {
-    options.ca = fs.readFileSync(path.resolve(caFile));
-    options.tls = true;
-  }
-
-  if (fs.existsSync(certFile)) {
-    options.cert = fs.readFileSync(path.resolve(certFile));
-    options.tls = true;
-  }
-
-  if (fs.existsSync(keyFile)) {
-    options.key = fs.readFileSync(path.resolve(keyFile));
-    options.tls = true;
-  }
+  if (ca || cert || key) options.tls = true;
+  if (ca) options.ca = ca;
+  if (cert) options.cert = cert;
+  if (key) options.key = key;
 
   return options;
 }
@@ -277,8 +287,24 @@ function saveGuildConfig(guildId, updater) {
   return cache[key];
 }
 
+async function closeDatabase() {
+  if (reconnectTimer) {
+    clearInterval(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  if (!mongoClient) return;
+  const client = mongoClient;
+  mongoClient = null;
+  mongoCollection = null;
+  mongoProfileCollection = null;
+  mongoOnline = false;
+  await client.close();
+}
+
 module.exports = {
   initDatabase,
+  closeDatabase,
   getDatabaseStatus,
   getGuildConfig,
   saveGuildConfig,

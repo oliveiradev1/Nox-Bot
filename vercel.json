@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "daemons": {
+    "nox-bot": {
+      "root": ".",
+      "entrypoint": "Dockerfile",
+      "instances": { "gru1": 1 },
+      "resources": { "requests": { "memory": "2Gi" } },
+      "terminationGracePeriodSeconds": 30
+    }
+  }
+}
